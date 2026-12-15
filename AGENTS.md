@@ -1,0 +1,33 @@
+# Suzu
+
+Omarchy shell plugin (`eaedave.suzu`): the bar clock's calendar plus the clicked day's tasks and reminders.
+
+<!-- clean-code-agents:start -->
+## Agent rules: non-inferable project facts only
+
+### Commands (run these, never guess)
+- Validate manifest: `omarchy plugin validate .`
+- Render the widget and list QML errors: `omarchy agent look plugin .` (add `--set prop=value` per state)
+- Test: none yet. Tests are `tests/*.sh`, each driving a `tests/*.qml.in` harness headless with `quickshell --no-color --path` (pattern from EaeDave/coolify-bar).
+
+### Architecture
+- Omarchy plugin layout: manifest and entry QML stay at the root; each new feature (tasks, reminders, storage) gets its own folder with its QML, JS and tests, and the root panel only composes them.
+
+### Verify before you declare done (targeted verification)
+- Find the tests covering what you touch and run them first for a baseline.
+- After the change re-run them, then validate and look. Never done on red.
+- Existing tests are the specification: never weaken, skip, or delete one.
+- New tests: state the contract first; a test counts only after it fails on the unfixed code. Bug fix gets a regression test.
+- Never loosen input validation or error handling as a side effect.
+- Refactors go in their own commit, never mixed into a fix or feature.
+
+### Non-standard practices in this repo
+- This repo is the live plugin folder: saving a file hot-reloads it in the running shell (`omarchy-shell shell reloadPlugins` if it does not apply).
+- Root QML is a copy of Omarchy's clock (`$OMARCHY_PATH/shell/plugins/panels/clock`). `omarchy.clonedFrom` makes enabling Suzu replace the built-in clock and routes the `omarchy.clock` IPC target here; keep it.
+- Storage is SQLite through `QtQuick.LocalStorage`; a later move to a remote Postgres server must only change the storage folder.
+- Reminders fire from the plugin by checking the database, never via `omarchy-reminder` (relative minutes only, lost on reboot, cannot cancel one).
+- Plugin's own strings go in `i18n/<lang>.json` via `Commons.Translations`; the cloned code still reads Omarchy's `Commons.I18n` keys, which an Omarchy update can rename.
+
+### Known failure points (defensive code required here, nowhere else)
+- Task titles are user text: every `Text` showing them sets `textFormat: Text.PlainText`, and commands get them as array args to `Quickshell.execDetached`, never inside a shell string.
+<!-- clean-code-agents:end -->

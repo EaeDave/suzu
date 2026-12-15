@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "eaedave.suzu",
+  "name": "Suzu",
+  "version": "0.1.0",
+  "author": "EaeDave",
+  "description": "Calendar with tasks and reminders",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Suzu",
+    "description": "Calendar with tasks and reminders",
+    "category": "Time",
+    "allowMultiple": false
+  },
+  "omarchy": {
+    "clonedFrom": "omarchy.clock"
+  }
+}
