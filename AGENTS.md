@@ -8,7 +8,7 @@ Omarchy shell plugin (`eaedave.suzu`): the bar clock's calendar plus the clicked
 ### Commands (run these, never guess)
 - Validate manifest: `omarchy plugin validate .`
 - Render the widget and list QML errors: `omarchy agent look plugin .` (add `--set prop=value` per state)
-- Test: none yet. Tests are `tests/*.sh`, each driving a `tests/*.qml.in` harness headless with `quickshell --no-color --path` (pattern from EaeDave/coolify-bar).
+- Test: `tests/tasks-test.sh` (task store) and `tests/task-column-test.sh` (task column UI), ~1 s each. Each drives a `tests/*.qml.in` harness headless with `quickshell --no-color --path`; root is `ShellRoot` and checks run from a `Timer`, or `Qt.quit()` is ignored and quickshell never exits.
 
 ### Architecture
 - Omarchy plugin layout: manifest and entry QML stay at the root; each new feature (tasks, reminders, storage) gets its own folder with its QML, JS and tests, and the root panel only composes them.
@@ -22,7 +22,8 @@ Omarchy shell plugin (`eaedave.suzu`): the bar clock's calendar plus the clicked
 - Refactors go in their own commit, never mixed into a fix or feature.
 
 ### Non-standard practices in this repo
-- This repo is the live plugin folder: saving a file hot-reloads it in the running shell (`omarchy-shell shell reloadPlugins` if it does not apply).
+- This repo is the live plugin folder, but the shell keeps edited QML cached: after a change run `omarchy-restart-shell` before looking, or the bar shows the old code.
+- Work is tracked in Trail (project SUZU). Every change is tried live here first so the owner tests it on screen; commit, push and open the PR only after the owner approves it in chat.
 - Root QML is a copy of Omarchy's clock (`$OMARCHY_PATH/shell/plugins/panels/clock`). `omarchy.clonedFrom` makes enabling Suzu replace the built-in clock and routes the `omarchy.clock` IPC target here; keep it.
 - Storage is SQLite through `QtQuick.LocalStorage`; a later move to a remote Postgres server must only change the storage folder.
 - Reminders fire from the plugin by checking the database, never via `omarchy-reminder` (relative minutes only, lost on reboot, cannot cancel one).

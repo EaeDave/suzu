@@ -1,0 +1,80 @@
+import QtQuick
+import Quickshell
+import "tasks"
+import "tasks/TaskStore.js" as TaskStore
+
+// Drives the real TaskColumn in an offscreen window. Steps run on timers so
+// positioners have laid out a frame before each check.
+ShellRoot {
+  id: root
+
+  property int revision: 0
+  readonly property var db: TaskStore.open("suzu-column-test")
+  property int stepIndex: 0
+
+  function fail(message) {
+    console.log("task-column-test: FAIL " + message)
+    Qt.quit()
+    throw new Error(message)
+  }
+
+  function expect(condition, message) {
+    if (!condition) fail(message)
+  }
+
+  function menuItem() {
+    for (var i = 0; i < column.children.length; i++)
+      if (column.children[i].z === 10) return column.children[i]
+    fail("menu not found")
+  }
+
+  readonly property var steps: [
+    function() {
+      TaskStore.create(root.db, "Primeira", "2026-12-15", 0)
+      TaskStore.create(root.db, "Segunda", "2026-12-15", 2)
+      root.revision++
+    },
+    function() {
+      expect(column.tasks.open.length === 2, "column lists the day's tasks")
+      // The priority picker first: no Delete row, so the menu is shorter.
+      column.openMenu(null, column, 0, 0)
+    },
+    function() {
+      column.openMenu(column.tasks.open[0], column, 10, column.height - 10)
+    },
+    function() {
+      var menu = menuItem()
+      expect(menu.visible, "task menu opens")
+      expect(menu.y + menu.height <= column.height, "task menu with Delete stays inside the column: bottom " + (menu.y + menu.height) + " > " + column.height)
+      column.toggle(column.tasks.open[0])
+    },
+    function() {
+      expect(!menuItem().visible, "an edit closes the menu")
+      expect(column.tasks.done.length === 1 && column.tasks.open.length === 1, "toggling reloads the list through edited")
+      console.log("task-column-test: ok")
+      Qt.quit()
+    }
+  ]
+
+  FloatingWindow {
+    implicitWidth: 420
+    implicitHeight: 400
+
+    TaskColumn {
+      id: column
+      anchors.fill: parent
+      db: root.db
+      day: "2026-12-15"
+      todayKey: "2026-12-15"
+      revision: root.revision
+      onEdited: root.revision++
+    }
+  }
+
+  Timer {
+    running: true
+    repeat: true
+    interval: 50
+    onTriggered: root.steps[root.stepIndex++]()
+  }
+}
