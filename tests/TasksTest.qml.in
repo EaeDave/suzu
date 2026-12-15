@@ -74,6 +74,11 @@ ShellRoot {
     expect(marks[today].count === 3 && !marks[today].overdue, "today has 3 dots")
     expect(marks["2026-12-14"].count === 1 && marks["2026-12-14"].overdue, "past open day is marked overdue")
     expect(marks["2026-12-10"] === undefined, "done tasks leave no dot")
+    TaskStore.create(db, "Primeira célula", "2026-11-29", 0)
+    TaskStore.create(db, "Última célula", "2027-01-09", 0)
+    marks = TaskStore.monthMarks(db, "2026-11-29", "2027-01-09", today)
+    expect(!!marks["2026-11-29"] && !!marks["2027-01-09"], "both ends of the grid range get dots")
+    expect(TaskStore.listDay(db, "2026-12-14", today).overdue.length === 0, "a past day shows no overdue section")
 
     TaskStore.remove(db, low)
     expectThrows(function() { TaskStore.remove(db, "abc") }, "positive integer", "bad id")

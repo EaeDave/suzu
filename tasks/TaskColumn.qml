@@ -37,6 +37,9 @@ Item {
   property bool showCompleted: false
   // null while the menu picks the priority of the next task.
   property var menuTask: null
+  // Where the menu was asked for; its x/y bindings clamp it with the height
+  // it has once the Delete row is in or out.
+  property point menuPoint: Qt.point(0, 0)
 
   Commons.Translations { id: strings; directory: Qt.resolvedUrl("../i18n") }
 
@@ -65,10 +68,8 @@ Item {
   }
 
   function openMenu(task, anchor, px, py) {
-    var point = anchor.mapToItem(root, px, py)
     root.menuTask = task
-    menu.x = Math.max(0, Math.min(point.x, root.width - menu.width))
-    menu.y = Math.max(0, Math.min(point.y, root.height - menu.height))
+    root.menuPoint = anchor.mapToItem(root, px, py)
     menu.visible = true
   }
 
@@ -89,6 +90,8 @@ Item {
   }
 
   onDayChanged: menu.visible = false
+  // Reopening the panel bumps the revision, so a menu left open goes away too.
+  onRevisionChanged: menu.visible = false
 
   component SectionLabel: Text {
     textFormat: Text.PlainText
@@ -355,6 +358,8 @@ Item {
     id: menu
     visible: false
     z: 10
+    x: Math.max(0, Math.min(root.menuPoint.x, root.width - width))
+    y: Math.max(0, Math.min(root.menuPoint.y, root.height - height))
     width: Style.space(150)
     height: menuColumn.implicitHeight + Style.space(8)
     radius: Style.cornerRadius

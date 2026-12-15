@@ -268,8 +268,12 @@ Panel {
     onDateChanged: {
       if (Model.keyForDate(clock.date) === String(root.todayKey)) return
       var followToday = root.viewingCurrentMonth
+      // A day other than today stays selected across midnight, so a task
+      // being typed does not land on the new today.
+      var keepSelection = root.selectedKey !== root.todayKey ? root.selectedKey : ""
       root.today = clock.date
       if (followToday) root.goToToday()
+      if (keepSelection) root.selectedKey = keepSelection
     }
   }
 
@@ -326,7 +330,7 @@ Panel {
             // Never narrower than the grid. The popup width is capped to what
             // the screen allows, and a fixed seven-column grid would otherwise
             // lose its last days off the edge instead of scrolling. The tasks
-            // keep their width; the calendar takes what is left.
+            // get taskWidth when the screen allows it and shrink on a narrow one.
             width: Math.max(calendarScroll.width - root.paneGap * 2 - root.taskWidth, gridColumn.width)
             spacing: Style.space(8)
 
