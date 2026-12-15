@@ -1,0 +1,87 @@
+import QtQuick
+import Quickshell
+import "file://@ROOT@/tasks/TaskStore.js" as TaskStore
+
+// ShellRoot opens no window; the checks run from a Timer because Qt.quit()
+// called during startup has no receiver yet and quickshell would stay up.
+ShellRoot {
+  id: root
+
+  function fail(message) {
+    console.log("tasks-test: FAIL " + message)
+    Qt.quit()
+    throw new Error(message)
+  }
+
+  function expect(condition, message) {
+    if (!condition) fail(message)
+  }
+
+  function expectThrows(fn, fragment, message) {
+    try { fn() } catch (e) {
+      expect(String(e.message).indexOf(fragment) !== -1, message + ": wrong error " + e.message)
+      return
+    }
+    fail(message + ": did not throw")
+  }
+
+  function titles(rows) {
+    return rows.map(function(row) { return row.title }).join("|")
+  }
+
+  Timer {
+    running: true
+    interval: 0
+    onTriggered: root.run()
+  }
+
+  function run() {
+    var db = TaskStore.open("suzu-test")
+    var today = "2026-12-15"
+
+    // Input at the boundary.
+    expectThrows(function() { TaskStore.create(db, "   ", today, 0) }, "empty", "blank title")
+    expectThrows(function() { TaskStore.create(db, "x", "15/12/2026", 0) }, "YYYY-MM-DD", "bad day")
+    expectThrows(function() { TaskStore.create(db, "x", today, 4) }, "priority", "bad priority")
+    expectThrows(function() { TaskStore.create(db, new Array(502).join("a"), today, 0) }, "at most 500", "long title")
+
+    var low = TaskStore.create(db, "  Academia\n ", today, 1)
+    var high = TaskStore.create(db, "Revisar PR", today, 3)
+    var plain = TaskStore.create(db, "<img src=x>", today, 0)
+    var old = TaskStore.create(db, "Pagar fatura", "2026-12-14", 3)
+    var oldDone = TaskStore.create(db, "Antiga feita", "2026-12-10", 0)
+    TaskStore.setDone(db, oldDone, true)
+    TaskStore.create(db, "Amanhã", "2026-12-16", 0)
+
+    var day = TaskStore.listDay(db, today, today)
+    expect(titles(day.open) === "Revisar PR|Academia|<img src=x>", "open sorted by priority, title trimmed, markup kept literal: " + titles(day.open))
+    expect(titles(day.overdue) === "Pagar fatura", "overdue holds only open earlier tasks: " + titles(day.overdue))
+
+    var tomorrow = TaskStore.listDay(db, "2026-12-16", today)
+    expect(tomorrow.overdue.length === 0 && titles(tomorrow.open) === "Amanhã", "other days show only their own tasks")
+
+    TaskStore.setDone(db, high, true)
+    day = TaskStore.listDay(db, today, today)
+    expect(titles(day.done) === "Revisar PR" && day.open.length === 2, "done moves to completed")
+    TaskStore.setDone(db, high, false)
+    expect(TaskStore.listDay(db, today, today).open.length === 3, "undo brings it back")
+
+    TaskStore.setPriority(db, plain, 2)
+    expect(titles(TaskStore.listDay(db, today, today).open) === "Revisar PR|<img src=x>|Academia", "priority change reorders")
+    expectThrows(function() { TaskStore.setPriority(db, plain, -1) }, "priority", "bad priority on update")
+
+    var marks = TaskStore.monthMarks(db, "2026-11-29", "2027-01-09", today)
+    expect(marks[today].count === 3 && !marks[today].overdue, "today has 3 dots")
+    expect(marks["2026-12-14"].count === 1 && marks["2026-12-14"].overdue, "past open day is marked overdue")
+    expect(marks["2026-12-10"] === undefined, "done tasks leave no dot")
+
+    TaskStore.remove(db, low)
+    expectThrows(function() { TaskStore.remove(db, "abc") }, "positive integer", "bad id")
+
+    var reopened = TaskStore.open("suzu-test")
+    expect(TaskStore.listDay(reopened, today, today).open.length === 2, "tasks persist across a reopen")
+
+    console.log("tasks-test: ok")
+    Qt.quit()
+  }
+}

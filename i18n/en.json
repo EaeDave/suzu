@@ -1,0 +1,12 @@
+{
+  "addTask": "Add task",
+  "overdue": "Overdue",
+  "today": "Today",
+  "completed": "Completed",
+  "priority": "Priority",
+  "priorityHigh": "High",
+  "priorityMedium": "Medium",
+  "priorityLow": "Low",
+  "priorityNone": "None",
+  "delete": "Delete"
+}
