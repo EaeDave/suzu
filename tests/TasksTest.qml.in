@@ -129,6 +129,30 @@ ShellRoot {
     TaskStore.remove(db, low)
     expectThrows(function() { TaskStore.remove(db, "abc") }, "positive integer", "bad id")
 
+    // A late task checked late: on its due day, or now (the default).
+    var checkedAt = "2026-12-15T15:00:00.000Z"
+    var localDay = function(iso) { var d = new Date(iso); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2) }
+    var onTime = TaskStore.create(db, "Paga no dia", "2026-12-03", false)
+    TaskStore.setDone(db, onTime, true, checkedAt, true)
+    expect(TaskStore.find(db, onTime).doneOn === "2026-12-03", "done on its due day: " + TaskStore.find(db, onTime).doneOn)
+    var late = TaskStore.create(db, "Paga atrasada", "2026-12-03", false)
+    TaskStore.setDone(db, late, true, checkedAt)
+    expect(TaskStore.find(db, late).doneOn === localDay(checkedAt), "done now by default: " + TaskStore.find(db, late).doneOn)
+    expect(TaskStore.listDay(db, "2026-12-03", today).done.length === 2, "both stay on the day they were due")
+    // A repeating one keeps its closed copy on the due day either way, and
+    // moves to the same next date.
+    var rentDue = TaskStore.create(db, "Luz", "2026-12-05", false, "monthly:5", "23:30")
+    TaskStore.setDone(db, rentDue, true, checkedAt, true)
+    var rentNow = TaskStore.create(db, "Água", "2026-12-05", false, "monthly:5")
+    TaskStore.setDone(db, rentNow, true, checkedAt)
+    var fifth = TaskStore.listDay(db, "2026-12-05", today).done
+    var copyDue = fifth.filter(function(t) { return t.title === "Luz" })[0]
+    var copyNow = fifth.filter(function(t) { return t.title === "Água" })[0]
+    expect(copyDue.doneOn === "2026-12-05", "a late 23:30 task done on time stays on its day: " + copyDue.doneOn)
+    expect(copyNow.doneOn === localDay(checkedAt), "the copy done now says today: " + copyNow.doneOn)
+    expect(TaskStore.find(db, rentDue).day === "2027-01-05" && TaskStore.find(db, rentNow).day === "2027-01-05", "both move to the same next date")
+    expect(TaskStore.find(db, rentDue).doneOn === "", "an open task has no done day")
+
     var reopened = TaskStore.open("suzu-test")
     expect(TaskStore.listDay(reopened, today, today).open.length === 2, "tasks persist across a reopen")
     expect(TaskStore.listDay(reopened, "2026-12-18", today).open.filter(function(t) { return t.title === "Academia às 18" })[0].reminders.join(",") === "0,5,10", "the reminders persist across a reopen")

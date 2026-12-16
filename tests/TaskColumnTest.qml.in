@@ -19,6 +19,7 @@ ShellRoot {
   property int work: 0
   property int movedId: 0
   property int waitTicks: 0
+  property int lateId: 0
 
   function fail(message) {
     root.failed = true
@@ -108,6 +109,43 @@ ShellRoot {
     },
     function() {
       expect(column.tasks.open.length === 1 && !column.tasks.open[0].wontDo, "Reopen brings it back open")
+      // A late task asks when it was done; cancelling keeps it open.
+      root.lateId = TaskStore.create(root.db, "Internet", "2026-12-10", false)
+      root.revision++
+      column.toggle(column.tasks.overdue[0])
+      var dialog = menuItem("doneDateDialog")
+      expect(dialog.opened && dialog.selectedIndex === 0, "checking a late task asks first, its due day picked")
+      expect(dialog.parent === host && dialog.message.indexOf("Internet") !== -1 && dialog.message.indexOf("Dec 10") !== -1, "over the panel, naming the task and its due day: " + dialog.message)
+      expect(!TaskStore.find(root.db, root.lateId).done, "and does not close it yet")
+      dialog.handleKey({ key: Qt.Key_Escape, text: "" })
+      expect(!dialog.opened && !TaskStore.find(root.db, root.lateId).done, "Esc leaves it open")
+      // Enter takes the due day.
+      column.toggle(column.tasks.overdue[0])
+      dialog.handleKey({ key: Qt.Key_Return, text: "" })
+      expect(TaskStore.find(root.db, root.lateId).doneOn === "2026-12-10", "Enter marks it done on its due day")
+      // Today: done now, and its row on the due day says when.
+      TaskStore.setDone(root.db, root.lateId, false)
+      root.revision++
+      column.toggle(column.tasks.overdue[0])
+      dialog.handleKey({ key: Qt.Key_Right, text: "" })
+      dialog.handleKey({ key: Qt.Key_Return, text: "" })
+      expect(TaskStore.find(root.db, root.lateId).doneOn !== "2026-12-10", "Today marks it done now")
+      column.day = "2026-12-10"
+      column.showCompleted = true
+    },
+    function() {
+      var label = findChild(column, "doneOnLabel")
+      expect(label && label.visible && label.text.indexOf("done ") === 0, "the done row shows when it was done")
+      // Done on its due day: no label.
+      TaskStore.setDone(root.db, root.lateId, false)
+      TaskStore.setDone(root.db, root.lateId, true, undefined, true)
+      root.revision++
+    },
+    function() {
+      expect(!findChild(column, "doneOnLabel").visible, "done on its due day shows no date")
+      TaskStore.remove(root.db, root.lateId)
+      column.showCompleted = false
+      column.day = "2026-12-15"
       // Delete asks first; cancelling keeps the task, confirming removes it.
       column.openMenu(column.tasks.open[0], column, 10, 10)
       column.deleteMenuTask()
