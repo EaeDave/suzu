@@ -28,6 +28,21 @@ ShellRoot {
     fail("menu " + (name || "taskMenu") + " not found")
   }
 
+  function findChild(item, name) {
+    for (var i = 0; i < item.children.length; i++) {
+      if (item.children[i].objectName === name) return item.children[i]
+      var found = findChild(item.children[i], name)
+      if (found) return found
+    }
+    return null
+  }
+
+  function timeInput() {
+    var field = findChild(column, "timeInput")
+    if (!field) fail("time field not found")
+    return field
+  }
+
   readonly property var steps: [
     function() {
       TaskStore.create(root.db, "Primeira", "2026-12-15", 0)
@@ -116,6 +131,42 @@ ShellRoot {
     },
     function() {
       expect(column.tasks.open.filter(function(t) { return t.title === "Academia" }).length === 0, "next Tuesday lists nothing until Thursday's is done")
+      column.day = "2026-12-15"
+      // The remind button waits for a time; picking one warns at that time.
+      expect(column.newTime === "" && column.newReminders.length === 0, "the form starts without time or reminder")
+      column.setTime("18:00")
+      expect(column.newReminders.join(",") === "0", "a time defaults the reminder to At time")
+      column.toggleRemind(10)
+      column.toggleRemind(5)
+      expect(column.newReminders.join(",") === "0,5,10", "reminders add up, ascending: " + column.newReminders)
+      column.toggleRemind(30)
+      expect(column.newReminders.join(",") === "0,5,10", "a fourth reminder is refused")
+      column.toggleRemind(0)
+      expect(column.newReminders.join(",") === "5,10", "picking one again removes it")
+      column.setTime("19:30")
+      expect(column.newReminders.join(",") === "5,10", "changing the time keeps the chosen reminders")
+      column.setTime("")
+      expect(column.newReminders.length === 0, "clearing the time drops the reminders")
+      // The time field only accepts a complete 24-hour time.
+      column.openTimeMenu()
+    },
+    function() {
+      expect(menuItem("timeMenu").visible, "the time menu opens")
+      timeInput().text = "25:00"
+      column.applyTimeInput()
+      expect(column.newTime === "" && menuItem("timeMenu").visible, "Enter on an invalid time keeps the menu open and sets nothing")
+      timeInput().text = "07:45"
+      column.applyTimeInput()
+    },
+    function() {
+      expect(column.newTime === "07:45" && column.newReminders.join(",") === "0" && !menuItem("timeMenu").visible, "Enter on a valid time sets it and closes the menu")
+      column.toggleRemind(10)
+      column.add("Acordar")
+    },
+    function() {
+      var wake = column.tasks.open.filter(function(t) { return t.title === "Acordar" })[0]
+      expect(wake && wake.time === "07:45" && wake.reminders.join(",") === "0,10", "the task is saved with its time and reminders")
+      expect(column.newTime === "" && column.newReminders.length === 0, "the next task starts without them")
       console.log("task-column-test: ok")
       Qt.quit()
     }

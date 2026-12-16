@@ -20,5 +20,16 @@
   "repeatWeekdays": "Weekdays",
   "repeatWeekly": "Weekly",
   "repeatMonthly": "Monthly",
-  "repeatYearly": "Yearly"
+  "repeatYearly": "Yearly",
+  "time": "Time",
+  "timeHint": "HH:MM",
+  "reminder": "Reminder",
+  "none": "None",
+  "remindAtTime": "At time",
+  "remindMinutes": "%1 min before",
+  "remindHour": "1 hour before",
+  "remindDay": "1 day before",
+  "remindShortMinutes": "%1m",
+  "remindShortHour": "1h",
+  "remindShortDay": "1d"
 }

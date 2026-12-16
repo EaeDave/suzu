@@ -149,11 +149,12 @@ ShellRoot {
     var old = LocalStorage.openDatabaseSync("suzu-repeat-test-v1", "", "", 1000000)
     old.changeVersion("", "1", function(tx) {
       for (var s = 0; s < TaskStore.SCHEMA_V1.length; s++) tx.executeSql(TaskStore.SCHEMA_V1[s])
-      tx.executeSql("INSERT INTO tasks (id, title, day, repeat, created_at) VALUES (1, 'Ler', '2026-12-16', 'daily', 'x')")
+      tx.executeSql("INSERT INTO tasks (id, title, day, repeat, time, remind_offset, created_at) VALUES (1, 'Ler', '2026-12-16', 'daily', '21:00', 10, 'x')")
       tx.executeSql("INSERT INTO tasks (id, title, day, repeat, done_at, created_at) VALUES (2, 'Ler', '2026-12-15', 'daily', 'x', 'x')")
     })
     var migrated = TaskStore.open("suzu-repeat-test-v1")
-    expect(migrated.version === "3", "the database is at the latest version: " + migrated.version)
+    expect(migrated.version === "4", "the database is at the latest version: " + migrated.version)
+    expect(TaskStore.listDay(migrated, "2026-12-16", today).open[0].reminders.join(",") === "10", "a single old reminder becomes a list of one")
     TaskStore.setDone(migrated, 2, false)
     expect(TaskStore.listDay(migrated, today, today).open.filter(function(t) { return t.id === 1 }).length === 1, "an old copy unchecks back into its task")
 
