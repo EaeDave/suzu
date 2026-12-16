@@ -44,7 +44,7 @@ Item {
   signal newListRequested()
 
   // The confirmation holds the keyboard too, so the panel's Esc only cancels it.
-  readonly property bool editing: input.activeFocus || timeInput.activeFocus || deleteConfirm.opened
+  readonly property bool editing: input.activeFocus || timeInput.activeFocus || deleteConfirm.opened || doneDateDialog.opened
   readonly property bool isToday: day !== "" && day === todayKey
   readonly property var tasks: {
     root.revision
@@ -66,6 +66,8 @@ Item {
   property point menuPoint: Qt.point(0, 0)
   // The task the delete confirmation asks about; null while it is closed.
   property var deleteTask: null
+  // The late task the done date dialog asks about; null while it is closed.
+  property var lateTask: null
   // Repeat of the next task: "" or a Repeat.KINDS entry, with the weekly days.
   property string newRepeat: ""
   property var newWeekdays: []
@@ -125,9 +127,21 @@ Item {
     root.edited()
   }
 
+  // A late task asks first whether it was done on its due day or today; the
+  // rest check and uncheck at once.
   function toggle(task) {
     root.commitEdit()
+    if (!task.done && task.day < root.todayKey) {
+      root.lateTask = task
+      return
+    }
     TaskStore.setDone(root.db, task.id, !task.done)
+    root.edited()
+  }
+
+  function finishLate(onDue) {
+    TaskStore.setDone(root.db, root.lateTask.id, true, undefined, onDue)
+    root.lateTask = null
     root.edited()
   }
 
@@ -420,6 +434,7 @@ Item {
     closeMenus()
     stopEdit()
     root.deleteTask = null
+    root.lateTask = null
     root.newRepeat = ""
     root.newWeekdays = []
   }
@@ -434,6 +449,7 @@ Item {
     closeMenus()
     stopEdit()
     root.deleteTask = null
+    root.lateTask = null
   }
 
   component SectionLabel: Text {
@@ -588,6 +604,18 @@ Item {
         textFormat: Text.PlainText
         text: root.dateOf(row.task.day).toLocaleDateString(root.labelLocale, "MMM d")
         color: Commons.Color.urgent
+        font.family: root.fontFamily
+        font.pixelSize: Style.font.bodySmall
+      }
+
+      // Done on another day than it was due: when.
+      Text {
+        objectName: "doneOnLabel"
+        visible: row.task.done && !row.task.wontDo && row.task.doneOn !== "" && row.task.doneOn !== row.task.day
+        anchors.verticalCenter: parent.verticalCenter
+        textFormat: Text.PlainText
+        text: visible ? strings.t("doneOn").arg(root.dateOf(row.task.doneOn).toLocaleDateString(root.labelLocale, "MMM d")) : ""
+        color: Commons.Color.warning
         font.family: root.fontFamily
         font.pixelSize: Style.font.bodySmall
       }
@@ -887,6 +915,37 @@ Item {
     }
     onCanceled: root.cancelDelete()
     onConfirmed: root.confirmDelete()
+  }
+
+  // When a late task was done, in the same place and dim as the delete
+  // confirmation. Esc or a click outside leaves the task open.
+  DoneDateDialog {
+    id: doneDateDialog
+    objectName: "doneDateDialog"
+    parent: root.dialogHost || root
+    anchors.fill: parent
+    z: 70
+    opened: root.lateTask !== null
+    scrim: root.dialogScrim
+    foreground: root.foreground
+    fontFamily: root.fontFamily
+    message: root.lateTask ? strings.t("doneWhen").arg(root.lateTask.title) + "\n"
+      + strings.t("doneWasDue").arg(root.dateOf(root.lateTask.day).toLocaleDateString(root.labelLocale, "MMM d")) : ""
+    dueText: root.lateTask ? strings.t("doneOnDue").arg(root.dateOf(root.lateTask.day).toLocaleDateString(root.labelLocale, "MMM d")) : ""
+    todayText: strings.t("doneToday")
+    cancelText: strings.t("cancel")
+    onOpenedChanged: {
+      selectedIndex = 0
+      if (opened) forceActiveFocus()
+      else root.leaveRequested()
+    }
+    Keys.onPressed: function(event) {
+      handleKey(event)
+      event.accepted = true
+    }
+    onPickedDue: root.finishLate(true)
+    onPickedToday: root.finishLate(false)
+    onCanceled: root.lateTask = null
   }
 
   // Clicking anywhere else closes the menus.

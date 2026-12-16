@@ -174,11 +174,27 @@ function checkRepeat(repeat) {
   return String(repeat)
 }
 
+function dueStamp(row) {
+  var day = row.day.split("-").map(Number)
+  var time = row.time ? row.time.split(":").map(Number) : [12, 0]
+  return new Date(day[0], day[1] - 1, day[2], time[0], time[1]).toISOString()
+}
+
+// The local day (YYYY-MM-DD) a closed task was done, "" while open; done_at
+// is UTC, so a task checked at 23:00 must not land on the next day.
+function doneOnOf(doneAt) {
+  var at = doneAt ? new Date(doneAt) : null
+  if (!at || isNaN(at.getTime())) return ""
+  var pad = function(n) { return (n < 10 ? "0" : "") + n }
+  return at.getFullYear() + "-" + pad(at.getMonth() + 1) + "-" + pad(at.getDate())
+}
+
 function taskOf(row) {
   return {
     id: row.id, title: row.title, day: row.day, important: row.important === 1, repeat: row.repeat || "",
     time: row.time || "", reminders: remindersOf(row.reminders), listId: row.list_id || null,
-    done: row.done_at !== null && row.done_at !== undefined, wontDo: !!row.wont_do
+    done: row.done_at !== null && row.done_at !== undefined, wontDo: !!row.wont_do,
+    doneOn: doneOnOf(row.done_at)
   }
 }
 
@@ -267,12 +283,15 @@ function isClosed(row) {
 // Closes a task as done or won't do. A repeating task keeps a closed copy on
 // its day and moves to its next date counted from that day (the due date, as
 // TickTick does), so an overdue one shows once instead of piling up.
-function closeRow(tx, row, stamp, wontDo) {
+// `doneAt` is when it was done (now, or its due day for a late one marked
+// done on time); everything else is stamped with `stamp`, the real now.
+function closeRow(tx, row, stamp, wontDo, doneAt) {
+  var closed = doneAt || stamp
   if (!row.repeat) {
-    tx.executeSql("UPDATE tasks SET done_at = ?, wont_do = ? WHERE id = ?", [stamp, wontDo ? 1 : 0, row.id])
+    tx.executeSql("UPDATE tasks SET done_at = ?, wont_do = ? WHERE id = ?", [closed, wontDo ? 1 : 0, row.id])
     return
   }
-  tx.executeSql("INSERT INTO tasks (title, day, important, done_at, wont_do, repeat, time, reminders, list_id, series_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", [row.title, row.day, row.important, stamp, wontDo ? 1 : 0, row.repeat, row.time, row.reminders, row.list_id, row.id, stamp])
+  tx.executeSql("INSERT INTO tasks (title, day, important, done_at, wont_do, repeat, time, reminders, list_id, series_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", [row.title, row.day, row.important, closed, wontDo ? 1 : 0, row.repeat, row.time, row.reminders, row.list_id, row.id, stamp])
   tx.executeSql("UPDATE tasks SET day = ?, notified_at = ? WHERE id = ?", [nextOpenDate(tx, row.id, row.day, row.repeat), stamp, row.id])
 }
 
@@ -289,12 +308,14 @@ function reopenRow(tx, row, stamp) {
 }
 
 // Checks or unchecks a task; unchecking also reopens a Won't Do one.
-function setDone(db, id, done, now) {
+// `onDue` true marks a late task done on its due day (at its time, or noon
+// local without one) instead of now: it was done then, only checked late.
+function setDone(db, id, done, now, onDue) {
   var key = checkId(id)
   var stamp = nowIso(now)
   db.transaction(function(tx) {
     var row = rowById(tx, key)
-    if (done && !isClosed(row)) closeRow(tx, row, stamp, false)
+    if (done && !isClosed(row)) closeRow(tx, row, stamp, false, onDue ? dueStamp(row) : null)
     else if (!done && isClosed(row)) reopenRow(tx, row, stamp)
   })
 }
