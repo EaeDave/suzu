@@ -72,6 +72,23 @@ ShellRoot {
     expect(marks[today].count === 4 && marks[today].lists.join(",") === [bills, work, bills, null].join(","), "dots carry each task's list, by priority: " + JSON.stringify(marks[today]))
     var billMarks = TaskStore.monthMarks(db, "2026-11-29", "2027-01-09", today, bills)
     expect(billMarks[today].count === 2 && billMarks["2026-12-10"].count === 1, "dots follow the filter")
+    // Filtering a list also shows its done tasks, hollow, on their due day;
+    // All tasks stays on what is left. Won't Do never shows.
+    var paid = TaskStore.create(db, "Luz paga", "2026-12-05", false, "", "", [], bills)
+    TaskStore.setDone(db, paid, true)
+    var skippedBill = TaskStore.create(db, "Pulada", "2026-12-06", false, "", "", [], bills)
+    TaskStore.setWontDo(db, skippedBill)
+    billMarks = TaskStore.monthMarks(db, "2026-11-29", "2027-01-09", today, bills)
+    expect(billMarks["2026-12-05"] && billMarks["2026-12-05"].count === 0 && billMarks["2026-12-05"].doneLists.join(",") === String(bills), "a filtered list shows its done task: " + JSON.stringify(billMarks["2026-12-05"]))
+    expect(!billMarks["2026-12-05"].overdue, "a past day with only done tasks is not late")
+    expect(billMarks["2026-12-06"] === undefined, "won't do leaves no dot")
+    expect(TaskStore.monthMarks(db, "2026-11-29", "2027-01-09", today)["2026-12-05"] === undefined, "All tasks shows only what is left")
+    var lateToo = TaskStore.create(db, "Atrasada também", "2026-12-05", false, "", "", [], bills)
+    billMarks = TaskStore.monthMarks(db, "2026-11-29", "2027-01-09", today, bills)
+    expect(billMarks["2026-12-05"].count === 1 && billMarks["2026-12-05"].overdue, "an open one still makes the day late")
+    TaskStore.remove(db, lateToo)
+    TaskStore.remove(db, paid)
+    TaskStore.remove(db, skippedBill)
     expect(ListStore.lists(db)[0].open === 3, "a list counts its open tasks")
 
     // A repeating task's done copy stays in its list; editing moves it.
