@@ -1,13 +1,17 @@
 import QtQuick
+import QtQuick.Effects
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
 import "TaskStore.js" as TaskStore
+import "Repeat.js" as Repeat
 
 // The clicked day's tasks, beside the calendar: a field to add one, the open
 // ones by priority (on today also the ones left behind on earlier days), and
 // the completed ones folded away. Priority is the color of the box. Right
-// click on a task changes its priority or deletes it.
+// click on a task changes its priority, marks it Won't Do (closed, not done)
+// or reopens it, or deletes it after a confirmation. The repeat button makes
+// the next task repeat; a repeating task shows only on its next date.
 Item {
   id: root
 
@@ -15,6 +19,8 @@ Item {
   property string day: ""
   property string todayKey: ""
   property var labelLocale: Qt.locale()
+  // The calendar's first weekday (0 = Sunday), so the weekly day chips match it.
+  property int weekStart: 1
   property color foreground: Commons.Color.foreground
   property string fontFamily: Style.font.family
   // Bumped by the panel after any change, so the list and the calendar dots
@@ -24,13 +30,17 @@ Item {
   signal edited()
   signal leaveRequested()
 
-  readonly property bool editing: input.activeFocus
+  // The confirmation holds the keyboard too, so the panel's Esc only cancels it.
+  readonly property bool editing: input.activeFocus || deleteConfirm.opened
   readonly property bool isToday: day !== "" && day === todayKey
   readonly property var tasks: {
     root.revision
     return root.db && root.day ? TaskStore.listDay(root.db, root.day, root.todayKey) : { overdue: [], open: [], done: [] }
   }
-  readonly property int dayTotal: tasks.open.length + tasks.done.length
+  // Won't Do tasks are closed but not done: the header's count leaves them out
+  // of both sides, so a day with one still reads as finished.
+  readonly property int dayDone: tasks.done.filter(function(t) { return !t.wontDo }).length
+  readonly property int dayTotal: tasks.open.length + dayDone
   readonly property color dimmed: Qt.darker(foreground, 1.5)
 
   property int newPriority: 0
@@ -40,6 +50,11 @@ Item {
   // Where the menu was asked for; its x/y bindings clamp it with the height
   // it has once the Delete row is in or out.
   property point menuPoint: Qt.point(0, 0)
+  // The task the delete confirmation asks about; null while it is closed.
+  property var deleteTask: null
+  // Repeat of the next task: "" or a Repeat.KINDS entry, with the weekly days.
+  property string newRepeat: ""
+  property var newWeekdays: []
 
   Commons.Translations { id: strings; directory: Qt.resolvedUrl("../i18n") }
 
@@ -55,16 +70,46 @@ Item {
     return new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]), 12)
   }
 
-  function add() {
-    if (input.text.trim() === "") return
-    TaskStore.create(root.db, input.text, root.day, root.newPriority)
+  function add(title) {
+    if (title.trim() === "") return
+    var rule = root.newRepeat ? Repeat.ruleFor(root.newRepeat, root.day, root.newWeekdays) : ""
+    TaskStore.create(root.db, title, root.day, root.newPriority, rule)
     input.text = ""
+    // A repeat is a deliberate choice per task; the next one starts without it.
+    root.newRepeat = ""
+    root.newWeekdays = []
     root.edited()
   }
 
   function toggle(task) {
     TaskStore.setDone(root.db, task.id, !task.done)
     root.edited()
+  }
+
+  function repeatKindLabel(kind) {
+    return strings.t("repeat" + kind.charAt(0).toUpperCase() + kind.slice(1))
+  }
+
+  function repeatSummary() {
+    if (root.newRepeat !== "weekly") return repeatKindLabel(root.newRepeat)
+    var names = root.newWeekdays.slice().sort().map(function(d) { return root.labelLocale.dayName(d, Locale.ShortFormat) })
+    return repeatKindLabel("weekly") + " · " + names.join(", ")
+  }
+
+  function pickRepeat(kind) {
+    // Weekly always starts on the selected day's weekday, never on a stale pick.
+    if (kind === "weekly" && root.newRepeat !== "weekly") root.newWeekdays = [root.dateOf(root.day).getDay()]
+    root.newRepeat = kind
+    if (kind !== "weekly") repeatMenu.visible = false
+  }
+
+  // The last weekday stays on: a weekly repeat needs at least one.
+  function toggleWeekday(weekday) {
+    var days = root.newWeekdays.slice()
+    var at = days.indexOf(weekday)
+    if (at === -1) days.push(weekday)
+    else if (days.length > 1) days.splice(at, 1)
+    root.newWeekdays = days
   }
 
   function openMenu(task, anchor, px, py) {
@@ -83,15 +128,52 @@ Item {
     menu.visible = false
   }
 
-  function deleteMenuTask() {
-    TaskStore.remove(root.db, root.menuTask.id)
+  function wontDoMenuTask() {
+    TaskStore.setWontDo(root.db, root.menuTask.id)
     menu.visible = false
     root.edited()
   }
 
-  onDayChanged: menu.visible = false
-  // Reopening the panel bumps the revision, so a menu left open goes away too.
-  onRevisionChanged: menu.visible = false
+  function reopenMenuTask() {
+    TaskStore.setDone(root.db, root.menuTask.id, false)
+    menu.visible = false
+    root.edited()
+  }
+
+  // Delete only asks; a misclick in the menu must not lose a task.
+  function deleteMenuTask() {
+    root.deleteTask = root.menuTask
+    menu.visible = false
+  }
+
+  function confirmDelete() {
+    TaskStore.remove(root.db, root.deleteTask.id)
+    root.deleteTask = null
+    root.edited()
+  }
+
+  function cancelDelete() {
+    root.deleteTask = null
+  }
+
+  function closeMenus() {
+    menu.visible = false
+    repeatMenu.visible = false
+  }
+
+  // The repeat being set up belongs to the day it was picked on.
+  onDayChanged: {
+    closeMenus()
+    root.deleteTask = null
+    root.newRepeat = ""
+    root.newWeekdays = []
+  }
+  // Reopening the panel bumps the revision, so a menu or a confirmation left
+  // open goes away too; a stale confirmation would keep the keyboard blocked.
+  onRevisionChanged: {
+    closeMenus()
+    root.deleteTask = null
+  }
 
   component SectionLabel: Text {
     textFormat: Text.PlainText
@@ -140,7 +222,7 @@ Item {
       Text {
         visible: row.task.done
         anchors.centerIn: parent
-        text: "\u{F012C}"
+        text: row.task.wontDo ? "\u{F0156}" : "\u{F012C}"
         color: root.foreground
         font.family: root.fontFamily
         font.pixelSize: Style.font.caption
@@ -157,7 +239,7 @@ Item {
     Text {
       anchors.left: box.right
       anchors.leftMargin: Style.space(12)
-      anchors.right: dueLabel.visible ? dueLabel.left : parent.right
+      anchors.right: trailing.left
       anchors.rightMargin: Style.space(8)
       anchors.verticalCenter: parent.verticalCenter
       textFormat: Text.PlainText
@@ -169,21 +251,42 @@ Item {
       font.pixelSize: Style.font.body
     }
 
-    Text {
-      id: dueLabel
-      visible: row.overdue
+    Row {
+      id: trailing
       anchors.right: parent.right
       anchors.verticalCenter: parent.verticalCenter
-      textFormat: Text.PlainText
-      text: root.dateOf(row.task.day).toLocaleDateString(root.labelLocale, "MMM d")
-      color: Commons.Color.urgent
-      font.family: root.fontFamily
-      font.pixelSize: Style.font.bodySmall
+      spacing: Style.space(8)
+
+      Text {
+        visible: row.task.repeat !== ""
+        anchors.verticalCenter: parent.verticalCenter
+        text: "\u{F0456}"
+        color: root.dimmed
+        font.family: root.fontFamily
+        font.pixelSize: Style.font.bodySmall
+      }
+
+      Text {
+        visible: row.overdue
+        anchors.verticalCenter: parent.verticalCenter
+        textFormat: Text.PlainText
+        text: root.dateOf(row.task.day).toLocaleDateString(root.labelLocale, "MMM d")
+        color: Commons.Color.urgent
+        font.family: root.fontFamily
+        font.pixelSize: Style.font.bodySmall
+      }
     }
   }
 
   Column {
     id: column
+    // Blurred behind the delete confirmation.
+    layer.enabled: deleteConfirm.opened
+    layer.effect: MultiEffect {
+      blurEnabled: true
+      blur: 1.0
+      blurMax: 32
+    }
     anchors.fill: parent
     spacing: Style.space(12)
 
@@ -207,7 +310,7 @@ Item {
         anchors.right: parent.right
         anchors.baseline: dayTitle.baseline
         textFormat: Text.PlainText
-        text: Commons.I18n.formatNumber(root.tasks.done.length) + "/" + Commons.I18n.formatNumber(root.dayTotal)
+        text: Commons.I18n.formatNumber(root.dayDone) + "/" + Commons.I18n.formatNumber(root.dayTotal)
         color: root.dimmed
         font.family: root.fontFamily
         font.pixelSize: Style.font.bodySmall
@@ -220,17 +323,32 @@ Item {
 
       TextField {
         id: input
-        width: parent.width - priorityButton.width - parent.spacing
+        width: parent.width - repeatButton.width - priorityButton.width - parent.spacing * 2
         anchors.verticalCenter: parent.verticalCenter
         placeholderText: strings.t("addTask")
         maximumLength: TaskStore.MAX_TITLE
         foreground: root.foreground
         font.family: root.fontFamily
-        onAccepted: root.add()
+        onAccepted: root.add(input.text)
         Keys.onEscapePressed: function(event) {
           if (input.text !== "") input.text = ""
           else root.leaveRequested()
           event.accepted = true
+        }
+      }
+
+      PanelActionButton {
+        id: repeatButton
+        anchors.verticalCenter: parent.verticalCenter
+        iconText: "\u{F0456}"
+        tooltipText: strings.t("repeat")
+        foreground: root.newRepeat ? Commons.Color.accent : root.dimmed
+        hoverColor: foreground
+        fontFamily: root.fontFamily
+        onClicked: {
+          var point = repeatButton.mapToItem(root, 0, repeatButton.height)
+          repeatMenu.anchorPoint = point
+          repeatMenu.visible = true
         }
       }
 
@@ -244,6 +362,18 @@ Item {
         fontFamily: root.fontFamily
         onClicked: root.openMenu(null, priorityButton, 0, priorityButton.height)
       }
+    }
+
+    // What the next task will repeat on, so the choice is visible while typing.
+    Text {
+      visible: root.newRepeat !== ""
+      width: parent.width
+      textFormat: Text.PlainText
+      text: "\u{F0456}  " + (root.newRepeat ? root.repeatSummary() : "")
+      elide: Text.ElideRight
+      color: Commons.Color.accent
+      font.family: root.fontFamily
+      font.pixelSize: Style.font.bodySmall
     }
 
     Flickable {
@@ -345,17 +475,121 @@ Item {
     }
   }
 
-  // Clicking anywhere else closes the menu.
+  // Esc, a click outside it, or Cancel (picked by default, so Enter cancels too)
+  // leave the task alone.
+  ConfirmDialog {
+    id: deleteConfirm
+    objectName: "deleteConfirm"
+    anchors.fill: parent
+    z: 20
+    opened: root.deleteTask !== null
+    scrim: "transparent"
+    foreground: root.foreground
+    fontFamily: root.fontFamily
+    confirmText: strings.t("delete")
+    cancelText: strings.t("cancel")
+    message: !root.deleteTask ? ""
+      : strings.t("deleteConfirm").arg(root.deleteTask.title)
+        + (root.deleteTask.repeat && !root.deleteTask.done ? "\n" + strings.t("deleteRepeating") : "")
+    onOpenedChanged: {
+      selectedIndex = 0
+      if (opened) forceActiveFocus()
+      else root.leaveRequested()
+    }
+    Keys.onPressed: function(event) {
+      handleKey(event)
+      event.accepted = true
+    }
+    onCanceled: root.cancelDelete()
+    onConfirmed: root.confirmDelete()
+  }
+
+  // Clicking anywhere else closes the menus.
   MouseArea {
     anchors.fill: parent
-    visible: menu.visible
+    visible: menu.visible || repeatMenu.visible
     z: 9
     acceptedButtons: Qt.AllButtons
-    onPressed: menu.visible = false
+    onPressed: root.closeMenus()
+  }
+
+  Rectangle {
+    id: repeatMenu
+    objectName: "repeatMenu"
+    property point anchorPoint: Qt.point(0, 0)
+    visible: false
+    z: 10
+    x: Math.max(0, Math.min(anchorPoint.x, root.width - width))
+    y: Math.max(0, Math.min(anchorPoint.y, root.height - height))
+    width: Style.space(220)
+    height: repeatColumn.implicitHeight + Style.space(8)
+    radius: Style.cornerRadius
+    color: Commons.Color.popups.background
+    border.width: Style.spacing.hairline
+    border.color: Style.normalBorderFor(root.foreground, Commons.Color.accent)
+
+    Column {
+      id: repeatColumn
+      anchors.fill: parent
+      anchors.margins: Style.space(4)
+
+      Repeater {
+        model: [""].concat(Repeat.KINDS)
+
+        PopupMenuRow {
+          required property string modelData
+          text: modelData === "" ? strings.t("repeatNone") : root.repeatKindLabel(modelData)
+          checked: root.newRepeat === modelData
+          onTriggered: root.pickRepeat(modelData)
+        }
+      }
+
+      // Weekly picks its days; the order follows the week shown in the calendar.
+      Row {
+        visible: root.newRepeat === "weekly"
+        height: visible ? Style.space(34) : 0
+        anchors.horizontalCenter: parent.horizontalCenter
+        spacing: Style.space(4)
+
+        Repeater {
+          model: 7
+
+          Rectangle {
+            id: weekdayChip
+            required property int index
+            readonly property int weekday: (index + root.weekStart) % 7
+            readonly property bool on: root.newWeekdays.indexOf(weekday) !== -1
+            anchors.verticalCenter: parent.verticalCenter
+            width: Style.space(24)
+            height: width
+            radius: width / 2
+            color: "transparent"
+            border.width: Style.spacing.hairline
+            border.color: on ? Commons.Color.accent : Qt.rgba(root.foreground.r, root.foreground.g, root.foreground.b, 0.25)
+
+            Text {
+              anchors.centerIn: parent
+              textFormat: Text.PlainText
+              text: root.labelLocale.dayName(weekdayChip.weekday, Locale.NarrowFormat)
+              color: weekdayChip.on ? root.foreground : root.dimmed
+              font.family: root.fontFamily
+              font.pixelSize: Style.font.caption
+            }
+
+            MouseArea {
+              anchors.fill: parent
+              cursorShape: Qt.PointingHandCursor
+              onClicked: root.toggleWeekday(weekdayChip.weekday)
+            }
+          }
+        }
+      }
+    }
   }
 
   Rectangle {
     id: menu
+    objectName: "taskMenu"
     visible: false
     z: 10
     x: Math.max(0, Math.min(root.menuPoint.x, root.width - width))
@@ -443,6 +677,18 @@ Item {
           color: root.foreground
           opacity: 0.1
         }
+      }
+
+      PopupMenuRow {
+        visible: root.menuTask !== null && !root.menuTask.done
+        text: strings.t("wontDo")
+        onTriggered: root.wontDoMenuTask()
+      }
+
+      PopupMenuRow {
+        visible: root.menuTask !== null && root.menuTask.done
+        text: strings.t("reopen")
+        onTriggered: root.reopenMenuTask()
       }
 
       PopupMenuRow {

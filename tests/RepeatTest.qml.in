@@ -1,0 +1,163 @@
+import QtQuick
+import QtQuick.LocalStorage
+import Quickshell
+import "file://@ROOT@/tasks/Repeat.js" as Repeat
+import "file://@ROOT@/tasks/TaskStore.js" as TaskStore
+
+// ShellRoot opens no window; the checks run from a Timer because Qt.quit()
+// called during startup has no receiver yet and quickshell would stay up.
+ShellRoot {
+  id: root
+
+  function fail(message) {
+    console.log("repeat-test: FAIL " + message)
+    Qt.quit()
+    throw new Error(message)
+  }
+
+  function expect(condition, message) {
+    if (!condition) fail(message)
+  }
+
+  function expectNext(from, rule, want) {
+    var got = Repeat.nextDate(from, rule)
+    expect(got === want, rule + " after " + from + ": want " + want + ", got " + got)
+  }
+
+  function expectThrows(fn, message) {
+    try { fn() } catch (e) {
+      expect(String(e.message).indexOf("repeat rule is") !== -1, message + ": wrong error " + e.message)
+      return
+    }
+    fail(message + ": did not throw")
+  }
+
+  Timer {
+    running: true
+    interval: 0
+    onTriggered: root.run()
+  }
+
+  function run() {
+    // Next dates.
+    expectNext("2026-12-15", "daily", "2026-12-16")
+    expectNext("2026-12-18", "weekdays", "2026-12-21")
+    expectNext("2026-12-17", "weekly:2,4", "2026-12-22")
+    expectNext("2026-12-15", "weekly:2,4", "2026-12-17")
+    expectNext("2027-01-31", "monthly:31", "2027-02-28")
+    expectNext("2027-02-28", "monthly:31", "2027-03-31")
+    expectNext("2028-01-31", "monthly:31", "2028-02-29")
+    expectNext("2028-02-29", "yearly:02-29", "2029-02-28")
+    expectNext("2031-02-28", "yearly:02-29", "2032-02-29")
+    expectNext("2026-12-31", "yearly:12-31", "2027-12-31")
+
+    expect(Repeat.ruleFor("monthly", "2026-12-15", []) === "monthly:15", "monthly anchors on the task's day")
+    expect(Repeat.ruleFor("yearly", "2028-02-29", []) === "yearly:02-29", "yearly anchors on the task's date")
+    expect(Repeat.ruleFor("weekly", "2026-12-15", [4, 2]) === "weekly:2,4", "weekly sorts its days")
+
+    expectThrows(function() { Repeat.parse("weekly:") }, "weekly without days")
+    expectThrows(function() { Repeat.parse("weekly:7") }, "weekday out of range")
+    expectThrows(function() { Repeat.parse("weekly:2,2") }, "repeated weekday")
+    expectThrows(function() { Repeat.parse("weekly:1,") }, "trailing comma does not become Sunday")
+    expectThrows(function() { Repeat.parse("weekly: ") }, "blank weekday does not become Sunday")
+    expectThrows(function() { Repeat.parse("monthly:0") }, "month day out of range")
+    expectThrows(function() { Repeat.parse("yearly:02-30") }, "impossible date")
+    expectThrows(function() { Repeat.parse("hourly") }, "unknown kind")
+    expectThrows(function() { Repeat.parse("daily:1") }, "daily with an argument")
+
+    // The store, with today = Tue 2026-12-15.
+    var db = TaskStore.open("suzu-repeat-test")
+    var today = "2026-12-15"
+    expectThrows(function() { TaskStore.create(db, "x", today, 0, "weekly:9") }, "store rejects a bad rule")
+
+    var gym = TaskStore.create(db, "Academia", today, 0, "weekly:2,4")
+    var dayList = TaskStore.listDay(db, today, today)
+    expect(dayList.open.length === 1 && dayList.open[0].id === gym, "today shows the task")
+    var thursday = TaskStore.listDay(db, "2026-12-17", today)
+    expect(thursday.open.length === 0, "Thursday shows nothing while today's is open")
+
+    var marks = TaskStore.monthMarks(db, "2026-11-29", "2027-01-09", today)
+    expect(marks[today].count === 1, "today's dot counts the task once")
+    expect(Object.keys(marks).length === 1, "later repeats get no dots: " + Object.keys(marks))
+
+    // Checking it moves the series to Thursday and keeps a done copy today.
+    TaskStore.setDone(db, gym, true)
+    dayList = TaskStore.listDay(db, today, today)
+    expect(dayList.open.length === 0 && dayList.done.length === 1 && dayList.done[0].repeat === "weekly:2,4", "a done copy stays today")
+    thursday = TaskStore.listDay(db, "2026-12-17", today)
+    expect(thursday.open.length === 1 && thursday.open[0].id === gym, "the task itself moved to Thursday")
+    marks = TaskStore.monthMarks(db, "2026-11-29", "2027-01-09", today)
+    expect(!!marks["2026-12-17"] && !marks["2026-12-22"], "only the next date gets a dot")
+    expect(TaskStore.listDay(db, "2026-12-22", today).open.length === 0, "the date after next shows nothing")
+
+    // Unchecking the copy undoes it: the task comes back to today, Thursday empties.
+    TaskStore.setDone(db, dayList.done[0].id, false)
+    dayList = TaskStore.listDay(db, today, today)
+    expect(dayList.open.length === 1 && dayList.open[0].id === gym && dayList.done.length === 0, "unchecking brings the task back to today")
+    expect(TaskStore.listDay(db, "2026-12-17", today).open.length === 0, "and Thursday no longer has it")
+
+    // Done today and tomorrow, then tomorrow unchecked: the day after empties.
+    var water = TaskStore.create(db, "Beber água", today, 0, "daily")
+    TaskStore.setDone(db, water, true)
+    TaskStore.setDone(db, water, true)
+    var tomorrowCopy = TaskStore.listDay(db, "2026-12-16", today).done[0]
+    expect(TaskStore.listDay(db, "2026-12-17", today).open.filter(function(t) { return t.id === water }).length === 1, "two checks move it to the 17th")
+    TaskStore.setDone(db, tomorrowCopy.id, false)
+    expect(TaskStore.listDay(db, "2026-12-16", today).open.filter(function(t) { return t.id === water }).length === 1, "unchecking the 16th brings it back there")
+    expect(TaskStore.listDay(db, "2026-12-17", today).open.filter(function(t) { return t.id === water }).length === 0, "and the 17th empties")
+
+    // Unchecking an older copy leaves a later done day alone, and checking again skips it.
+    TaskStore.setDone(db, water, true)
+    TaskStore.setDone(db, TaskStore.listDay(db, today, today).done.filter(function(t) { return t.title === "Beber água" })[0].id, false)
+    expect(TaskStore.listDay(db, today, today).open.filter(function(t) { return t.id === water }).length === 1, "unchecking the 15th brings it back to the 15th")
+    TaskStore.setDone(db, water, true)
+    expect(TaskStore.listDay(db, "2026-12-17", today).open.filter(function(t) { return t.id === water }).length === 1, "checking again skips the 16th, already done")
+    expect(TaskStore.listDay(db, "2026-12-16", today).done.filter(function(t) { return t.title === "Beber água" }).length === 1, "the 16th stays done once")
+
+    // Won't Do on a repeat closes the day without counting it done and moves on;
+    // reopening it undoes that like unchecking a done copy.
+    var read = TaskStore.create(db, "Ler", "2026-12-20", 0, "daily")
+    TaskStore.setWontDo(db, read)
+    var skipped = TaskStore.listDay(db, "2026-12-20", today).done.filter(function(t) { return t.title === "Ler" })[0]
+    expect(skipped && skipped.wontDo && skipped.done, "a Won't Do copy stays on its day, closed")
+    expect(TaskStore.listDay(db, "2026-12-21", today).open.filter(function(t) { return t.id === read }).length === 1, "and the task moves to the next day")
+    TaskStore.setDone(db, skipped.id, false)
+    expect(TaskStore.listDay(db, "2026-12-20", today).open.filter(function(t) { return t.id === read }).length === 1, "reopening brings it back")
+    expect(TaskStore.listDay(db, "2026-12-20", today).done.length === 0, "and the copy is gone")
+
+    // A repeat starts on the first day its rule falls on.
+    var weekdayTask = TaskStore.create(db, "Relatório", "2026-12-19", 0, "weekdays")
+    expect(TaskStore.listDay(db, "2026-12-19", today).open.filter(function(t) { return t.id === weekdayTask }).length === 0, "Weekdays picked on a Saturday is not on Saturday")
+    expect(TaskStore.listDay(db, "2026-12-21", today).open.filter(function(t) { return t.id === weekdayTask }).length === 1, "it starts on Monday")
+
+    // A copy whose task was deleted becomes a one-off.
+    var orphan = TaskStore.listDay(db, today, today).done.filter(function(t) { return t.title === "Beber água" })[0]
+    TaskStore.remove(db, water)
+    TaskStore.setDone(db, orphan.id, false)
+    var loose = TaskStore.listDay(db, today, today).open.filter(function(t) { return t.id === orphan.id })[0]
+    expect(loose && loose.repeat === "", "an orphan copy unchecks into a one-off")
+
+    // An overdue repeat shows once and moves from its due date.
+    var bill = TaskStore.create(db, "Pagar", "2026-12-13", 3, "daily")
+    var overdue = TaskStore.listDay(db, today, today).overdue
+    expect(overdue.filter(function(t) { return t.title === "Pagar" }).length === 1, "an overdue repeat shows once")
+    TaskStore.setDone(db, bill, true)
+    overdue = TaskStore.listDay(db, today, today).overdue
+    expect(overdue.filter(function(t) { return t.title === "Pagar" && t.day === "2026-12-14" }).length === 1, "it moves to the day after its due date")
+
+    // A v1 database gets series_id, and old copies are tied to their open task.
+    var old = LocalStorage.openDatabaseSync("suzu-repeat-test-v1", "", "", 1000000)
+    old.changeVersion("", "1", function(tx) {
+      for (var s = 0; s < TaskStore.SCHEMA_V1.length; s++) tx.executeSql(TaskStore.SCHEMA_V1[s])
+      tx.executeSql("INSERT INTO tasks (id, title, day, repeat, created_at) VALUES (1, 'Ler', '2026-12-16', 'daily', 'x')")
+      tx.executeSql("INSERT INTO tasks (id, title, day, repeat, done_at, created_at) VALUES (2, 'Ler', '2026-12-15', 'daily', 'x', 'x')")
+    })
+    var migrated = TaskStore.open("suzu-repeat-test-v1")
+    expect(migrated.version === "3", "the database is at the latest version: " + migrated.version)
+    TaskStore.setDone(migrated, 2, false)
+    expect(TaskStore.listDay(migrated, today, today).open.filter(function(t) { return t.id === 1 }).length === 1, "an old copy unchecks back into its task")
+
+    console.log("repeat-test: ok")
+    Qt.quit()
+  }
+}

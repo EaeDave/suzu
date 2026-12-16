@@ -8,5 +8,17 @@
   "priorityMedium": "Medium",
   "priorityLow": "Low",
   "priorityNone": "None",
-  "delete": "Delete"
+  "wontDo": "Won't do",
+  "reopen": "Reopen",
+  "delete": "Delete",
+  "cancel": "Cancel",
+  "deleteConfirm": "Delete \"%1\"?",
+  "deleteRepeating": "It repeats. Every date goes.",
+  "repeat": "Repeat",
+  "repeatNone": "None",
+  "repeatDaily": "Daily",
+  "repeatWeekdays": "Weekdays",
+  "repeatWeekly": "Weekly",
+  "repeatMonthly": "Monthly",
+  "repeatYearly": "Yearly"
 }

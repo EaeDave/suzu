@@ -869,6 +869,7 @@ Panel {
             day: root.selectedKey
             todayKey: root.todayKey
             labelLocale: root.labelLocale
+            weekStart: root.weekStart
             foreground: root.contentForeground
             fontFamily: root.contentFontFamily
             revision: root.taskRevision
