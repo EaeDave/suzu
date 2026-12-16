@@ -814,6 +814,12 @@ Panel {
                         // Today is filled with the accent, its number and
                         // dots in the background color so they read on it.
                         readonly property bool lit: modelData.today && modelData.inMonth
+                        // Up to three dots: open tasks first (filled), then
+                        // the done ones a list filter brings (hollow).
+                        readonly property var dots: mark
+                          ? mark.lists.map(function(l) { return { list: l, done: false } })
+                              .concat(mark.doneLists.map(function(l) { return { list: l, done: true } })).slice(0, 3)
+                          : []
 
                         width: root.cellWidth
                         height: root.cellHeight
@@ -843,24 +849,30 @@ Panel {
                         }
 
                         Row {
-                          visible: !!dayCell.mark && dayCell.modelData.inMonth
+                          visible: dayCell.dots.length > 0 && dayCell.modelData.inMonth
                           anchors.horizontalCenter: parent.horizontalCenter
                           anchors.bottom: parent.bottom
                           anchors.bottomMargin: Style.space(4)
                           spacing: Style.space(3)
 
                           Repeater {
-                            model: dayCell.mark ? Math.min(dayCell.mark.count, 3) : 0
+                            model: dayCell.dots
 
-                            // A dot per task, up to three, in its list's color;
-                            // a past day's stay urgent.
+                            // A dot per task in its list's color; a past day's
+                            // open ones stay urgent.
                             Rectangle {
-                              required property int index
-                              width: Style.space(3)
+                              required property var modelData
+                              readonly property color tint: dayCell.lit ? Commons.Color.background
+                                : !modelData.done && dayCell.mark.overdue ? Commons.Color.urgent : root.listColorFor(modelData.list)
+                              objectName: modelData.done ? "doneDot" : "openDot"
+                              // A ring needs more room than a dot to read.
+                              anchors.verticalCenter: parent.verticalCenter
+                              width: Style.space(modelData.done ? 6 : 3)
                               height: width
                               radius: width / 2
-                              color: dayCell.lit ? Commons.Color.background
-                                : dayCell.mark.overdue ? Commons.Color.urgent : root.listColorFor(dayCell.mark.lists[index])
+                              color: modelData.done ? "transparent" : tint
+                              border.width: modelData.done ? Style.spacing.hairline : 0
+                              border.color: tint
                             }
                           }
                         }
@@ -868,7 +880,7 @@ Panel {
                         Text {
                           textFormat: Text.PlainText
                           anchors.centerIn: parent
-                          anchors.verticalCenterOffset: dayCell.mark && dayCell.modelData.inMonth ? -Style.space(3) : 0
+                          anchors.verticalCenterOffset: dayCell.dots.length > 0 && dayCell.modelData.inMonth ? -Style.space(3) : 0
                           text: Commons.I18n.formatNumber(modelData.day)
                           color: dayCell.lit ? Commons.Color.background
                             : modelData.inMonth

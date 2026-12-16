@@ -259,18 +259,30 @@ function listDay(db, day, todayKey, filter, keepId) {
 }
 
 // Open tasks per day between two keys, for the dots under the calendar days:
-// the count, whether the day is past, and the list of each task (null for
-// none), so a dot can take its list's color. `filter` narrows to a list.
+// the count, whether the day is past with one still open, and the list of
+// each task (null for none), so a dot can take its list's color. `filter`
+// narrows to a list and adds its done tasks' lists in doneLists.
 function monthMarks(db, fromKey, toKey, todayKey, filter) {
   var from = checkDay(fromKey)
   var to = checkDay(toKey)
   var where = filterSql(filter)
   var marks = {}
   db.readTransaction(function(tx) {
-    var result = tx.executeSql("SELECT day, list_id FROM tasks WHERE done_at IS NULL AND day BETWEEN ? AND ? AND " + where.sql + " ORDER BY day, important DESC, id", [from, to].concat(where.args))
+    // A list filter also brings its done tasks (not Won't Do), on the day
+    // they were due: there the question is which days have one, not only
+    // what is left.
+    var filtered = filter !== undefined && filter !== null
+    var state = filtered ? "(done_at IS NULL OR wont_do = 0)" : "done_at IS NULL"
+    var result = tx.executeSql("SELECT day, list_id, done_at FROM tasks WHERE " + state + " AND day BETWEEN ? AND ? AND " + where.sql + " ORDER BY day, important DESC, id", [from, to].concat(where.args))
     for (var i = 0; i < result.rows.length; i++) {
       var row = result.rows.item(i)
-      if (!marks[row.day]) marks[row.day] = { count: 0, overdue: row.day < todayKey, lists: [] }
+      if (!marks[row.day]) marks[row.day] = { count: 0, overdue: false, lists: [], doneLists: [] }
+      if (row.done_at) {
+        marks[row.day].doneLists.push(row.list_id || null)
+        continue
+      }
+      // Only open tasks make a past day late.
+      marks[row.day].overdue = row.day < todayKey
       marks[row.day].count++
       marks[row.day].lists.push(row.list_id || null)
     }
