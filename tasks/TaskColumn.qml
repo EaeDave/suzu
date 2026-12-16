@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Effects
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
@@ -35,6 +34,9 @@ Item {
   property var listFilter: null
   property var lists: []
   property var listColor: function(listId) { return Commons.Color.accent }
+  // Where the delete confirmation opens (the whole panel), and the dim behind it.
+  property Item dialogHost: null
+  property color dialogScrim: "transparent"
 
   signal edited()
   signal leaveRequested()
@@ -594,13 +596,6 @@ Item {
 
   Column {
     id: column
-    // Blurred behind the delete confirmation.
-    layer.enabled: deleteConfirm.opened
-    layer.effect: MultiEffect {
-      blurEnabled: true
-      blur: 1.0
-      blurMax: 32
-    }
     anchors.fill: parent
     spacing: Style.space(12)
 
@@ -864,14 +859,16 @@ Item {
   }
 
   // Esc, a click outside it, or Cancel (picked by default, so Enter cancels too)
-  // leave the task alone.
+  // leave the task alone. Over the whole panel like the list one: in the
+  // dialog host, centered, the rest darkened behind it.
   ConfirmDialog {
     id: deleteConfirm
     objectName: "deleteConfirm"
+    parent: root.dialogHost || root
     anchors.fill: parent
-    z: 20
+    z: 70
     opened: root.deleteTask !== null
-    scrim: "transparent"
+    scrim: root.dialogScrim
     foreground: root.foreground
     fontFamily: root.fontFamily
     confirmText: strings.t("delete")

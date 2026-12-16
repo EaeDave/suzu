@@ -32,9 +32,29 @@ ShellRoot {
   }
 
   function menuItem(name) {
-    for (var i = 0; i < column.children.length; i++)
-      if (column.children[i].objectName === (name || "taskMenu")) return column.children[i]
+    var owners = [column, host]
+    for (var o = 0; o < owners.length; o++)
+      for (var i = 0; i < owners[o].children.length; i++)
+        if (owners[o].children[i].objectName === (name || "taskMenu")) return owners[o].children[i]
     fail("menu " + (name || "taskMenu") + " not found")
+  }
+
+  // The MouseArea a real click at (x, y) of host reaches: the topmost visible
+  // one, children above their parent and higher z above lower.
+  function mouseAreaAt(item, x, y) {
+    var kids = []
+    for (var i = 0; i < item.children.length; i++) kids.push({ item: item.children[i], index: i })
+    kids.sort(function(a, b) { return (b.item.z - a.item.z) || (b.index - a.index) })
+    for (var k = 0; k < kids.length; k++) {
+      var kid = kids[k].item
+      if (!kid.visible) continue
+      var p = kid.mapFromItem(host, x, y)
+      var inside = p.x >= 0 && p.y >= 0 && p.x < kid.width && p.y < kid.height
+      var found = mouseAreaAt(kid, x, y)
+      if (found) return found
+      if (inside && kid.enabled && kid.hasOwnProperty("pressedButtons")) return kid
+    }
+    return null
   }
 
   function findChild(item, name) {
@@ -94,6 +114,14 @@ ShellRoot {
     },
     function() {
       expect(menuItem("deleteConfirm").opened && column.tasks.open.length === 1, "Delete opens the confirmation and keeps the task")
+      // It covers the whole panel, not just the column: a click on the
+      // calendar side lands on the confirmation's dim, not on the page.
+      var confirm = menuItem("deleteConfirm")
+      expect(confirm.parent === host && confirm.width === host.width, "the confirmation spreads over the panel")
+      var area = mouseAreaAt(host, 20, host.height / 2)
+      var inConfirm = false
+      for (var a = area; a; a = a.parent) if (a === confirm) inConfirm = true
+      expect(inConfirm, "a click beside the column reaches the confirmation")
       expect(menuItem("deleteConfirm").selectedIndex === 0, "Cancel is picked by default")
       menuItem("deleteConfirm").handleKey({ key: Qt.Key_Return, text: "" })
     },
@@ -388,18 +416,33 @@ ShellRoot {
     }
   ]
 
+  // The panel: the column on the right, the calendar's room on the left, and
+  // the host where confirmations spread.
   FloatingWindow {
-    implicitWidth: 420
+    implicitWidth: 620
     implicitHeight: 400
 
-    TaskColumn {
-      id: column
+    Item {
+      id: host
       anchors.fill: parent
-      db: root.db
-      day: "2026-12-15"
-      todayKey: "2026-12-15"
-      revision: root.revision
-      onEdited: root.revision++
+
+      MouseArea {
+        width: 200
+        height: parent.height
+      }
+
+      TaskColumn {
+        id: column
+        x: 200
+        width: 420
+        height: parent.height
+        db: root.db
+        day: "2026-12-15"
+        todayKey: "2026-12-15"
+        revision: root.revision
+        dialogHost: host
+        onEdited: root.revision++
+      }
     }
   }
 

@@ -51,6 +51,9 @@ Panel {
   // column and the dots reload together.
   readonly property var taskDb: TaskStore.open()
   property int taskRevision: 0
+  // One dim behind every confirmation (delete a task, delete a list), dark
+  // enough that only the dialog reads.
+  readonly property color dialogScrim: Qt.rgba(Commons.Color.background.r, Commons.Color.background.g, Commons.Color.background.b, 0.8)
   // The list filter (null for every task, or a list id) and whether the rail
   // is open, both kept across restarts (loaded on open).
   property var listFilter: null
@@ -402,6 +405,7 @@ Panel {
             foreground: root.contentForeground
             fontFamily: root.contentFontFamily
             dialogHost: keyCatcher
+            dialogScrim: root.dialogScrim
             onExpandRequested: function(expanded) {
               root.railExpanded = expanded
               ListStore.setPref(root.taskDb, "lists.expanded", expanded)
@@ -973,6 +977,8 @@ Panel {
             revision: root.taskRevision
             onEdited: root.taskRevision++
             onLeaveRequested: keyCatcher.forceActiveFocus()
+            dialogHost: keyCatcher
+            dialogScrim: root.dialogScrim
           }
         }
       }
