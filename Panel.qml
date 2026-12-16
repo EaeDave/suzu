@@ -811,15 +811,28 @@ Panel {
                         id: dayCell
                         required property var modelData
                         readonly property var mark: root.taskMarks[modelData.key]
+                        // Today is filled with the accent, its number and
+                        // dots in the background color so they read on it.
+                        readonly property bool lit: modelData.today && modelData.inMonth
 
                         width: root.cellWidth
                         height: root.cellHeight
                         radius: Style.cornerRadius
-                        // The selected day is outlined, not filled: a lit-up
-                        // block shouts over a grid this quiet. Today is bold.
-                        color: dayMouse.containsMouse ? Style.hoverFillFor(root.contentForeground, Commons.Color.accent) : "transparent"
+                        // The selected day is outlined, not filled, so it
+                        // stays apart from today, the one filled day.
+                        color: dayMouse.containsMouse && !lit ? Style.hoverFillFor(root.contentForeground, Commons.Color.accent) : "transparent"
                         border.width: modelData.key === root.selectedKey ? Style.spacing.hairline : 0
                         border.color: Style.normalBorderFor(root.contentForeground, Commons.Color.accent)
+
+                        // Inset, so the selection outline shows around it.
+                        Rectangle {
+                          objectName: "todayFill"
+                          visible: dayCell.lit
+                          anchors.fill: parent
+                          anchors.margins: Style.space(3)
+                          radius: Style.cornerRadius
+                          color: dayMouse.containsMouse ? Qt.lighter(Commons.Color.accent, 1.15) : Commons.Color.accent
+                        }
 
                         MouseArea {
                           id: dayMouse
@@ -846,7 +859,8 @@ Panel {
                               width: Style.space(3)
                               height: width
                               radius: width / 2
-                              color: dayCell.mark.overdue ? Commons.Color.urgent : root.listColorFor(dayCell.mark.lists[index])
+                              color: dayCell.lit ? Commons.Color.background
+                                : dayCell.mark.overdue ? Commons.Color.urgent : root.listColorFor(dayCell.mark.lists[index])
                             }
                           }
                         }
@@ -856,7 +870,8 @@ Panel {
                           anchors.centerIn: parent
                           anchors.verticalCenterOffset: dayCell.mark && dayCell.modelData.inMonth ? -Style.space(3) : 0
                           text: Commons.I18n.formatNumber(modelData.day)
-                          color: modelData.inMonth
+                          color: dayCell.lit ? Commons.Color.background
+                            : modelData.inMonth
                             ? (modelData.weekend ? Qt.darker(root.contentForeground, 1.45) : root.contentForeground)
                             : Qt.darker(root.contentForeground, 2.2)
                           font.family: root.contentFontFamily
