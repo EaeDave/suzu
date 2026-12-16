@@ -180,6 +180,13 @@ function dueStamp(row) {
   return new Date(day[0], day[1] - 1, day[2], time[0], time[1]).toISOString()
 }
 
+// The day `n` days after `key` (both "YYYY-MM-DD").
+function shiftDay(key, n) {
+  var parts = key.split("-")
+  var at = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]) + n, 12)
+  return doneOnOf(at.toISOString())
+}
+
 // The local day (YYYY-MM-DD) a closed task was done, "" while open; done_at
 // is UTC, so a task checked at 23:00 must not land on the next day.
 function doneOnOf(doneAt) {
@@ -232,10 +239,19 @@ function listDay(db, day, todayKey, filter, keepId) {
   var where = filterSql(filter)
   if (keepId && filter !== undefined && filter !== null)
     where = { sql: "(" + where.sql + " OR id = ?)", args: where.args.concat([Number(keepId)]) }
-  var out = { overdue: [], open: [], done: [] }
+  var out = { overdue: [], open: [], done: [], doneHere: [] }
   db.readTransaction(function(tx) {
     var own = rowsOf(tx.executeSql("SELECT * FROM tasks WHERE day = ? AND " + where.sql + " ORDER BY important DESC, id", [key].concat(where.args)))
     for (var i = 0; i < own.length; i++) (own[i].done ? out.done : out.open).push(own[i])
+    // Done on this day but due on another, shown here only for reference.
+    // done_at is a UTC stamp: the window takes the day either side, then the
+    // local day decides.
+    var near = rowsOf(tx.executeSql("SELECT * FROM tasks WHERE done_at >= ? AND done_at < ? AND day <> ? AND wont_do = 0 AND " + where.sql + " ORDER BY done_at, id", [shiftDay(key, -1), shiftDay(key, 2), key].concat(where.args)))
+    for (var j = 0; j < near.length; j++) {
+      if (near[j].doneOn !== key) continue
+      near[j].doneHere = true
+      out.doneHere.push(near[j])
+    }
     if (key === todayKey)
       out.overdue = rowsOf(tx.executeSql("SELECT * FROM tasks WHERE day < ? AND done_at IS NULL AND " + where.sql + " ORDER BY day, important DESC, id", [key].concat(where.args)))
   })
