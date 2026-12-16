@@ -60,16 +60,12 @@ ShellRoot {
 
   readonly property var steps: [
     function() {
-      TaskStore.create(root.db, "Primeira", "2026-12-15", 0)
-      TaskStore.create(root.db, "Segunda", "2026-12-15", 2)
+      TaskStore.create(root.db, "Primeira", "2026-12-15", false)
+      TaskStore.create(root.db, "Segunda", "2026-12-15", true)
       root.revision++
     },
     function() {
       expect(column.tasks.open.length === 2, "column lists the day's tasks")
-      // The priority picker first: no Delete row, so the menu is shorter.
-      column.openMenu(null, column, 0, 0)
-    },
-    function() {
       column.openMenu(column.tasks.open[0], column, 10, column.height - 10)
     },
     function() {
@@ -182,7 +178,7 @@ ShellRoot {
       var wake = column.tasks.open.filter(function(t) { return t.title === "Acordar" })[0]
       expect(wake && wake.time === "07:45" && wake.reminders.join(",") === "0,10", "the task is saved with its time and reminders")
       expect(column.newTime === "" && column.newReminders.length === 0, "the next task starts without them")
-      // A task's own menu: Won't do, Delete; no priorities and no Edit.
+      // A task's own menu: Won't do, Delete; no Edit.
       column.openMenu(wake, column, 10, 10)
     },
     function() {
@@ -191,31 +187,34 @@ ShellRoot {
       for (var i = 0; i < menu.children[0].children.length; i++) {
         var item = menu.children[0].children[i]
         if (item.visible && item.text !== undefined) shown.push(item.text)
-        else if (item.visible && item.height > 0) shown.push("priority")
+        else if (item.visible && item.height > 0) shown.push("?")
       }
       expect(shown.join("|") === "Won't do|Delete", "an open task's menu: " + shown.join("|"))
       menuItem().visible = false
       // Something half typed for a new task waits while another is edited.
       root.input().text = "Rascunho"
-      column.newPriority = 1
+      column.toggleImportant()
       column.startEdit(column.tasks.open.filter(function(t) { return t.title === "Acordar" })[0])
     },
     function() {
       var wake = column.editTask
       expect(wake && wake.title === "Acordar", "a click loads the task")
-      expect(root.input().text === "Acordar" && column.newTime === "07:45" && column.newReminders.join(",") === "0,10" && column.newPriority === 0, "the field shows its values")
+      expect(root.input().text === "Acordar" && column.newTime === "07:45" && column.newReminders.join(",") === "0,10" && column.newImportant === false, "the field shows its values")
       // Menus save right away and keep the edit and the menu open.
       column.toggleRemind(30)
-      column.pickPriority(3)
+      column.toggleImportant()
       menuItem("repeatMenu").visible = true
       column.pickRepeat("weekly")
     },
     function() {
       var saved = TaskStore.find(root.db, column.editTask.id)
       expect(column.editTask !== null, "the edit survives its own saves")
-      expect(saved.reminders.join(",") === "0,10,30" && saved.priority === 3 && saved.repeat === "weekly:2", "picks are saved at once: " + JSON.stringify(saved))
+      expect(saved.reminders.join(",") === "0,10,30" && saved.important === true && saved.repeat === "weekly:2", "picks are saved at once: " + JSON.stringify(saved))
       expect(menuItem("repeatMenu").visible, "the weekly menu stays open to pick days")
       column.toggleWeekday(4)
+      // Unstarred again, so the edit ends unlike the draft's star.
+      column.toggleImportant()
+      expect(TaskStore.find(root.db, column.editTask.id).important === false, "unstarring saves at once")
       root.input().text = "Acordar cedo"
       column.accept(root.input().text)
     },
@@ -223,7 +222,7 @@ ShellRoot {
       var saved = TaskStore.find(root.db, column.tasks.open.concat(TaskStore.listDay(root.db, "2026-12-17", "2026-12-15").open).filter(function(t) { return t.title === "Acordar cedo" })[0].id)
       expect(saved.repeat === "weekly:2,4", "a weekday pick is saved: " + saved.repeat)
       expect(column.editTask === null, "Enter saves the title and leaves the edit")
-      expect(root.input().text === "Rascunho" && column.newPriority === 1 && column.newTime === "", "the half-typed new task comes back")
+      expect(root.input().text === "Rascunho" && column.newImportant === true && column.newTime === "", "the half-typed new task comes back, star included")
       // Esc drops a typed title; menus already saved stay.
       column.startEdit(saved)
     },
@@ -280,7 +279,7 @@ ShellRoot {
       var done = column.tasks.done.filter(function(t) { return t.title === "Acordar às 9" })
       expect(done.length === 1 && column.editTask === null, "checking the edited task keeps its typed title")
       // Won't do from the menu, on the edited task, too.
-      TaskStore.create(root.db, "Pular", "2026-12-15", 0)
+      TaskStore.create(root.db, "Pular", "2026-12-15", false)
       root.revision++
     },
     function() {
@@ -292,7 +291,7 @@ ShellRoot {
     function() {
       expect(column.tasks.done.filter(function(t) { return t.title === "Segunda editada" && t.wontDo }).length === 1, "Won't do on the edited task keeps its typed title")
       // Reopening another task while editing saves the typed title too.
-      TaskStore.create(root.db, "Reabrir enquanto edita", "2026-12-15", 0)
+      TaskStore.create(root.db, "Reabrir enquanto edita", "2026-12-15", false)
       root.revision++
     },
     function() {
@@ -305,7 +304,7 @@ ShellRoot {
       expect(column.tasks.open.filter(function(t) { return t.title === "Reaberta editando" }).length === 1, "Reopen while editing keeps the typed title")
       // A click away saves the title but holds the list a moment, so the click
       // that comes with it still lands on the row it pressed.
-      var next = TaskStore.create(root.db, "Outra", "2026-12-15", 0)
+      var next = TaskStore.create(root.db, "Outra", "2026-12-15", false)
       root.revision++
     },
     function() {

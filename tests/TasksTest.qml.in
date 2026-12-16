@@ -40,21 +40,22 @@ ShellRoot {
     var today = "2026-12-15"
 
     // Input at the boundary.
-    expectThrows(function() { TaskStore.create(db, "   ", today, 0) }, "empty", "blank title")
-    expectThrows(function() { TaskStore.create(db, "x", "15/12/2026", 0) }, "YYYY-MM-DD", "bad day")
-    expectThrows(function() { TaskStore.create(db, "x", today, 4) }, "priority", "bad priority")
-    expectThrows(function() { TaskStore.create(db, new Array(502).join("a"), today, 0) }, "at most 500", "long title")
+    expectThrows(function() { TaskStore.create(db, "   ", today, false) }, "empty", "blank title")
+    expectThrows(function() { TaskStore.create(db, "x", "15/12/2026", false) }, "YYYY-MM-DD", "bad day")
+    expectThrows(function() { TaskStore.create(db, "x", today, 3) }, "important", "a priority number is not a star")
+    expectThrows(function() { TaskStore.create(db, new Array(502).join("a"), today, false) }, "at most 500", "long title")
 
-    var low = TaskStore.create(db, "  Academia\n ", today, 1)
-    var high = TaskStore.create(db, "Revisar PR", today, 3)
-    var plain = TaskStore.create(db, "<img src=x>", today, 0)
-    var old = TaskStore.create(db, "Pagar fatura", "2026-12-14", 3)
-    var oldDone = TaskStore.create(db, "Antiga feita", "2026-12-10", 0)
+    var low = TaskStore.create(db, "  Academia\n ", today, false)
+    var high = TaskStore.create(db, "Revisar PR", today, true)
+    var plain = TaskStore.create(db, "<img src=x>", today, false)
+    var old = TaskStore.create(db, "Pagar fatura", "2026-12-14", true)
+    var oldDone = TaskStore.create(db, "Antiga feita", "2026-12-10", false)
     TaskStore.setDone(db, oldDone, true)
-    TaskStore.create(db, "Amanhã", "2026-12-16", 0)
+    TaskStore.create(db, "Amanhã", "2026-12-16", false)
 
     var day = TaskStore.listDay(db, today, today)
-    expect(titles(day.open) === "Revisar PR|Academia|<img src=x>", "open sorted by priority, title trimmed, markup kept literal: " + titles(day.open))
+    expect(titles(day.open) === "Revisar PR|Academia|<img src=x>", "open starred first, title trimmed, markup kept literal: " + titles(day.open))
+    expect(day.open[0].important === true && day.open[1].important === false, "a task says whether it is starred")
     expect(titles(day.overdue) === "Pagar fatura", "overdue holds only open earlier tasks: " + titles(day.overdue))
 
     var tomorrow = TaskStore.listDay(db, "2026-12-16", today)
@@ -66,32 +67,32 @@ ShellRoot {
     TaskStore.setDone(db, high, false)
     expect(TaskStore.listDay(db, today, today).open.length === 3, "undo brings it back")
 
-    TaskStore.update(db, plain, { priority: 2 })
-    expect(titles(TaskStore.listDay(db, today, today).open) === "Revisar PR|<img src=x>|Academia", "priority change reorders")
-    expectThrows(function() { TaskStore.update(db, plain, { priority: -1 }) }, "priority", "bad priority on update")
+    TaskStore.update(db, plain, { important: true })
+    expect(titles(TaskStore.listDay(db, today, today).open) === "Revisar PR|<img src=x>|Academia", "starring reorders")
+    expectThrows(function() { TaskStore.update(db, plain, { important: 1 }) }, "important", "bad star on update")
 
     var marks = TaskStore.monthMarks(db, "2026-11-29", "2027-01-09", today)
     expect(marks[today].count === 3 && !marks[today].overdue, "today has 3 dots")
     expect(marks["2026-12-14"].count === 1 && marks["2026-12-14"].overdue, "past open day is marked overdue")
     expect(marks["2026-12-10"] === undefined, "done tasks leave no dot")
-    TaskStore.create(db, "Primeira célula", "2026-11-29", 0)
-    TaskStore.create(db, "Última célula", "2027-01-09", 0)
+    TaskStore.create(db, "Primeira célula", "2026-11-29", false)
+    TaskStore.create(db, "Última célula", "2027-01-09", false)
     marks = TaskStore.monthMarks(db, "2026-11-29", "2027-01-09", today)
     expect(!!marks["2026-11-29"] && !!marks["2027-01-09"], "both ends of the grid range get dots")
     expect(TaskStore.listDay(db, "2026-12-14", today).overdue.length === 0, "a past day shows no overdue section")
 
     // Time and reminder: stored with the task, validated at the boundary.
-    expectThrows(function() { TaskStore.create(db, "x", "2026-12-18", 0, "", "24:00") }, "HH:MM", "hour out of range")
-    expectThrows(function() { TaskStore.create(db, "x", "2026-12-18", 0, "", "9:30") }, "HH:MM", "time needs two digits")
-    expectThrows(function() { TaskStore.create(db, "x", "2026-12-18", 0, "", "18:00", [7]) }, "expected one of", "unknown reminder offset")
-    expectThrows(function() { TaskStore.create(db, "x", "2026-12-18", 0, "", "", [10]) }, "no time", "reminder without a time")
-    expectThrows(function() { TaskStore.create(db, "x", "2026-12-18", 0, "", "18:00", [0, 5, 10, 30]) }, "at most 3", "a fourth reminder")
-    expectThrows(function() { TaskStore.create(db, "x", "2026-12-18", 0, "", "18:00", [5, 5]) }, "repeated", "the same reminder twice")
-    expectThrows(function() { TaskStore.create(db, "x", "2026-12-18", 0, "", "18:00", 10) }, "list of minutes", "a bare number instead of a list")
-    TaskStore.create(db, "Academia às 18", "2026-12-18", 0, "", "18:00", [10, 0, 5])
-    TaskStore.create(db, "Reunião", "2026-12-18", 0, "", "09:30", [0])
-    TaskStore.create(db, "Sem aviso", "2026-12-18", 0, "", "07:00", [])
-    TaskStore.create(db, "Sem hora", "2026-12-18", 0)
+    expectThrows(function() { TaskStore.create(db, "x", "2026-12-18", false, "", "24:00") }, "HH:MM", "hour out of range")
+    expectThrows(function() { TaskStore.create(db, "x", "2026-12-18", false, "", "9:30") }, "HH:MM", "time needs two digits")
+    expectThrows(function() { TaskStore.create(db, "x", "2026-12-18", false, "", "18:00", [7]) }, "expected one of", "unknown reminder offset")
+    expectThrows(function() { TaskStore.create(db, "x", "2026-12-18", false, "", "", [10]) }, "no time", "reminder without a time")
+    expectThrows(function() { TaskStore.create(db, "x", "2026-12-18", false, "", "18:00", [0, 5, 10, 30]) }, "at most 3", "a fourth reminder")
+    expectThrows(function() { TaskStore.create(db, "x", "2026-12-18", false, "", "18:00", [5, 5]) }, "repeated", "the same reminder twice")
+    expectThrows(function() { TaskStore.create(db, "x", "2026-12-18", false, "", "18:00", 10) }, "list of minutes", "a bare number instead of a list")
+    TaskStore.create(db, "Academia às 18", "2026-12-18", false, "", "18:00", [10, 0, 5])
+    TaskStore.create(db, "Reunião", "2026-12-18", false, "", "09:30", [0])
+    TaskStore.create(db, "Sem aviso", "2026-12-18", false, "", "07:00", [])
+    TaskStore.create(db, "Sem hora", "2026-12-18", false)
     var byTitle = {}
     TaskStore.listDay(db, "2026-12-18", today).open.forEach(function(t) { byTitle[t.title] = t })
     expect(byTitle["Academia às 18"].time === "18:00" && byTitle["Academia às 18"].reminders.join(",") === "0,5,10", "three reminders are stored, ascending: " + byTitle["Academia às 18"].reminders)
@@ -100,7 +101,7 @@ ShellRoot {
     expect(byTitle["Sem hora"].time === "" && byTitle["Sem hora"].reminders.length === 0, "no time reads back empty")
 
     // A repeating task keeps its time and reminders on the done copy and on the next date.
-    var daily = TaskStore.create(db, "Remédio", "2026-12-18", 0, "daily", "08:00", [5, 30])
+    var daily = TaskStore.create(db, "Remédio", "2026-12-18", false, "daily", "08:00", [5, 30])
     TaskStore.setDone(db, daily, true)
     var copy = TaskStore.listDay(db, "2026-12-18", today).done.filter(function(t) { return t.title === "Remédio" })[0]
     var next = TaskStore.listDay(db, "2026-12-19", today).open.filter(function(t) { return t.title === "Remédio" })[0]
@@ -108,10 +109,10 @@ ShellRoot {
     expect(next && next.time === "08:00" && next.reminders.join(",") === "5,30", "the next date keeps time and reminders")
 
     // Editing: only the fields given change, validated as in create.
-    var edit = TaskStore.create(db, "Editar", "2026-12-20", 1, "", "08:00", [0, 10])
+    var edit = TaskStore.create(db, "Editar", "2026-12-20", false, "", "08:00", [0, 10])
     TaskStore.update(db, edit, { title: "  Editada \n" })
     var edited = TaskStore.find(db, edit)
-    expect(edited.title === "Editada" && edited.time === "08:00" && edited.reminders.join(",") === "0,10" && edited.priority === 1, "a title edit keeps the rest: " + JSON.stringify(edited))
+    expect(edited.title === "Editada" && edited.time === "08:00" && edited.reminders.join(",") === "0,10" && edited.important === false, "a title edit keeps the rest: " + JSON.stringify(edited))
     TaskStore.update(db, edit, { time: "09:15", reminders: [30] })
     edited = TaskStore.find(db, edit)
     expect(edited.time === "09:15" && edited.reminders.join(",") === "30", "time and reminders change")

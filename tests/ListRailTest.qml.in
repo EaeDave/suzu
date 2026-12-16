@@ -155,7 +155,7 @@ ShellRoot {
       expect(ListStore.lists(root.db).length === 2 && !rail.editing, "Esc drops a new name")
       // Deleting asks first, keeps the tasks, and a filter on it goes to All.
       var work = ListStore.lists(root.db)[1]
-      TaskStore.create(root.db, "Revisar PR", "2026-12-15", 0, "", "", [], work.id)
+      TaskStore.create(root.db, "Revisar PR", "2026-12-15", false, "", "", [], work.id)
       root.revision++
       rail.openMenu(work, rail, 10, 10)
       rail.askDelete()

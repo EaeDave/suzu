@@ -35,10 +35,14 @@ This brings Omarchy's own clock back.
 | Middle click | Pick a timezone |
 
 **Tasks**
-- Type in **Add task** and press Enter. Next to the field you can set the time, up to 3 reminders, a repeat, and a priority (the flag).
-- Click a task to edit it. Changes to time, reminders, repeat and priority are saved as soon as you pick them. Enter saves the title, Esc drops the typed title, and clicking anywhere else saves it.
+- Type in **Add task** and press Enter. Next to the field you can set the time, up to 3 reminders, a repeat, a star for important tasks (they go to the top of the day), and a list.
+- Click a task to edit it. Changes to time, reminders, repeat, star and list are saved as soon as you pick them. Enter saves the title, Esc drops the typed title, and clicking anywhere else saves it.
 - Click the box to complete a task. Right click a task for **Won't do** and **Delete**.
 - Repeats: daily, weekdays, weekly on chosen days, monthly, or yearly. Completing a repeating task moves it to its next date.
+
+**Lists**
+- The rail left of the calendar holds your lists; » expands it, + adds one. A task's box takes its list's color.
+- Click a list to show only its tasks and calendar dots; the choice stays after closing the panel. Right click a list to rename it, change its color, or delete it (its tasks stay, in no list).
 
 **Reminders** arrive as Omarchy notifications with a sound, even when the panel is closed. Do Not Disturb keeps them silent. Reminders that came due while the computer was off show up as one notice the next time you log in.
 

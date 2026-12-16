@@ -58,12 +58,12 @@ ShellRoot {
     expect(ListStore.lists(db)[2].name === "CASA E FAMÍLIA", "a list can change its own name's case")
 
     // Tasks in lists, and the filter on a day and on the month's dots.
-    expectThrows(function() { TaskStore.create(db, "x", today, 0, "", "", [], 999) }, "does not exist", "a task in a missing list")
-    var card = TaskStore.create(db, "Pagar fatura", today, 3, "monthly:15", "10:00", [0], bills)
-    TaskStore.create(db, "Pagar internet", today, 0, "", "", [], bills)
-    TaskStore.create(db, "Revisar PR", today, 2, "", "", [], work)
-    TaskStore.create(db, "Comprar lâmpada", today, 0)
-    TaskStore.create(db, "Conta atrasada", "2026-12-10", 0, "", "", [], bills)
+    expectThrows(function() { TaskStore.create(db, "x", today, false, "", "", [], 999) }, "does not exist", "a task in a missing list")
+    var card = TaskStore.create(db, "Pagar fatura", today, true, "monthly:15", "10:00", [0], bills)
+    TaskStore.create(db, "Pagar internet", today, false, "", "", [], bills)
+    TaskStore.create(db, "Revisar PR", today, true, "", "", [], work)
+    TaskStore.create(db, "Comprar lâmpada", today, false)
+    TaskStore.create(db, "Conta atrasada", "2026-12-10", false, "", "", [], bills)
     expect(titles(TaskStore.listDay(db, today, today).open) === "Pagar fatura|Revisar PR|Pagar internet|Comprar lâmpada", "no filter lists every task")
     var billsDay = TaskStore.listDay(db, today, today, bills)
     expect(titles(billsDay.open) === "Pagar fatura|Pagar internet" && titles(billsDay.overdue) === "Conta atrasada", "a list filter narrows the day and the overdue ones: " + titles(billsDay.open))
