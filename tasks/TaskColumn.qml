@@ -48,12 +48,15 @@ Item {
   readonly property bool isToday: day !== "" && day === todayKey
   readonly property var tasks: {
     root.revision
-    return root.db && root.day ? TaskStore.listDay(root.db, root.day, root.todayKey, root.listFilter, root.keepTaskId) : { overdue: [], open: [], done: [] }
+    return root.db && root.day ? TaskStore.listDay(root.db, root.day, root.todayKey, root.listFilter, root.keepTaskId) : { overdue: [], open: [], done: [], doneHere: [] }
   }
   // Won't Do tasks are closed but not done: the header's count leaves them out
   // of both sides, so a day with one still reads as finished.
   readonly property int dayDone: tasks.done.filter(function(t) { return !t.wontDo }).length
   readonly property int dayTotal: tasks.open.length + dayDone
+  // Completed shows the day's own done tasks, then the ones done on it but due
+  // on another day; those stay out of the header's count.
+  readonly property var completedRows: tasks.done.concat(tasks.doneHere)
   readonly property color dimmed: Qt.darker(foreground, 1.5)
 
   // Whether the next (or edited) task is starred.
@@ -611,11 +614,23 @@ Item {
       // Done on another day than it was due: when.
       Text {
         objectName: "doneOnLabel"
-        visible: row.task.done && !row.task.wontDo && row.task.doneOn !== "" && row.task.doneOn !== row.task.day
+        visible: row.task.done && !row.task.wontDo && !row.task.doneHere && row.task.doneOn !== "" && row.task.doneOn !== row.task.day
         anchors.verticalCenter: parent.verticalCenter
         textFormat: Text.PlainText
         text: visible ? strings.t("doneOn").arg(root.dateOf(row.task.doneOn).toLocaleDateString(root.labelLocale, "MMM d")) : ""
         color: Commons.Color.warning
+        font.family: root.fontFamily
+        font.pixelSize: Style.font.bodySmall
+      }
+
+      // Done on this day but due on another: when it was due.
+      Text {
+        objectName: "dueOnLabel"
+        visible: !!row.task.doneHere
+        anchors.verticalCenter: parent.verticalCenter
+        textFormat: Text.PlainText
+        text: visible ? strings.t("dueOn").arg(root.dateOf(row.task.day).toLocaleDateString(root.labelLocale, "MMM d")) : ""
+        color: root.dimmed
         font.family: root.fontFamily
         font.pixelSize: Style.font.bodySmall
       }
@@ -826,7 +841,7 @@ Item {
         }
 
         Item {
-          visible: root.tasks.done.length > 0
+          visible: root.completedRows.length > 0
           width: parent.width
           height: Style.space(36)
 
@@ -864,7 +879,7 @@ Item {
             anchors.bottom: parent.bottom
             anchors.bottomMargin: Style.space(4)
             textFormat: Text.PlainText
-            text: Commons.I18n.formatNumber(root.tasks.done.length)
+            text: Commons.I18n.formatNumber(root.completedRows.length)
             color: root.dimmed
             font.family: root.fontFamily
             font.pixelSize: Style.font.caption
@@ -878,7 +893,7 @@ Item {
         }
 
         Repeater {
-          model: root.showCompleted ? root.tasks.done : []
+          model: root.showCompleted ? root.completedRows : []
           TaskRow {}
         }
       }

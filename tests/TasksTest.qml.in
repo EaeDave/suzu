@@ -152,6 +152,20 @@ ShellRoot {
     expect(copyNow.doneOn === localDay(checkedAt), "the copy done now says today: " + copyNow.doneOn)
     expect(TaskStore.find(db, rentDue).day === "2027-01-05" && TaskStore.find(db, rentNow).day === "2027-01-05", "both move to the same next date")
     expect(TaskStore.find(db, rentDue).doneOn === "", "an open task has no done day")
+    // The day a task was done lists it too when it was due on another day.
+    var titlesHere = function(day) { return TaskStore.listDay(db, day, today).doneHere.map(function(t) { return t.title }) }
+    var hereNow = titlesHere(localDay(checkedAt))
+    expect(hereNow.indexOf("Paga atrasada") !== -1 && hereNow.indexOf("Água") !== -1, "done today, due before: listed on today: " + hereNow)
+    expect(hereNow.indexOf("Paga no dia") === -1 && hereNow.indexOf("Luz") === -1, "done on their due day: not listed again")
+    expect(TaskStore.listDay(db, localDay(checkedAt), today).doneHere.every(function(t) { return t.doneHere }), "marked as shown for reference")
+    var lateNight = TaskStore.create(db, "Tarde da noite", "2026-12-01", false)
+    TaskStore.setDone(db, lateNight, true, new Date(2026, 11, 10, 23, 30).toISOString())
+    expect(titlesHere("2026-12-10").indexOf("Tarde da noite") !== -1 && titlesHere("2026-12-11").indexOf("Tarde da noite") === -1, "done at 23:30 stays on that local day")
+    var skipped = TaskStore.create(db, "Pulada", "2026-12-02", false)
+    TaskStore.setWontDo(db, skipped, new Date(2026, 11, 10, 12).toISOString())
+    expect(titlesHere("2026-12-10").indexOf("Pulada") === -1, "won't do is not listed on the day it was closed")
+    TaskStore.remove(db, lateNight)
+    TaskStore.remove(db, skipped)
 
     var reopened = TaskStore.open("suzu-test")
     expect(TaskStore.listDay(reopened, today, today).open.length === 2, "tasks persist across a reopen")

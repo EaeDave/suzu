@@ -130,8 +130,28 @@ ShellRoot {
       dialog.handleKey({ key: Qt.Key_Right, text: "" })
       dialog.handleKey({ key: Qt.Key_Return, text: "" })
       expect(TaskStore.find(root.db, root.lateId).doneOn !== "2026-12-10", "Today marks it done now")
-      column.day = "2026-12-10"
+      column.day = TaskStore.find(root.db, root.lateId).doneOn
       column.showCompleted = true
+    },
+    function() {
+      // On the day it was done it shows too, with its due day, outside the count.
+      var here = column.tasks.doneHere.filter(function(t) { return t.id === root.lateId })
+      expect(here.length === 1 && !column.tasks.done.some(function(t) { return t.id === root.lateId }), "the day it was done lists it apart from its own tasks")
+      expect(column.completedRows.some(function(t) { return t.id === root.lateId }), "under Completed")
+      var dueTexts = []
+      var collect = function(item) {
+        if (item.objectName === "dueOnLabel" && item.visible) dueTexts.push(item.text)
+        for (var i = 0; i < item.children.length; i++) collect(item.children[i])
+      }
+      collect(column)
+      expect(dueTexts.indexOf("due Dec 10") !== -1, "its row says when it was due: " + dueTexts)
+      expect(column.dayTotal === column.tasks.open.length + column.dayDone && column.dayDone === column.tasks.done.filter(function(t) { return !t.wontDo }).length, "the header count leaves it out")
+      // Unchecking it here reopens the task itself.
+      column.toggle(here[0])
+      expect(!TaskStore.find(root.db, root.lateId).done, "unchecking it there reopens it")
+      TaskStore.setDone(root.db, root.lateId, true)
+      root.revision++
+      column.day = "2026-12-10"
     },
     function() {
       var label = findChild(column, "doneOnLabel")
