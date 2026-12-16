@@ -531,7 +531,8 @@ Item {
       width: Style.space(15)
       height: width
       radius: Style.space(3)
-      color: row.task.done ? Qt.rgba(root.foreground.r, root.foreground.g, root.foreground.b, 0.25) : "transparent"
+      // Done is a lighter box with ✓; Won't Do a darker one with ✕.
+      color: row.task.done ? Qt.rgba(root.foreground.r, root.foreground.g, root.foreground.b, row.task.wontDo ? 0.12 : 0.25) : "transparent"
       border.width: row.task.done ? 0 : Style.spaceReal(1.4)
       // Its list's color; gray in no list.
       border.color: row.task.listId !== null ? root.listColor(row.task.listId) : Qt.darker(root.foreground, 1.6)
@@ -540,7 +541,7 @@ Item {
         visible: row.task.done
         anchors.centerIn: parent
         text: row.task.wontDo ? "\u{F0156}" : "\u{F012C}"
-        color: root.foreground
+        color: row.task.wontDo ? root.dimmed : root.foreground
         font.family: root.fontFamily
         font.pixelSize: Style.font.caption
       }
@@ -553,8 +554,11 @@ Item {
       }
     }
 
+    // Struck through means done; Won't Do is not struck, only fainter, so
+    // the two read apart at a glance.
     Text {
       id: title
+      objectName: "taskTitle"
       anchors.left: box.right
       anchors.leftMargin: Style.space(12)
       anchors.verticalCenter: parent.verticalCenter
@@ -565,7 +569,8 @@ Item {
       text: row.task.title
       elide: Text.ElideRight
       color: row.task.done ? Qt.darker(root.foreground, 2) : root.foreground
-      font.strikeout: row.task.done
+      opacity: row.task.wontDo ? 0.6 : 1
+      font.strikeout: row.task.done && !row.task.wontDo
       font.family: root.fontFamily
       font.pixelSize: Style.font.body
     }
@@ -589,6 +594,7 @@ Item {
       anchors.right: parent.right
       anchors.verticalCenter: parent.verticalCenter
       spacing: Style.space(8)
+      opacity: row.task.wontDo ? 0.6 : 1
 
       Text {
         visible: row.task.repeat !== ""
