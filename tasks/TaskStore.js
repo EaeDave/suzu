@@ -262,11 +262,36 @@ function setWontDo(db, id, now) {
   })
 }
 
-function setPriority(db, id, priority) {
+function find(db, id) {
   var key = checkId(id)
-  var level = checkPriority(priority)
+  var task = null
+  db.readTransaction(function(tx) { task = taskOf(rowById(tx, key)) })
+  return task
+}
+
+// Changes an open task: `fields` holds any of title, time, reminders, repeat
+// and priority, validated as in create. A closed task is history and refuses.
+// A new time, reminders or day count from now, so a time already past stays
+// quiet; a task that gains a repeat moves to the first day of its rule, one
+// that loses it stays a one-off where it is (its closed copies stay).
+function update(db, id, fields, now) {
+  var key = checkId(id)
+  var stamp = nowIso(now)
   db.transaction(function(tx) {
-    tx.executeSql("UPDATE tasks SET priority = ? WHERE id = ?", [level, key])
+    var row = rowById(tx, key)
+    if (isClosed(row)) throw new Error("task id " + key + " is closed, expected an open task to edit")
+    var has = function(name) { return Object.prototype.hasOwnProperty.call(fields, name) }
+    var title = has("title") ? cleanTitle(fields.title) : row.title
+    var time = has("time") ? checkTime(fields.time) : row.time
+    // Reminders count from the time, so clearing it drops them.
+    var reminders = has("reminders") ? checkReminders(fields.reminders, time)
+      : time === null ? null : row.reminders
+    var rule = has("repeat") ? checkRepeat(fields.repeat) : row.repeat
+    var priority = has("priority") ? checkPriority(fields.priority) : row.priority
+    var day = rule && rule !== row.repeat && !Repeat.occursOn(row.day, rule) ? Repeat.nextDate(row.day, rule) : row.day
+    var notified = day !== row.day || time !== row.time || reminders !== row.reminders ? stamp : row.notified_at
+    tx.executeSql("UPDATE tasks SET title = ?, time = ?, reminders = ?, repeat = ?, priority = ?, day = ?, notified_at = ? WHERE id = ?",
+      [title, time, reminders, rule, priority, day, notified, key])
   })
 }
 

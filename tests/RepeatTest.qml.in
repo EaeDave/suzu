@@ -152,6 +152,21 @@ ShellRoot {
       tx.executeSql("INSERT INTO tasks (id, title, day, repeat, time, remind_offset, created_at) VALUES (1, 'Ler', '2026-12-16', 'daily', '21:00', 10, 'x')")
       tx.executeSql("INSERT INTO tasks (id, title, day, repeat, done_at, created_at) VALUES (2, 'Ler', '2026-12-15', 'daily', 'x', 'x')")
     })
+    // Editing the repeat: gaining one moves to the rule's first day, losing it
+    // leaves a one-off where it is and keeps the done copies.
+    var plainTask = TaskStore.create(db, "Relatório avulso", "2026-12-19", 0)
+    TaskStore.update(db, plainTask, { repeat: "weekdays" })
+    var gained = TaskStore.find(db, plainTask)
+    expect(gained.repeat === "weekdays" && gained.day === "2026-12-21", "gaining Weekdays on a Saturday moves to Monday: " + gained.day)
+    TaskStore.setDone(db, plainTask, true)
+    TaskStore.update(db, plainTask, { repeat: "" })
+    var lost = TaskStore.find(db, plainTask)
+    expect(lost.repeat === "" && lost.day === "2026-12-22" && !lost.done, "losing the repeat stays a one-off on its day: " + JSON.stringify(lost))
+    expect(TaskStore.listDay(db, "2026-12-21", today).done.filter(function(t) { return t.title === "Relatório avulso" }).length === 1, "and the done copy stays")
+    var monthlyTask = TaskStore.create(db, "Aluguel", "2026-12-31", 0, "monthly:31")
+    TaskStore.update(db, monthlyTask, { title: "Aluguel do mês" })
+    expect(TaskStore.find(db, monthlyTask).day === "2026-12-31", "an edit that keeps the rule does not move the task")
+
     var migrated = TaskStore.open("suzu-repeat-test-v1")
     expect(migrated.version === "4", "the database is at the latest version: " + migrated.version)
     expect(TaskStore.listDay(migrated, "2026-12-16", today).open[0].reminders.join(",") === "10", "a single old reminder becomes a list of one")

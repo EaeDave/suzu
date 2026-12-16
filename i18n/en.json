@@ -36,5 +36,6 @@
   "remindIn": "in %1 min",
   "remindInHour": "in 1 hour",
   "remindTomorrow": "tomorrow",
-  "remindMissed": "%1 missed reminders"
+  "remindMissed": "%1 missed reminders",
+  "editHint": "Enter saves the title · Esc undoes it"
 }

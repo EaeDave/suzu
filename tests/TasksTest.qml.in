@@ -66,9 +66,9 @@ ShellRoot {
     TaskStore.setDone(db, high, false)
     expect(TaskStore.listDay(db, today, today).open.length === 3, "undo brings it back")
 
-    TaskStore.setPriority(db, plain, 2)
+    TaskStore.update(db, plain, { priority: 2 })
     expect(titles(TaskStore.listDay(db, today, today).open) === "Revisar PR|<img src=x>|Academia", "priority change reorders")
-    expectThrows(function() { TaskStore.setPriority(db, plain, -1) }, "priority", "bad priority on update")
+    expectThrows(function() { TaskStore.update(db, plain, { priority: -1 }) }, "priority", "bad priority on update")
 
     var marks = TaskStore.monthMarks(db, "2026-11-29", "2027-01-09", today)
     expect(marks[today].count === 3 && !marks[today].overdue, "today has 3 dots")
@@ -106,6 +106,24 @@ ShellRoot {
     var next = TaskStore.listDay(db, "2026-12-19", today).open.filter(function(t) { return t.title === "Remédio" })[0]
     expect(copy && copy.time === "08:00" && copy.reminders.join(",") === "5,30", "the done copy keeps time and reminders")
     expect(next && next.time === "08:00" && next.reminders.join(",") === "5,30", "the next date keeps time and reminders")
+
+    // Editing: only the fields given change, validated as in create.
+    var edit = TaskStore.create(db, "Editar", "2026-12-20", 1, "", "08:00", [0, 10])
+    TaskStore.update(db, edit, { title: "  Editada \n" })
+    var edited = TaskStore.find(db, edit)
+    expect(edited.title === "Editada" && edited.time === "08:00" && edited.reminders.join(",") === "0,10" && edited.priority === 1, "a title edit keeps the rest: " + JSON.stringify(edited))
+    TaskStore.update(db, edit, { time: "09:15", reminders: [30] })
+    edited = TaskStore.find(db, edit)
+    expect(edited.time === "09:15" && edited.reminders.join(",") === "30", "time and reminders change")
+    TaskStore.update(db, edit, { time: "" })
+    edited = TaskStore.find(db, edit)
+    expect(edited.time === "" && edited.reminders.length === 0, "clearing the time drops the reminders")
+    expectThrows(function() { TaskStore.update(db, edit, { reminders: [5] }) }, "no time", "a reminder edit without a time")
+    expectThrows(function() { TaskStore.update(db, edit, { title: "  " }) }, "empty", "a blank title edit")
+    expectThrows(function() { TaskStore.update(db, edit, { time: "7:00" }) }, "HH:MM", "a bad time edit")
+    expect(TaskStore.find(db, edit).title === "Editada", "a refused edit changes nothing")
+    TaskStore.setDone(db, edit, true)
+    expectThrows(function() { TaskStore.update(db, edit, { title: "x" }) }, "closed", "a done task refuses edits")
 
     TaskStore.remove(db, low)
     expectThrows(function() { TaskStore.remove(db, "abc") }, "positive integer", "bad id")
