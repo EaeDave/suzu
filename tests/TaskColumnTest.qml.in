@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import "tasks"
 import "tasks/TaskStore.js" as TaskStore
+import "tasks/Icons.js" as Icons
 import "lists/ListStore.js" as ListStore
 
 // Drives the real TaskColumn in an offscreen window. Steps run on timers so
@@ -514,6 +515,60 @@ ShellRoot {
     function() {
       var made = TaskStore.listDay(root.db, "2026-12-15", "2026-12-15").open.filter(function(t) { return t.title === "Sem lista agora" })
       expect(made.length === 1 && made[0].listId === null, "a deleted list's pick falls back to none")
+      // The icon slot at the start of the field opens the grid.
+      var slot = findChild(column, "iconSlot")
+      var p = slot.mapToItem(host, slot.width / 2, slot.height / 2)
+      var hit = mouseAreaAt(host, p.x, p.y)
+      expect(hit && hit.parent === slot, "a click on the field's icon slot reaches it")
+      column.openIconMenu()
+    },
+    function() {
+      var grid = menuItem("iconMenu")
+      expect(grid.visible, "the icon grid opens")
+      expect(grid.x >= 0 && grid.x + grid.width <= column.width && grid.y + grid.height <= column.height, "the grid stays inside the column")
+      var cells = 0
+      var count = function(item) {
+        if (String(item.objectName).indexOf("icon-") === 0) cells++
+        for (var i = 0; i < item.children.length; i++) count(item.children[i])
+      }
+      count(grid)
+      expect(cells === 48, "the grid has the 48 icons: " + cells)
+      var cell = findChild(grid, "icon-tooth")
+      var c = cell.mapToItem(host, cell.width / 2, cell.height / 2)
+      var hitCell = mouseAreaAt(host, c.x, c.y)
+      expect(hitCell && hitCell.parent === cell, "a click on an icon reaches it, above the click-away layer")
+      grid.picked("tooth")
+      expect(!grid.visible && column.newIcon === "tooth", "picking sets the next task's icon and closes the grid")
+      column.add("Escovar com ícone")
+    },
+    function() {
+      var made = TaskStore.listDay(root.db, "2026-12-15", "2026-12-15").open.filter(function(t) { return t.title === "Escovar com ícone" })
+      expect(made.length === 1 && made[0].icon === "tooth", "the new task keeps its icon")
+      expect(column.newIcon === "", "the task after it starts without one")
+      var shown = {}
+      var collect = function(item) {
+        if (item.objectName === "taskIcon" && item.visible) shown[item.parent.task.title] = item.text
+        for (var i = 0; i < item.children.length; i++) collect(item.children[i])
+      }
+      collect(column)
+      expect(shown["Escovar com ícone"] === Icons.glyph("tooth"), "the row shows the task's icon")
+      expect(!("Sem lista agora" in shown), "a task without an icon shows none")
+      // What the add form holds waits while a task is edited.
+      column.newIcon = "coffee"
+      column.startEdit(made[0])
+    },
+    function() {
+      expect(column.newIcon === "tooth", "the edit shows the task's icon")
+      column.openIconMenu()
+    },
+    function() {
+      column.cancelInput()
+      expect(!menuItem("iconMenu").visible && column.editTask !== null, "Esc closes the grid and keeps the edit")
+      column.openIconMenu()
+      menuItem("iconMenu").picked("")
+      expect(TaskStore.find(root.db, column.editTask.id).icon === "", "✕ clears the edited task's icon at once")
+      column.cancelInput()
+      expect(column.editTask === null && column.newIcon === "coffee", "leaving the edit brings back the next task's icon")
       console.log("task-column-test: ok")
       Qt.quit()
     }

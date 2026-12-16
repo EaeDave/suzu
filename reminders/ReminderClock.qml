@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import qs.Commons as Commons
 import "../tasks/TaskStore.js" as TaskStore
+import "../tasks/Icons.js" as Icons
 import "../lists/ListStore.js" as ListStore
 import "Reminders.js" as Reminders
 import "../sounds"
@@ -33,8 +34,10 @@ Item {
 
   Commons.Translations { id: strings; directory: Qt.resolvedUrl("../i18n") }
 
-  function send(headline, description) {
-    var args = [root.omarchyPath + "/bin/omarchy-notification-send", "-g", "\u{F009C}", "-u", "normal", "--app-name", "Suzu", headline, description]
+  // The glyph leads the notice (Omarchy draws it large beside a body); the
+  // bell unless the task has its own icon.
+  function send(headline, description, glyph) {
+    var args = [root.omarchyPath + "/bin/omarchy-notification-send", "-g", glyph || "\u{F009C}", "-u", "normal", "--app-name", "Suzu", headline, description]
     root.sent(args)
     Quickshell.execDetached(args)
   }
@@ -58,7 +61,7 @@ Item {
       remindInHour: strings.t("remindInHour"),
       remindTomorrow: strings.t("remindTomorrow")
     })
-    root.send(Reminders.safeHeadline(entry.task.title), entry.task.time + (rel ? " · " + rel : ""))
+    root.send(Reminders.safeHeadline(entry.task.title), entry.task.time + (rel ? " · " + rel : ""), Icons.glyph(entry.task.icon))
   }
 
   function check() {

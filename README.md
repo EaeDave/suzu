@@ -43,7 +43,8 @@ This brings Omarchy's own clock back.
 
 **Tasks**
 - Type in **Add task** and press Enter. Next to the field you can set the time, up to 3 reminders, a repeat, a star for important tasks (they go to the top of the day), and a list.
-- Click a task to edit it. Changes to time, reminders, repeat, star and list are saved as soon as you pick them. Enter saves the title, Esc drops the typed title, and clicking anywhere else saves it.
+- The face at the start of the field gives the task an icon, picked from a grid of 48 (✕ removes it). It shows before the title and, large, in the task's reminder.
+- Click a task to edit it. Changes to icon, time, reminders, repeat, star and list are saved as soon as you pick them. Enter saves the title, Esc drops the typed title, and clicking anywhere else saves it.
 - Click the box to complete a task. Right click a task for **Won't do** and **Delete**.
 - Repeats: daily, weekdays, weekly on chosen days, monthly, or yearly. Completing a repeating task moves it to its next date.
 - Completing, **Won't do** and a confirmed **Delete** each play a short sound.
