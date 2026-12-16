@@ -57,8 +57,23 @@ var SCHEMA_V4 = [
   "ALTER TABLE tasks DROP COLUMN remind_offset"
 ]
 
+// Lists group tasks ("Contas a pagar"): a task is in one list or none
+// (list_id NULL). A list's color is a theme palette name (lists/ListStore.js).
+// prefs keeps small choices across restarts, like the list filter.
+var SCHEMA_V5 = [
+  "CREATE TABLE lists (id INTEGER PRIMARY KEY, name TEXT NOT NULL, color TEXT NOT NULL, position INTEGER NOT NULL, created_at TEXT NOT NULL)",
+  "CREATE UNIQUE INDEX lists_name ON lists (name COLLATE NOCASE)",
+  "ALTER TABLE tasks ADD COLUMN list_id INTEGER",
+  "CREATE INDEX tasks_list ON tasks (list_id)",
+  "CREATE TABLE prefs (key TEXT PRIMARY KEY, value TEXT)"
+]
+
 // MIGRATIONS[i] takes the database from version i to i + 1.
-var MIGRATIONS = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4]
+var MIGRATIONS = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5]
+
+// A list filter: null shows every task, NO_LIST the tasks in no list, a list
+// id that list's tasks.
+var NO_LIST = "none"
 
 function open(name) {
   var dbName = name || DB_NAME
@@ -131,6 +146,22 @@ function remindersOf(text) {
   return text ? String(text).split(",").map(Number) : []
 }
 
+// null (or "") is no list; otherwise the id of an existing list.
+function checkListId(tx, listId) {
+  if (listId === undefined || listId === null || listId === "") return null
+  var key = Number(listId)
+  if (!(key > 0) || Math.floor(key) !== key) throw new Error("task list is " + JSON.stringify(listId) + ", expected a list id")
+  if (tx.executeSql("SELECT 1 FROM lists WHERE id = ?", [key]).rows.length === 0) throw new Error("task list " + key + " does not exist")
+  return key
+}
+
+// The SQL condition for a list filter, to AND into a WHERE.
+function filterSql(filter) {
+  if (filter === undefined || filter === null) return { sql: "1", args: [] }
+  if (filter === NO_LIST) return { sql: "list_id IS NULL", args: [] }
+  return { sql: "list_id = ?", args: [Number(filter)] }
+}
+
 function checkRepeat(repeat) {
   if (repeat === undefined || repeat === null || repeat === "") return null
   Repeat.parse(repeat)
@@ -140,7 +171,7 @@ function checkRepeat(repeat) {
 function taskOf(row) {
   return {
     id: row.id, title: row.title, day: row.day, priority: row.priority, repeat: row.repeat || "",
-    time: row.time || "", reminders: remindersOf(row.reminders),
+    time: row.time || "", reminders: remindersOf(row.reminders), listId: row.list_id || null,
     done: row.done_at !== null && row.done_at !== undefined, wontDo: !!row.wont_do
   }
 }
@@ -151,7 +182,7 @@ function rowsOf(result) {
   return out
 }
 
-function create(db, title, day, priority, repeat, time, reminders, now) {
+function create(db, title, day, priority, repeat, time, reminders, listId, now) {
   var text = cleanTitle(title)
   var key = checkDay(day)
   var level = checkPriority(priority || 0)
@@ -163,38 +194,48 @@ function create(db, title, day, priority, repeat, time, reminders, now) {
   if (rule && !Repeat.occursOn(key, rule)) key = Repeat.nextDate(key, rule)
   var id = 0
   db.transaction(function(tx) {
-    id = Number(tx.executeSql("INSERT INTO tasks (title, day, priority, repeat, time, reminders, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)", [text, key, level, rule, at, remind, nowIso(now)]).insertId)
+    var list = checkListId(tx, listId)
+    id = Number(tx.executeSql("INSERT INTO tasks (title, day, priority, repeat, time, reminders, list_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", [text, key, level, rule, at, remind, list, nowIso(now)]).insertId)
   })
   return id
 }
 
 // The day's own tasks, open ones by priority; on today also the open tasks
 // left behind on earlier days. A repeating task is one row on its next date,
-// as in TickTick: later dates show nothing until it is checked.
-function listDay(db, day, todayKey) {
+// as in TickTick: later dates show nothing until it is checked. `filter`
+// narrows to a list (see NO_LIST); task `keepId`, when given, shows even
+// outside it (the edited task, moved to another list).
+function listDay(db, day, todayKey, filter, keepId) {
   var key = checkDay(day)
+  var where = filterSql(filter)
+  if (keepId && filter !== undefined && filter !== null)
+    where = { sql: "(" + where.sql + " OR id = ?)", args: where.args.concat([Number(keepId)]) }
   var out = { overdue: [], open: [], done: [] }
   db.readTransaction(function(tx) {
-    var own = rowsOf(tx.executeSql("SELECT * FROM tasks WHERE day = ? ORDER BY priority DESC, id", [key]))
+    var own = rowsOf(tx.executeSql("SELECT * FROM tasks WHERE day = ? AND " + where.sql + " ORDER BY priority DESC, id", [key].concat(where.args)))
     for (var i = 0; i < own.length; i++) (own[i].done ? out.done : out.open).push(own[i])
     if (key === todayKey)
-      out.overdue = rowsOf(tx.executeSql("SELECT * FROM tasks WHERE day < ? AND done_at IS NULL ORDER BY day, priority DESC, id", [key]))
+      out.overdue = rowsOf(tx.executeSql("SELECT * FROM tasks WHERE day < ? AND done_at IS NULL AND " + where.sql + " ORDER BY day, priority DESC, id", [key].concat(where.args)))
   })
   return out
 }
 
-// Open tasks per day between two keys, for the dots under the calendar days.
-function monthMarks(db, fromKey, toKey, todayKey) {
+// Open tasks per day between two keys, for the dots under the calendar days:
+// the count, whether the day is past, and the list of each task (null for
+// none), so a dot can take its list's color. `filter` narrows to a list.
+function monthMarks(db, fromKey, toKey, todayKey, filter) {
   var from = checkDay(fromKey)
   var to = checkDay(toKey)
+  var where = filterSql(filter)
   var marks = {}
-  function add(day, n) {
-    if (!marks[day]) marks[day] = { count: 0, overdue: day < todayKey }
-    marks[day].count += n
-  }
   db.readTransaction(function(tx) {
-    var result = tx.executeSql("SELECT day, COUNT(*) AS n FROM tasks WHERE done_at IS NULL AND day BETWEEN ? AND ? GROUP BY day", [from, to])
-    for (var i = 0; i < result.rows.length; i++) add(result.rows.item(i).day, result.rows.item(i).n)
+    var result = tx.executeSql("SELECT day, list_id FROM tasks WHERE done_at IS NULL AND day BETWEEN ? AND ? AND " + where.sql + " ORDER BY day, priority DESC, id", [from, to].concat(where.args))
+    for (var i = 0; i < result.rows.length; i++) {
+      var row = result.rows.item(i)
+      if (!marks[row.day]) marks[row.day] = { count: 0, overdue: row.day < todayKey, lists: [] }
+      marks[row.day].count++
+      marks[row.day].lists.push(row.list_id || null)
+    }
   })
   return marks
 }
@@ -225,7 +266,7 @@ function closeRow(tx, row, stamp, wontDo) {
     tx.executeSql("UPDATE tasks SET done_at = ?, wont_do = ? WHERE id = ?", [stamp, wontDo ? 1 : 0, row.id])
     return
   }
-  tx.executeSql("INSERT INTO tasks (title, day, priority, done_at, wont_do, repeat, time, reminders, series_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", [row.title, row.day, row.priority, stamp, wontDo ? 1 : 0, row.repeat, row.time, row.reminders, row.id, stamp])
+  tx.executeSql("INSERT INTO tasks (title, day, priority, done_at, wont_do, repeat, time, reminders, list_id, series_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", [row.title, row.day, row.priority, stamp, wontDo ? 1 : 0, row.repeat, row.time, row.reminders, row.list_id, row.id, stamp])
   tx.executeSql("UPDATE tasks SET day = ?, notified_at = ? WHERE id = ?", [nextOpenDate(tx, row.id, row.day, row.repeat), stamp, row.id])
 }
 
@@ -269,8 +310,8 @@ function find(db, id) {
   return task
 }
 
-// Changes an open task: `fields` holds any of title, time, reminders, repeat
-// and priority, validated as in create. A closed task is history and refuses.
+// Changes an open task: `fields` holds any of title, time, reminders, repeat,
+// priority and listId, validated as in create. A closed task is history and refuses.
 // A new time, reminders or day count from now, so a time already past stays
 // quiet; a task that gains a repeat moves to the first day of its rule, one
 // that loses it stays a one-off where it is (its closed copies stay).
@@ -288,10 +329,11 @@ function update(db, id, fields, now) {
       : time === null ? null : row.reminders
     var rule = has("repeat") ? checkRepeat(fields.repeat) : row.repeat
     var priority = has("priority") ? checkPriority(fields.priority) : row.priority
+    var list = has("listId") ? checkListId(tx, fields.listId) : row.list_id
     var day = rule && rule !== row.repeat && !Repeat.occursOn(row.day, rule) ? Repeat.nextDate(row.day, rule) : row.day
     var notified = day !== row.day || time !== row.time || reminders !== row.reminders ? stamp : row.notified_at
-    tx.executeSql("UPDATE tasks SET title = ?, time = ?, reminders = ?, repeat = ?, priority = ?, day = ?, notified_at = ? WHERE id = ?",
-      [title, time, reminders, rule, priority, day, notified, key])
+    tx.executeSql("UPDATE tasks SET title = ?, time = ?, reminders = ?, repeat = ?, priority = ?, list_id = ?, day = ?, notified_at = ? WHERE id = ?",
+      [title, time, reminders, rule, priority, list, day, notified, key])
   })
 }
 

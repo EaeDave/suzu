@@ -1,0 +1,101 @@
+import QtQuick
+import Quickshell
+import "file://@ROOT@/tasks/TaskStore.js" as TaskStore
+import "file://@ROOT@/lists/ListStore.js" as ListStore
+
+// Lists and the list filter in the store. ShellRoot opens no window; the
+// checks run from a Timer, or Qt.quit() would have no receiver yet.
+ShellRoot {
+  id: root
+
+  function fail(message) {
+    console.log("lists-test: FAIL " + message)
+    Qt.quit()
+    throw new Error(message)
+  }
+
+  function expect(condition, message) {
+    if (!condition) fail(message)
+  }
+
+  function expectThrows(fn, fragment, message) {
+    try { fn() } catch (e) {
+      expect(String(e.message).indexOf(fragment) !== -1, message + ": wrong error " + e.message)
+      return
+    }
+    fail(message + ": did not throw")
+  }
+
+  function titles(rows) {
+    return rows.map(function(row) { return row.title }).join("|")
+  }
+
+  Timer {
+    running: true
+    interval: 0
+    onTriggered: root.run()
+  }
+
+  function run() {
+    var db = TaskStore.open("suzu-lists-test")
+    var today = "2026-12-15"
+
+    // Names: trimmed, unique ignoring case; colors from the palette in turn.
+    expectThrows(function() { ListStore.create(db, "  ") }, "empty", "blank name")
+    expectThrows(function() { ListStore.create(db, new Array(42).join("a")) }, "at most 40", "long name")
+    expectThrows(function() { ListStore.create(db, "x", "pink") }, "expected one of", "unknown color")
+    var bills = ListStore.create(db, "  Contas a pagar ")
+    var work = ListStore.create(db, "Trabalho")
+    expectThrows(function() { ListStore.create(db, "contas A PAGAR") }, "already exists", "same name in other case")
+    var all = ListStore.lists(db)
+    expect(all.map(function(l) { return l.name + ":" + l.color }).join("|") === "Contas a pagar:red|Trabalho:yellow", "lists in order with the next free color: " + JSON.stringify(all))
+    ListStore.setColor(db, work, "cyan")
+    expect(ListStore.create(db, "Casa") && ListStore.lists(db)[2].color === "yellow", "a freed color is taken next")
+    var home = ListStore.lists(db)[2].id
+    ListStore.rename(db, home, "Casa e família")
+    expectThrows(function() { ListStore.rename(db, home, "trabalho") }, "already exists", "rename onto another list")
+    ListStore.rename(db, home, "CASA E FAMÍLIA")
+    expect(ListStore.lists(db)[2].name === "CASA E FAMÍLIA", "a list can change its own name's case")
+
+    // Tasks in lists, and the filter on a day and on the month's dots.
+    expectThrows(function() { TaskStore.create(db, "x", today, 0, "", "", [], 999) }, "does not exist", "a task in a missing list")
+    var card = TaskStore.create(db, "Pagar fatura", today, 3, "monthly:15", "10:00", [0], bills)
+    TaskStore.create(db, "Pagar internet", today, 0, "", "", [], bills)
+    TaskStore.create(db, "Revisar PR", today, 2, "", "", [], work)
+    TaskStore.create(db, "Comprar lâmpada", today, 0)
+    TaskStore.create(db, "Conta atrasada", "2026-12-10", 0, "", "", [], bills)
+    expect(titles(TaskStore.listDay(db, today, today).open) === "Pagar fatura|Revisar PR|Pagar internet|Comprar lâmpada", "no filter lists every task")
+    var billsDay = TaskStore.listDay(db, today, today, bills)
+    expect(titles(billsDay.open) === "Pagar fatura|Pagar internet" && titles(billsDay.overdue) === "Conta atrasada", "a list filter narrows the day and the overdue ones: " + titles(billsDay.open))
+    expect(titles(TaskStore.listDay(db, today, today, TaskStore.NO_LIST).open) === "Comprar lâmpada", "No list shows the tasks in none")
+    var marks = TaskStore.monthMarks(db, "2026-11-29", "2027-01-09", today)
+    expect(marks[today].count === 4 && marks[today].lists.join(",") === [bills, work, bills, null].join(","), "dots carry each task's list, by priority: " + JSON.stringify(marks[today]))
+    var billMarks = TaskStore.monthMarks(db, "2026-11-29", "2027-01-09", today, bills)
+    expect(billMarks[today].count === 2 && billMarks["2026-12-10"].count === 1, "dots follow the filter")
+    expect(ListStore.lists(db)[0].open === 3, "a list counts its open tasks")
+
+    // A repeating task's done copy stays in its list; editing moves it.
+    TaskStore.setDone(db, card, true)
+    expect(TaskStore.listDay(db, today, today, bills).done.filter(function(t) { return t.title === "Pagar fatura" }).length === 1, "the done copy keeps the list")
+    TaskStore.update(db, card, { listId: work })
+    expect(TaskStore.find(db, card).listId === work, "editing changes the list")
+    TaskStore.update(db, card, { listId: null })
+    expect(TaskStore.find(db, card).listId === null, "and can clear it")
+    expectThrows(function() { TaskStore.update(db, card, { listId: 999 }) }, "does not exist", "editing into a missing list")
+
+    // Deleting a list keeps its tasks, in no list.
+    ListStore.remove(db, bills)
+    expect(ListStore.lists(db).length === 2, "the list goes")
+    expect(TaskStore.listDay(db, today, today, TaskStore.NO_LIST).open.filter(function(t) { return t.title === "Pagar internet" }).length === 1, "its tasks stay, in no list")
+
+    // Preferences survive a reopen.
+    expect(ListStore.pref(db, "lists.filter", null) === null, "an unset preference reads its fallback")
+    ListStore.setPref(db, "lists.filter", work)
+    ListStore.setPref(db, "lists.expanded", true)
+    var reopened = TaskStore.open("suzu-lists-test")
+    expect(ListStore.pref(reopened, "lists.filter", null) === work && ListStore.pref(reopened, "lists.expanded", false) === true, "preferences persist across a reopen")
+
+    console.log("lists-test: ok")
+    Qt.quit()
+  }
+}
