@@ -203,10 +203,13 @@ function create(db, title, day, priority, repeat, time, reminders, listId, now) 
 // The day's own tasks, open ones by priority; on today also the open tasks
 // left behind on earlier days. A repeating task is one row on its next date,
 // as in TickTick: later dates show nothing until it is checked. `filter`
-// narrows to a list (see NO_LIST).
-function listDay(db, day, todayKey, filter) {
+// narrows to a list (see NO_LIST); task `keepId`, when given, shows even
+// outside it (the edited task, moved to another list).
+function listDay(db, day, todayKey, filter, keepId) {
   var key = checkDay(day)
   var where = filterSql(filter)
+  if (keepId && filter !== undefined && filter !== null)
+    where = { sql: "(" + where.sql + " OR id = ?)", args: where.args.concat([Number(keepId)]) }
   var out = { overdue: [], open: [], done: [] }
   db.readTransaction(function(tx) {
     var own = rowsOf(tx.executeSql("SELECT * FROM tasks WHERE day = ? AND " + where.sql + " ORDER BY priority DESC, id", [key].concat(where.args)))

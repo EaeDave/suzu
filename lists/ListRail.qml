@@ -140,9 +140,18 @@ Item {
     root.edited()
   }
 
-  // Reopening the panel bumps the revision: a menu, a field or a
-  // confirmation left open goes away.
+  // Tasks reload often (a click away from an edit saves a moment later), so
+  // a reload only closes the menu when its list is gone; reopening the panel
+  // calls reset() for the rest.
   onRevisionChanged: {
+    if (!menu.visible) return
+    var fresh = ListStore.lists(root.db).filter(function(l) { return l.id === root.menuList.id })
+    if (fresh.length === 0) root.closeMenu()
+    else root.menuList = fresh[0]
+  }
+
+  // The panel reopened: a menu or a name left open goes away.
+  function reset() {
     root.closeMenu()
     if (!nameField.activeFocus) {
       root.adding = false

@@ -46,7 +46,7 @@ Item {
   readonly property bool isToday: day !== "" && day === todayKey
   readonly property var tasks: {
     root.revision
-    return root.db && root.day ? TaskStore.listDay(root.db, root.day, root.todayKey, root.listFilter) : { overdue: [], open: [], done: [] }
+    return root.db && root.day ? TaskStore.listDay(root.db, root.day, root.todayKey, root.listFilter, root.keepTaskId) : { overdue: [], open: [], done: [] }
   }
   // Won't Do tasks are closed but not done: the header's count leaves them out
   // of both sides, so a day with one still reads as finished.
@@ -82,6 +82,9 @@ Item {
   property bool ownChange: false
   // The list row of the task being edited, for telling a click on it apart.
   property Item editRow: null
+  // An edited task moved out of the filtered list stays in view until the
+  // edit ends (and a moment after, as a click away reloads late).
+  property int keepTaskId: 0
   // A click away saves the title at once but reloads the list a moment
   // later: reloading rebuilds the rows, and the row the click pressed would
   // lose its click.
@@ -89,6 +92,7 @@ Item {
     id: refreshLater
     interval: 400
     onTriggered: {
+      root.keepTaskId = 0
       root.ownChange = true
       root.edited()
     }
@@ -166,6 +170,7 @@ Item {
     root.newWeekdays = draft.weekdays
     root.newListId = draft.listId
     input.text = draft.text
+    if (root.keepTaskId) refreshLater.restart()
   }
 
   // Saves fields of the task being edited; nothing while adding.
@@ -366,8 +371,16 @@ Item {
   // The list menu: the next task's list, or the edited one's.
   function pickList(listId) {
     root.newListId = listId
+    if (root.editTask !== null && root.listFilter !== null && listId !== root.listFilter)
+      root.keepTaskId = root.editTask.id
     root.saveEdit({ listId: listId })
     listMenu.visible = false
+  }
+
+  // A deleted list can no longer take the next task.
+  onListsChanged: {
+    if (root.newListId !== null && !root.listById(root.newListId)) root.newListId = null
+    if (root.addDraft && root.addDraft.listId !== null && !root.listById(root.addDraft.listId)) root.addDraft.listId = null
   }
 
   function requestNewList() {

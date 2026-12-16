@@ -133,6 +133,19 @@ ShellRoot {
     },
     function() {
       expect(root.names() === "Contas a pagar:red|Trampo:cyan", "the list is recolored: " + root.names())
+      // A task reload (a click away from an edit saves late) keeps the menu.
+      rail.openMenu(ListStore.lists(root.db)[1], rail, 10, 10)
+      root.revision++
+      expect(child("listMenu").visible, "a task reload keeps the menu open")
+      // Its list deleted elsewhere closes it; reopening the panel too.
+      var spare = ListStore.create(root.db, "Rascunho")
+      rail.openMenu(ListStore.lists(root.db)[2], rail, 10, 10)
+      ListStore.remove(root.db, spare)
+      root.revision++
+      expect(!child("listMenu").visible, "a reload without the menu's list closes it")
+      rail.openMenu(ListStore.lists(root.db)[1], rail, 10, 10)
+      rail.reset()
+      expect(!child("listMenu").visible, "reopening the panel closes the menu")
       // Esc while naming drops it.
       rail.startAdd()
     },

@@ -17,6 +17,8 @@ ShellRoot {
   property int revisionBefore: 0
   property int bills: 0
   property int work: 0
+  property int movedId: 0
+  property int waitTicks: 0
 
   function fail(message) {
     root.failed = true
@@ -350,12 +352,30 @@ ShellRoot {
       expect(column.newListId === root.bills, "the edit shows the task's list")
       column.pickList(null)
       expect(TaskStore.find(root.db, column.editTask.id).listId === null, "picking No list saves at once")
+      root.movedId = column.editTask.id
+      var shown = function() { return column.tasks.open.some(function(t) { return t.id === root.movedId }) }
+      expect(shown(), "the edited task stays in view outside the filtered list")
       column.listFilter = root.work
       expect(column.newListId === null, "a filter change keeps the edited task's list")
+      expect(shown(), "under the new filter too, while the edit is open")
       column.cancelInput()
       expect(column.newListId === root.work, "and the next task then goes to the new filter")
-      // A list deleted after it was picked leaves the next task in none.
+    },
+    function() {
+      // Once the edit ends, the moved task leaves the filtered view.
+      if (column.tasks.open.some(function(t) { return t.id === root.movedId })) {
+        if (++root.waitTicks > 20) fail("the moved task stays in view after the edit ends")
+        root.stepIndex--
+        return
+      }
+      // Deleting the list picked for the next task drops the pick.
+      column.listFilter = null
+      column.pickList(root.work)
+      expect(column.newListId === root.work, "a list is picked for the next task")
       ListStore.remove(root.db, root.work)
+      column.lists = ListStore.lists(root.db)
+      expect(column.newListId === null, "deleting the picked list drops the pick")
+      // A list deleted after it was picked leaves the next task in none.
       column.lists = ListStore.lists(root.db)
       column.listFilter = null
       column.newListId = root.work

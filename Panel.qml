@@ -178,6 +178,7 @@ Panel {
     root.goToToday()
     root.taskRevision++
     root.loadListPrefs()
+    listRail.reset()
   }
 
   // The same catch-up for the calendar's own clock, which is how today moves
