@@ -3,6 +3,7 @@ import Quickshell
 import qs.Commons as Commons
 import "../tasks/TaskStore.js" as TaskStore
 import "Reminders.js" as Reminders
+import "../sounds"
 
 // Sends each task reminder as an Omarchy notification when it falls due, with
 // the panel open or closed. Checks every 30 seconds; after a suspend the timer
@@ -16,9 +17,11 @@ Item {
   property var db: TaskStore.open()
   property string omarchyPath: Quickshell.env("OMARCHY_PATH") || "/usr/share/omarchy"
   property bool running: true
-  // Played once per check that sends anything; "" plays nothing.
-  property string sound: "/usr/share/sounds/freedesktop/stereo/window-attention.oga"
-  property string player: "pw-play"
+  // Played once per check that sends anything; "" plays nothing. It ships
+  // with the plugin, at the same loudness as the task sounds.
+  property string sound: sfx.file("reminder")
+  property alias player: sfx.player
+  Sfx { id: sfx }
   // Tests swap these for a fixed clock and a recorder.
   property var now: function() { return Date.now() }
   property bool started: false

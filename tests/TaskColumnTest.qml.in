@@ -20,6 +20,7 @@ ShellRoot {
   property int movedId: 0
   property int waitTicks: 0
   property int lateId: 0
+  property var sounds: []
 
   function fail(message) {
     root.failed = true
@@ -96,6 +97,7 @@ ShellRoot {
       column.toggle(column.tasks.open[0])
     },
     function() {
+      expect(root.sounds.join() === "complete", "completing plays its sound once: " + root.sounds)
       expect(!menuItem().visible, "an edit closes the menu")
       expect(column.tasks.done.length === 1 && column.tasks.open.length === 1, "toggling reloads the list through edited")
       column.openMenu(column.tasks.open[0], column, 10, 10)
@@ -104,11 +106,13 @@ ShellRoot {
     function() {
       var skipped = column.tasks.done.filter(function(t) { return t.wontDo })
       expect(skipped.length === 1 && column.tasks.open.length === 0, "Won't do closes the task without counting it done")
+      expect(root.sounds.join() === "complete,wont-do", "Won't do plays its own sound: " + root.sounds)
       column.openMenu(skipped[0], column, 10, 10)
       column.reopenMenuTask()
     },
     function() {
       expect(column.tasks.open.length === 1 && !column.tasks.open[0].wontDo, "Reopen brings it back open")
+      expect(root.sounds.length === 2, "reopening is quiet: " + root.sounds)
       // A late task asks when it was done; cancelling keeps it open.
       root.lateId = TaskStore.create(root.db, "Internet", "2026-12-10", false)
       root.revision++
@@ -119,10 +123,12 @@ ShellRoot {
       expect(!TaskStore.find(root.db, root.lateId).done, "and does not close it yet")
       dialog.handleKey({ key: Qt.Key_Escape, text: "" })
       expect(!dialog.opened && !TaskStore.find(root.db, root.lateId).done, "Esc leaves it open")
+      expect(root.sounds.length === 2, "asking and cancelling are quiet: " + root.sounds)
       // Enter takes the due day.
       column.toggle(column.tasks.overdue[0])
       dialog.handleKey({ key: Qt.Key_Return, text: "" })
       expect(TaskStore.find(root.db, root.lateId).doneOn === "2026-12-10", "Enter marks it done on its due day")
+      expect(root.sounds.join() === "complete,wont-do,complete", "done on its due day plays the complete sound: " + root.sounds)
       // Today: done now, and its row on the due day says when.
       TaskStore.setDone(root.db, root.lateId, false)
       root.revision++
@@ -130,6 +136,7 @@ ShellRoot {
       dialog.handleKey({ key: Qt.Key_Right, text: "" })
       dialog.handleKey({ key: Qt.Key_Return, text: "" })
       expect(TaskStore.find(root.db, root.lateId).doneOn !== "2026-12-10", "Today marks it done now")
+      expect(root.sounds.length === 4 && root.sounds[3] === "complete", "so does Today: " + root.sounds)
       column.day = TaskStore.find(root.db, root.lateId).doneOn
       column.showCompleted = true
     },
@@ -149,6 +156,7 @@ ShellRoot {
       // Unchecking it here reopens the task itself.
       column.toggle(here[0])
       expect(!TaskStore.find(root.db, root.lateId).done, "unchecking it there reopens it")
+      expect(root.sounds.length === 4, "unchecking is quiet: " + root.sounds)
       TaskStore.setDone(root.db, root.lateId, true)
       root.revision++
       column.day = "2026-12-10"
@@ -185,6 +193,7 @@ ShellRoot {
     },
     function() {
       expect(!menuItem("deleteConfirm").opened && column.tasks.open.length === 1, "Enter on the default choice keeps the task")
+      expect(root.sounds.indexOf("delete") === -1, "a cancelled delete is quiet: " + root.sounds)
       column.openMenu(column.tasks.open[0], column, 10, 10)
       column.deleteMenuTask()
     },
@@ -202,6 +211,7 @@ ShellRoot {
     },
     function() {
       expect(!menuItem("deleteConfirm").opened && column.tasks.open.length === 0, "confirming deletes the task")
+      expect(root.sounds[root.sounds.length - 1] === "delete" && root.sounds.filter(function(s) { return s === "delete" }).length === 1, "and plays the delete sound once: " + root.sounds)
       // Weekly on Tue (the selected day) and Thu, through the menu's own functions.
       // A stale weekly pick does not survive None and a new Weekly.
       column.pickRepeat("weekly")
@@ -500,6 +510,9 @@ ShellRoot {
         revision: root.revision
         dialogHost: host
         onEdited: root.revision++
+        // `true` plays nothing; the names are recorded instead.
+        soundPlayer: "true"
+        onSoundPlayed: name => root.sounds.push(name)
       }
     }
   }
