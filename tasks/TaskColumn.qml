@@ -30,16 +30,23 @@ Item {
   // Bumped by the panel after any change, so the list and the calendar dots
   // reload together.
   property int revision: 0
+  // The list filter (null for every task, or a list id), the lists, and a
+  // list's color by id; the panel owns all three.
+  property var listFilter: null
+  property var lists: []
+  property var listColor: function(listId) { return Commons.Color.accent }
 
   signal edited()
   signal leaveRequested()
+  // "New list" in the list menu: the rail takes the name.
+  signal newListRequested()
 
   // The confirmation holds the keyboard too, so the panel's Esc only cancels it.
   readonly property bool editing: input.activeFocus || timeInput.activeFocus || deleteConfirm.opened
   readonly property bool isToday: day !== "" && day === todayKey
   readonly property var tasks: {
     root.revision
-    return root.db && root.day ? TaskStore.listDay(root.db, root.day, root.todayKey) : { overdue: [], open: [], done: [] }
+    return root.db && root.day ? TaskStore.listDay(root.db, root.day, root.todayKey, root.listFilter) : { overdue: [], open: [], done: [] }
   }
   // Won't Do tasks are closed but not done: the header's count leaves them out
   // of both sides, so a day with one still reads as finished.
@@ -63,6 +70,8 @@ Item {
   // ascending, at most TaskStore.MAX_REMINDERS (empty needs no time).
   property string newTime: ""
   property var newReminders: []
+  // The next task's list: the filtered one, unless another is picked.
+  property var newListId: listFilter
   // The open task loaded into the field, or null while adding. The new*
   // properties then show its values; what the add form held waits in
   // addDraft until the edit ends.
@@ -102,7 +111,9 @@ Item {
   function add(title) {
     if (title.trim() === "") return
     var rule = root.newRepeat ? Repeat.ruleFor(root.newRepeat, root.day, root.newWeekdays) : ""
-    TaskStore.create(root.db, title, root.day, root.newPriority, rule, root.newTime, root.newReminders)
+    // A list deleted since it was picked leaves the task in none.
+    var listId = root.listById(root.newListId) ? root.newListId : null
+    TaskStore.create(root.db, title, root.day, root.newPriority, rule, root.newTime, root.newReminders, listId)
     input.text = ""
     // A repeat, time and reminder are deliberate choices per task; the next
     // one starts without them.
@@ -110,6 +121,7 @@ Item {
     root.newWeekdays = []
     root.newTime = ""
     root.newReminders = []
+    root.newListId = root.listFilter
     root.edited()
   }
 
@@ -129,7 +141,7 @@ Item {
     if (task.done || root.isEditing(task)) return
     root.closeMenus()
     if (root.editTask === null)
-      root.addDraft = { priority: root.newPriority, time: root.newTime, reminders: root.newReminders, repeat: root.newRepeat, weekdays: root.newWeekdays, text: input.text }
+      root.addDraft = { priority: root.newPriority, time: root.newTime, reminders: root.newReminders, repeat: root.newRepeat, weekdays: root.newWeekdays, listId: root.newListId, text: input.text }
     var rule = task.repeat ? Repeat.parse(task.repeat) : null
     root.editTask = task
     root.newPriority = task.priority
@@ -137,6 +149,7 @@ Item {
     root.newReminders = task.reminders.slice()
     root.newRepeat = rule ? rule.kind : ""
     root.newWeekdays = rule && rule.weekdays ? rule.weekdays : []
+    root.newListId = task.listId
     input.text = task.title
     input.forceActiveFocus()
   }
@@ -151,6 +164,7 @@ Item {
     root.newReminders = draft.reminders
     root.newRepeat = draft.repeat
     root.newWeekdays = draft.weekdays
+    root.newListId = draft.listId
     input.text = draft.text
   }
 
@@ -202,7 +216,7 @@ Item {
   // it ends the edit.
   function pressedAt(x, y) {
     if (root.editTask === null) return
-    var keep = [formRow, timeMenu, remindMenu, repeatMenu, menu, root.editRow]
+    var keep = [formRow, timeMenu, remindMenu, repeatMenu, menu, listMenu, root.editRow]
     for (var i = 0; i < keep.length; i++) if (root.inside(keep[i], x, y)) return
     root.commitEdit(true)
   }
@@ -344,6 +358,29 @@ Item {
     root.edited()
   }
 
+  function listById(listId) {
+    for (var i = 0; i < root.lists.length; i++) if (root.lists[i].id === listId) return root.lists[i]
+    return null
+  }
+
+  // The list menu: the next task's list, or the edited one's.
+  function pickList(listId) {
+    root.newListId = listId
+    root.saveEdit({ listId: listId })
+    listMenu.visible = false
+  }
+
+  function requestNewList() {
+    listMenu.visible = false
+    root.newListRequested()
+  }
+
+  // A new filter is where the next task goes; an edit keeps its own list.
+  onListFilterChanged: {
+    if (root.editTask === null) root.newListId = root.listFilter
+    else if (root.addDraft) root.addDraft.listId = root.listFilter
+  }
+
   // Delete only asks; a misclick in the menu must not lose a task.
   function deleteMenuTask() {
     root.deleteTask = root.menuTask
@@ -364,6 +401,7 @@ Item {
     menu.visible = false
     repeatMenu.visible = false
     remindMenu.visible = false
+    listMenu.visible = false
     // Back to the title field, which is where a task is being typed.
     if (timeMenu.visible) input.forceActiveFocus()
     timeMenu.visible = false
@@ -415,16 +453,18 @@ Item {
       anchors.leftMargin: -Style.space(4)
       anchors.rightMargin: -Style.space(4)
       radius: Style.cornerRadius
-      // A light accent tint and a bar on the left mark the task being edited.
+      // A light accent tint marks the task being edited. The bar on the left
+      // is its list's color, or the accent while it is edited.
       color: row.editingThis ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.12)
         : rowMouse.containsMouse ? Style.hoverFillFor(root.foreground, Commons.Color.accent) : "transparent"
 
       Rectangle {
-        visible: row.editingThis
+        visible: row.editingThis || row.task.listId !== null
         width: Style.space(3)
         height: parent.height
         radius: width / 2
-        color: Commons.Color.accent
+        color: row.editingThis ? Commons.Color.accent : root.listColor(row.task.listId)
+        opacity: row.task.done && !row.editingThis ? 0.4 : 1
       }
     }
 
@@ -577,7 +617,7 @@ Item {
       TextField {
         id: input
         objectName: "taskInput"
-        width: parent.width - timeButton.width - remindButton.width - repeatButton.width - priorityButton.width - parent.spacing * 4
+        width: parent.width - timeButton.width - remindButton.width - repeatButton.width - priorityButton.width - listButton.width - parent.spacing * 5
         anchors.verticalCenter: parent.verticalCenter
         placeholderText: strings.t("addTask")
         maximumLength: TaskStore.MAX_TITLE
@@ -644,6 +684,21 @@ Item {
         fontFamily: root.fontFamily
         onClicked: root.openMenu(null, priorityButton, 0, priorityButton.height)
       }
+
+      PanelActionButton {
+        id: listButton
+        anchors.verticalCenter: parent.verticalCenter
+        iconText: "\u{F0279}"
+        tooltipText: strings.t("list")
+        foreground: root.listById(root.newListId) ? root.listColor(root.newListId) : root.dimmed
+        hoverColor: foreground
+        fontFamily: root.fontFamily
+        onClicked: {
+          root.closeMenus()
+          listMenu.anchorPoint = listButton.mapToItem(root, listButton.width, listButton.height)
+          listMenu.visible = true
+        }
+      }
     }
 
     // What the next (or edited) task has, so the choices are visible while typing.
@@ -673,17 +728,29 @@ Item {
       font.pixelSize: Style.font.caption
     }
 
-    Flickable {
-      id: listScroll
+    Item {
       width: parent.width
       height: parent.height - y
+
+    Flickable {
+      id: listScroll
+      // Wider than the column by a few pixels each side, the content kept in
+      // place by the margins: the clip would otherwise cut the list color bar
+      // and the hover fill, which reach just past a row.
+      readonly property real bleed: Style.space(6)
+      x: -bleed
+      width: parent.width + bleed * 2
+      height: parent.height
+      leftMargin: bleed
+      rightMargin: bleed
+      contentWidth: width - bleed * 2
       contentHeight: listColumn.implicitHeight
       clip: true
       boundsBehavior: Flickable.StopAtBounds
 
       Column {
         id: listColumn
-        width: listScroll.width
+        width: listScroll.width - listScroll.bleed * 2
         spacing: Style.space(2)
 
         SectionLabel {
@@ -770,6 +837,7 @@ Item {
         }
       }
     }
+    }
   }
 
   // Esc, a click outside it, or Cancel (picked by default, so Enter cancels too)
@@ -804,10 +872,86 @@ Item {
   // Clicking anywhere else closes the menus.
   MouseArea {
     anchors.fill: parent
-    visible: menu.visible || repeatMenu.visible || timeMenu.visible || remindMenu.visible
+    visible: menu.visible || repeatMenu.visible || timeMenu.visible || remindMenu.visible || listMenu.visible
     z: 9
     acceptedButtons: Qt.AllButtons
     onPressed: root.closeMenus()
+  }
+
+  Rectangle {
+    id: listMenu
+    objectName: "listMenu"
+    property point anchorPoint: Qt.point(0, 0)
+    visible: false
+    z: 10
+    // Opens leftward from the button, at the column's right edge.
+    x: Math.max(0, Math.min(anchorPoint.x - width, root.width - width))
+    y: Math.max(0, Math.min(anchorPoint.y, root.height - height))
+    width: Style.space(180)
+    height: listMenuColumn.implicitHeight + Style.space(8)
+    radius: Style.cornerRadius
+    color: Commons.Color.popups.background
+    border.width: Style.spacing.hairline
+    border.color: Style.normalBorderFor(root.foreground, Commons.Color.accent)
+
+    Column {
+      id: listMenuColumn
+      anchors.fill: parent
+      anchors.margins: Style.space(4)
+
+      PopupMenuRow {
+        text: strings.t("noList")
+        checked: root.newListId === null
+        onTriggered: root.pickList(null)
+      }
+
+      Repeater {
+        model: root.lists
+
+        Item {
+          id: listRow
+          required property var modelData
+          width: parent.width
+          height: Style.spacing.popupRowHeight
+
+          PopupMenuRow {
+            anchors.fill: parent
+            // Room for the color dot before the name.
+            text: "     " + listRow.modelData.name
+            checked: root.newListId === listRow.modelData.id
+            onTriggered: root.pickList(listRow.modelData.id)
+          }
+
+          Rectangle {
+            x: Style.spacing.controlPaddingX
+            anchors.verticalCenter: parent.verticalCenter
+            width: Style.space(8)
+            height: width
+            radius: width / 2
+            color: root.listColor(listRow.modelData.id)
+          }
+        }
+      }
+
+      Rectangle {
+        width: parent.width
+        height: Style.space(9)
+        color: "transparent"
+
+        Rectangle {
+          anchors.verticalCenter: parent.verticalCenter
+          width: parent.width
+          height: Style.spacing.hairline
+          color: root.foreground
+          opacity: 0.1
+        }
+      }
+
+      PopupMenuRow {
+        text: "+  " + strings.t("newList")
+        onTriggered: root.requestNewList()
+      }
+    }
   }
 
   Rectangle {

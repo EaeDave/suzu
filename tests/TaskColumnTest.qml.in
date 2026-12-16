@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import "tasks"
 import "tasks/TaskStore.js" as TaskStore
+import "lists/ListStore.js" as ListStore
 
 // Drives the real TaskColumn in an offscreen window. Steps run on timers so
 // positioners have laid out a frame before each check.
@@ -14,6 +15,8 @@ ShellRoot {
 
   property bool failed: false
   property int revisionBefore: 0
+  property int bills: 0
+  property int work: 0
 
   function fail(message) {
     root.failed = true
@@ -321,6 +324,46 @@ ShellRoot {
     function() {},
     function() {
       expect(root.revision > root.revisionBefore && column.tasks.open.filter(function(t) { return t.title === "Outra editada" }).length === 1, "then the list shows the new title")
+      // Lists: a filter narrows the column, and a new task is born in it.
+      root.bills = ListStore.create(root.db, "Contas a pagar")
+      root.work = ListStore.create(root.db, "Trabalho")
+      column.lists = ListStore.lists(root.db)
+      column.listFilter = root.bills
+      expect(column.newListId === root.bills, "the filtered list is where the next task goes")
+      column.add("Pagar luz")
+    },
+    function() {
+      expect(column.tasks.open.map(function(t) { return t.title }).join("|") === "Pagar luz", "the column shows only the filtered list: " + column.tasks.open.map(function(t) { return t.title }).join("|"))
+      expect(column.tasks.open[0].listId === root.bills, "and the new task is in it")
+      // The list button picks another list for the next task.
+      column.pickList(root.work)
+      column.add("Revisar contrato")
+    },
+    function() {
+      var all = TaskStore.listDay(root.db, "2026-12-15", "2026-12-15").open
+      expect(all.filter(function(t) { return t.title === "Revisar contrato" })[0].listId === root.work, "a picked list wins over the filter")
+      expect(column.newListId === root.bills, "and the task after it goes back to the filtered list")
+      // Editing changes a task's list at once and keeps the next task's pick.
+      column.startEdit(column.tasks.open[0])
+    },
+    function() {
+      expect(column.newListId === root.bills, "the edit shows the task's list")
+      column.pickList(null)
+      expect(TaskStore.find(root.db, column.editTask.id).listId === null, "picking No list saves at once")
+      column.listFilter = root.work
+      expect(column.newListId === null, "a filter change keeps the edited task's list")
+      column.cancelInput()
+      expect(column.newListId === root.work, "and the next task then goes to the new filter")
+      // A list deleted after it was picked leaves the next task in none.
+      ListStore.remove(root.db, root.work)
+      column.lists = ListStore.lists(root.db)
+      column.listFilter = null
+      column.newListId = root.work
+      column.add("Sem lista agora")
+    },
+    function() {
+      var made = TaskStore.listDay(root.db, "2026-12-15", "2026-12-15").open.filter(function(t) { return t.title === "Sem lista agora" })
+      expect(made.length === 1 && made[0].listId === null, "a deleted list's pick falls back to none")
       console.log("task-column-test: ok")
       Qt.quit()
     }

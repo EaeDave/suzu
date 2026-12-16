@@ -168,7 +168,7 @@ ShellRoot {
     expect(TaskStore.find(db, monthlyTask).day === "2026-12-31", "an edit that keeps the rule does not move the task")
 
     var migrated = TaskStore.open("suzu-repeat-test-v1")
-    expect(migrated.version === "4", "the database is at the latest version: " + migrated.version)
+    expect(migrated.version === "5", "the database is at the latest version: " + migrated.version)
     expect(TaskStore.listDay(migrated, "2026-12-16", today).open[0].reminders.join(",") === "10", "a single old reminder becomes a list of one")
     TaskStore.setDone(migrated, 2, false)
     expect(TaskStore.listDay(migrated, today, today).open.filter(function(t) { return t.id === 1 }).length === 1, "an old copy unchecks back into its task")

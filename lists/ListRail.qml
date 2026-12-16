@@ -1,0 +1,497 @@
+import QtQuick
+import qs.Commons
+import qs.Commons as Commons
+import qs.Ui
+import "ListStore.js" as ListStore
+
+// The lists beside the calendar. Collapsed it is a narrow rail of colored
+// dots, a list's name showing on hover; expanded it names the lists with
+// their open tasks. A click filters the calendar and the tasks to a list (or
+// to all); right click renames, recolors or deletes one, after a
+// confirmation. The panel keeps the filter and whether the rail is open.
+Item {
+  id: root
+
+  property var db: null
+  property var colors: null
+  // null for every task, or a list id.
+  property var filter: null
+  property bool expanded: false
+  property int revision: 0
+  property color foreground: Commons.Color.foreground
+  property string fontFamily: Style.font.family
+  // Where the delete confirmation spreads; the rail alone is too narrow.
+  property Item dialogHost: null
+
+  signal filterPicked(var filter)
+  // The panel owns `expanded` (it keeps it across restarts).
+  signal expandRequested(bool expanded)
+  // Lists changed (added, renamed, recolored, deleted).
+  signal edited()
+  signal leaveRequested()
+
+  readonly property var lists: {
+    root.revision
+    return root.db ? ListStore.lists(root.db) : []
+  }
+  readonly property bool editing: nameField.activeFocus || deleteConfirm.opened
+  readonly property color dimmed: Qt.darker(foreground, 1.5)
+
+  // Adding a list, or renaming the one with this id (0 for none).
+  property bool adding: false
+  property int renaming: 0
+  property string fieldError: ""
+  // The list the menu or the delete confirmation is about.
+  property var menuList: null
+  property var deleteList: null
+  property point menuPoint: Qt.point(0, 0)
+  // The collapsed row under the pointer, for its name.
+  property var hoverList: null
+  property real hoverY: 0
+
+  width: expanded ? Style.space(170) : Style.space(40)
+
+  Commons.Translations { id: strings; directory: Qt.resolvedUrl("../i18n") }
+
+  function colorOf(list) {
+    return root.colors ? root.colors.color(list.color) : Commons.Color.accent
+  }
+
+  function pick(filter) {
+    root.closeMenu()
+    root.filterPicked(filter)
+  }
+
+  function startAdd() {
+    root.closeMenu()
+    root.renaming = 0
+    root.fieldError = ""
+    root.expandRequested(true)
+    root.adding = true
+    nameField.text = ""
+    nameField.forceActiveFocus()
+  }
+
+  function startRename(list) {
+    root.closeMenu()
+    root.adding = false
+    root.fieldError = ""
+    root.expandRequested(true)
+    root.renaming = list.id
+    nameField.text = list.name
+    nameField.forceActiveFocus()
+    nameField.selectAll()
+  }
+
+  // Enter in the name field. A taken or blank name keeps the field open and
+  // says why.
+  function acceptName() {
+    try {
+      if (root.adding) {
+        var id = ListStore.create(root.db, nameField.text)
+        root.edited()
+        root.filterPicked(id)
+      } else {
+        ListStore.rename(root.db, root.renaming, nameField.text)
+        root.edited()
+      }
+    } catch (e) {
+      root.fieldError = String(e.message).indexOf("already exists") !== -1 ? strings.t("listExists") : strings.t("listNameNeeded")
+      return
+    }
+    root.stopName()
+  }
+
+  function stopName() {
+    root.adding = false
+    root.renaming = 0
+    root.fieldError = ""
+    nameField.text = ""
+    nameField.focus = false
+    root.leaveRequested()
+  }
+
+  function openMenu(list, anchor, px, py) {
+    root.menuList = list
+    root.menuPoint = anchor.mapToItem(menu.parent, px, py)
+    menu.visible = true
+  }
+
+  function closeMenu() {
+    menu.visible = false
+  }
+
+  function recolor(name) {
+    ListStore.setColor(root.db, root.menuList.id, name)
+    root.closeMenu()
+    root.edited()
+  }
+
+  function askDelete() {
+    root.deleteList = root.menuList
+    root.closeMenu()
+  }
+
+  function confirmDelete() {
+    var id = root.deleteList.id
+    ListStore.remove(root.db, id)
+    root.deleteList = null
+    if (root.filter === id) root.filterPicked(null)
+    root.edited()
+  }
+
+  // Reopening the panel bumps the revision: a menu, a field or a
+  // confirmation left open goes away.
+  onRevisionChanged: {
+    root.closeMenu()
+    if (!nameField.activeFocus) {
+      root.adding = false
+      root.renaming = 0
+    }
+  }
+
+  component RailRow: Rectangle {
+    id: railRow
+    property var list: null
+    property string label: ""
+    property string glyph: ""
+    property int count: -1
+    readonly property bool selected: list ? root.filter === list.id : root.filter === null
+
+    width: parent ? parent.width : 0
+    height: Style.space(28)
+    radius: Style.cornerRadius
+    color: selected ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.15)
+      : rowMouse.containsMouse ? Style.hoverFillFor(root.foreground, Commons.Color.accent) : "transparent"
+
+    Item {
+      id: mark
+      width: Style.space(28)
+      height: parent.height
+
+      Rectangle {
+        visible: railRow.list !== null
+        anchors.centerIn: parent
+        width: Style.space(9)
+        height: width
+        radius: width / 2
+        color: railRow.list ? root.colorOf(railRow.list) : "transparent"
+      }
+
+      Text {
+        visible: railRow.list === null
+        anchors.centerIn: parent
+        text: railRow.glyph
+        color: root.dimmed
+        font.family: root.fontFamily
+        font.pixelSize: Style.font.body
+      }
+    }
+
+    Text {
+      visible: root.expanded
+      anchors.left: mark.right
+      anchors.right: countText.left
+      anchors.rightMargin: Style.space(4)
+      anchors.verticalCenter: parent.verticalCenter
+      textFormat: Text.PlainText
+      text: railRow.label
+      elide: Text.ElideRight
+      color: root.foreground
+      font.family: root.fontFamily
+      font.pixelSize: Style.font.bodySmall
+    }
+
+    Text {
+      id: countText
+      visible: root.expanded && railRow.count > 0
+      anchors.right: parent.right
+      anchors.rightMargin: Style.space(8)
+      anchors.verticalCenter: parent.verticalCenter
+      textFormat: Text.PlainText
+      text: Commons.I18n.formatNumber(railRow.count)
+      color: root.dimmed
+      font.family: root.fontFamily
+      font.pixelSize: Style.font.caption
+    }
+
+    MouseArea {
+      id: rowMouse
+      anchors.fill: parent
+      hoverEnabled: true
+      cursorShape: Qt.PointingHandCursor
+      acceptedButtons: Qt.LeftButton | Qt.RightButton
+      onContainsMouseChanged: {
+        if (containsMouse) {
+          root.hoverList = { label: railRow.label, count: railRow.count }
+          root.hoverY = railRow.mapToItem(root, 0, 0).y
+        } else if (root.hoverList && root.hoverList.label === railRow.label) {
+          root.hoverList = null
+        }
+      }
+      onClicked: function(mouse) {
+        if (mouse.button === Qt.RightButton) {
+          if (railRow.list) root.openMenu(railRow.list, railRow, mouse.x, mouse.y)
+        } else {
+          root.pick(railRow.list ? railRow.list.id : null)
+        }
+      }
+    }
+  }
+
+  Rectangle {
+    anchors.fill: parent
+    radius: Style.cornerRadius
+    color: "transparent"
+    border.width: Style.spacing.hairline
+    border.color: Qt.rgba(root.foreground.r, root.foreground.g, root.foreground.b, 0.1)
+  }
+
+  Column {
+    id: column
+    anchors.fill: parent
+    anchors.margins: Style.space(6)
+    spacing: Style.space(2)
+
+    // Expand or collapse.
+    Item {
+      width: parent.width
+      height: Style.space(28)
+
+      Text {
+        anchors.left: parent.left
+        anchors.leftMargin: Style.space(8)
+        anchors.verticalCenter: parent.verticalCenter
+        textFormat: Text.PlainText
+        text: root.expanded ? "«" : "»"
+        color: root.dimmed
+        font.family: root.fontFamily
+        font.pixelSize: Style.font.body
+      }
+
+      Text {
+        visible: root.expanded
+        anchors.left: parent.left
+        anchors.leftMargin: Style.space(28)
+        anchors.verticalCenter: parent.verticalCenter
+        textFormat: Text.PlainText
+        text: strings.t("lists").toUpperCase()
+        color: root.dimmed
+        font.family: root.fontFamily
+        font.pixelSize: Style.font.caption
+        font.letterSpacing: 1
+        font.bold: true
+      }
+
+      MouseArea {
+        anchors.fill: parent
+        cursorShape: Qt.PointingHandCursor
+        onClicked: {
+          root.closeMenu()
+          root.expandRequested(!root.expanded)
+          if (!root.expanded && nameField.activeFocus) root.stopName()
+        }
+      }
+    }
+
+    RailRow {
+      glyph: "≡"
+      label: strings.t("allTasks")
+    }
+
+    Repeater {
+      model: root.lists
+
+      RailRow {
+        required property var modelData
+        list: modelData
+        label: modelData.name
+        count: modelData.open
+      }
+    }
+
+    // Below the lists: a new list's name, or the new name of the one being
+    // renamed.
+    TextField {
+      id: nameField
+      objectName: "listNameField"
+      visible: root.expanded && (root.adding || root.renaming !== 0)
+      width: parent.width
+      maximumLength: ListStore.MAX_NAME
+      placeholderText: strings.t("newList")
+      foreground: root.foreground
+      accent: root.fieldError ? Commons.Color.urgent : Commons.Color.accent
+      font.family: root.fontFamily
+      font.pixelSize: Style.font.bodySmall
+      verticalPadding: Style.space(4)
+      onTextChanged: root.fieldError = ""
+      onAccepted: root.acceptName()
+      Keys.onEscapePressed: function(event) {
+        root.stopName()
+        event.accepted = true
+      }
+    }
+
+    Text {
+      visible: root.fieldError !== "" && nameField.visible
+      width: parent.width
+      textFormat: Text.PlainText
+      text: root.fieldError
+      wrapMode: Text.Wrap
+      color: Commons.Color.urgent
+      font.family: root.fontFamily
+      font.pixelSize: Style.font.caption
+    }
+
+    // + New list
+    Item {
+      visible: !nameField.visible
+      width: parent.width
+      height: Style.space(28)
+
+      Text {
+        anchors.left: parent.left
+        anchors.leftMargin: Style.space(9)
+        anchors.verticalCenter: parent.verticalCenter
+        textFormat: Text.PlainText
+        text: root.expanded ? "+  " + strings.t("newList") : "+"
+        color: root.dimmed
+        font.family: root.fontFamily
+        font.pixelSize: Style.font.bodySmall
+      }
+
+      MouseArea {
+        anchors.fill: parent
+        cursorShape: Qt.PointingHandCursor
+        onClicked: root.startAdd()
+      }
+    }
+  }
+
+  // A collapsed rail names the list under the pointer.
+  Rectangle {
+    visible: !root.expanded && root.hoverList !== null && !menu.visible
+    x: root.width + Style.space(6)
+    y: root.hoverY + Style.space(6)
+    width: hoverText.implicitWidth + Style.space(16)
+    height: Style.space(24)
+    radius: Style.cornerRadius
+    color: Commons.Color.tooltip.background
+    border.width: Style.spacing.hairline
+    border.color: Commons.Color.tooltip.border
+
+    Text {
+      id: hoverText
+      anchors.centerIn: parent
+      textFormat: Text.PlainText
+      text: !root.hoverList ? ""
+        : root.hoverList.count > 0 ? root.hoverList.label + " · " + Commons.I18n.formatNumber(root.hoverList.count) : root.hoverList.label
+      color: Commons.Color.tooltip.text
+      font.family: root.fontFamily
+      font.pixelSize: Style.font.bodySmall
+    }
+  }
+
+  // Clicking anywhere else closes the menu.
+  MouseArea {
+    parent: root.dialogHost || root
+    anchors.fill: parent
+    visible: menu.visible
+    z: 50
+    acceptedButtons: Qt.AllButtons
+    onPressed: root.closeMenu()
+  }
+
+  // In the same host as the dismiss layer and above it: left in the rail, the
+  // layer (over the whole panel) would take every click meant for the menu.
+  Rectangle {
+    id: menu
+    objectName: "listMenu"
+    parent: root.dialogHost || root
+    visible: false
+    z: 60
+    x: root.menuPoint.x
+    y: root.menuPoint.y
+    width: Style.space(160)
+    height: menuColumn.implicitHeight + Style.space(8)
+    radius: Style.cornerRadius
+    color: Commons.Color.popups.background
+    border.width: Style.spacing.hairline
+    border.color: Style.normalBorderFor(root.foreground, Commons.Color.accent)
+
+    Column {
+      id: menuColumn
+      anchors.fill: parent
+      anchors.margins: Style.space(4)
+
+      PopupMenuRow {
+        text: strings.t("rename")
+        onTriggered: root.startRename(root.menuList)
+      }
+
+      // The palette, the list's own color ringed.
+      Row {
+        height: Style.space(30)
+        anchors.horizontalCenter: parent.horizontalCenter
+        spacing: Style.space(6)
+
+        Repeater {
+          model: ListStore.COLORS
+
+          Rectangle {
+            id: swatch
+            required property string modelData
+            readonly property bool current: root.menuList !== null && root.menuList.color === modelData
+            anchors.verticalCenter: parent.verticalCenter
+            width: Style.space(16)
+            height: width
+            radius: width / 2
+            color: root.colors ? root.colors.color(modelData) : Commons.Color.accent
+            border.width: current ? Style.spaceReal(2) : 0
+            border.color: root.foreground
+
+            MouseArea {
+              objectName: "listSwatch-" + swatch.modelData
+              anchors.fill: parent
+              anchors.margins: -Style.space(2)
+              cursorShape: Qt.PointingHandCursor
+              onClicked: root.recolor(swatch.modelData)
+            }
+          }
+        }
+      }
+
+      PopupMenuRow {
+        text: strings.t("delete")
+        onTriggered: root.askDelete()
+      }
+    }
+  }
+
+  // Esc, a click outside it, or Cancel (picked by default) keep the list.
+  ConfirmDialog {
+    id: deleteConfirm
+    objectName: "deleteListConfirm"
+    parent: root.dialogHost || root
+    anchors.fill: parent
+    z: 70
+    opened: root.deleteList !== null
+    scrim: Qt.rgba(Commons.Color.background.r, Commons.Color.background.g, Commons.Color.background.b, 0.6)
+    foreground: root.foreground
+    fontFamily: root.fontFamily
+    confirmText: strings.t("delete")
+    cancelText: strings.t("cancel")
+    message: root.deleteList ? strings.t("deleteListConfirm").arg(root.deleteList.name) + "\n" + strings.t("deleteListKeeps") : ""
+    onOpenedChanged: {
+      selectedIndex = 0
+      if (opened) forceActiveFocus()
+      else root.leaveRequested()
+    }
+    Keys.onPressed: function(event) {
+      handleKey(event)
+      event.accepted = true
+    }
+    onCanceled: root.deleteList = null
+    onConfirmed: root.confirmDelete()
+  }
+}

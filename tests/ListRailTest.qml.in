@@ -1,0 +1,207 @@
+import QtQuick
+import Quickshell
+import "lists"
+import "lists/ListStore.js" as ListStore
+import "tasks/TaskStore.js" as TaskStore
+
+// Drives the real ListRail in an offscreen window: adding, picking, renaming,
+// recoloring and deleting lists, as the panel wires it. Steps run on timers
+// so a frame is laid out before each check; a step that throws fails.
+ShellRoot {
+  id: root
+
+  readonly property var db: TaskStore.open("suzu-rail-test")
+  property int revision: 0
+  property var filter: null
+  property bool expanded: false
+  property int stepIndex: 0
+  property bool failed: false
+
+  function fail(message) {
+    root.failed = true
+    console.log("list-rail-test: FAIL " + message)
+    Qt.quit()
+    throw new Error(message)
+  }
+
+  function expect(condition, message) {
+    if (!condition) fail(message)
+  }
+
+  function findChild(item, name) {
+    for (var i = 0; i < item.children.length; i++) {
+      if (item.children[i].objectName === name) return item.children[i]
+      var found = findChild(item.children[i], name)
+      if (found) return found
+    }
+    return null
+  }
+
+  function child(name) {
+    var item = findChild(host, name)
+    if (!item) fail(name + " not found")
+    return item
+  }
+
+  // The MouseArea a real click at (x, y) of host reaches: the topmost visible
+  // one, children above their parent and higher z above lower.
+  function mouseAreaAt(item, x, y) {
+    var kids = []
+    for (var i = 0; i < item.children.length; i++) kids.push({ item: item.children[i], index: i })
+    kids.sort(function(a, b) { return (b.item.z - a.item.z) || (b.index - a.index) })
+    for (var k = 0; k < kids.length; k++) {
+      var kid = kids[k].item
+      if (!kid.visible) continue
+      var p = kid.mapFromItem(host, x, y)
+      var inside = p.x >= 0 && p.y >= 0 && p.x < kid.width && p.y < kid.height
+      var found = mouseAreaAt(kid, x, y)
+      if (found) return found
+      if (inside && kid.enabled && kid.hasOwnProperty("pressedButtons")) return kid
+    }
+    return null
+  }
+
+  // Whether a click on the middle of item reaches a MouseArea inside the menu.
+  function clickReachesMenu(item) {
+    var p = item.mapToItem(host, item.width / 2, item.height / 2)
+    var area = mouseAreaAt(host, p.x, p.y)
+    for (var a = area; a; a = a.parent) if (a === child("listMenu")) return true
+    return false
+  }
+
+  function names() {
+    return ListStore.lists(root.db).map(function(l) { return l.name + ":" + l.color }).join("|")
+  }
+
+  readonly property var steps: [
+    function() {
+      expect(rail.width < 60, "the rail starts collapsed: " + rail.width)
+      // + on a collapsed rail opens it and asks for a name.
+      rail.startAdd()
+    },
+    function() {
+      expect(root.expanded && rail.width > 100, "adding opens the rail")
+      expect(child("listNameField").visible && child("listNameField").activeFocus && rail.editing, "the name field takes the keyboard")
+      child("listNameField").text = "Contas a pagar"
+      rail.acceptName()
+    },
+    function() {
+      expect(root.names() === "Contas a pagar:red", "the list is made with the first color: " + root.names())
+      var bills = ListStore.lists(root.db)[0].id
+      expect(root.filter === bills, "a new list becomes the filter")
+      expect(!child("listNameField").visible && !rail.editing, "and the field goes away")
+      // A taken name keeps the field open and says so.
+      rail.startAdd()
+    },
+    function() {
+      child("listNameField").text = "contas A PAGAR"
+      rail.acceptName()
+      expect(child("listNameField").visible && rail.fieldError === "A list with this name exists", "a taken name is refused: " + rail.fieldError)
+      child("listNameField").text = "Trabalho"
+      expect(rail.fieldError === "", "typing clears the error")
+      rail.acceptName()
+    },
+    function() {
+      expect(root.names() === "Contas a pagar:red|Trabalho:yellow", "a second list takes the next color: " + root.names())
+      // Picking All clears the filter; picking a list sets it.
+      rail.pick(null)
+      expect(root.filter === null, "All shows every task")
+      var work = ListStore.lists(root.db)[1]
+      rail.pick(work.id)
+      expect(root.filter === work.id, "a list filters")
+      // Rename and recolor from the menu.
+      rail.openMenu(work, rail, 10, 10)
+    },
+    function() {
+      expect(child("listMenu").visible, "right click opens the list menu")
+      rail.startRename(rail.menuList)
+    },
+    function() {
+      expect(!child("listMenu").visible && child("listNameField").text === "Trabalho", "Rename fills the field with the name")
+      child("listNameField").text = "Trampo"
+      rail.acceptName()
+    },
+    function() {
+      expect(root.names() === "Contas a pagar:red|Trampo:yellow", "the list is renamed: " + root.names())
+      rail.openMenu(ListStore.lists(root.db)[1], rail, 10, 10)
+    },
+    function() {
+      // The panel's dismiss layer lives in the dialog host, over the rail:
+      // the menu must sit above it, or every click in it only closes it.
+      expect(clickReachesMenu(child("listSwatch-cyan")), "a click on a color swatch reaches the menu")
+      rail.recolor("cyan")
+    },
+    function() {
+      expect(root.names() === "Contas a pagar:red|Trampo:cyan", "the list is recolored: " + root.names())
+      // Esc while naming drops it.
+      rail.startAdd()
+    },
+    function() {
+      child("listNameField").text = "Não criar"
+      rail.stopName()
+      expect(ListStore.lists(root.db).length === 2 && !rail.editing, "Esc drops a new name")
+      // Deleting asks first, keeps the tasks, and a filter on it goes to All.
+      var work = ListStore.lists(root.db)[1]
+      TaskStore.create(root.db, "Revisar PR", "2026-12-15", 0, "", "", [], work.id)
+      root.revision++
+      rail.openMenu(work, rail, 10, 10)
+      rail.askDelete()
+    },
+    function() {
+      var confirm = child("deleteListConfirm")
+      expect(confirm.opened && confirm.selectedIndex === 0 && ListStore.lists(root.db).length === 2, "Delete asks first, Cancel picked")
+      expect(confirm.message.indexOf("Trampo") !== -1 && confirm.message.indexOf("stay") !== -1, "and says the tasks stay: " + confirm.message)
+      rail.confirmDelete()
+    },
+    function() {
+      expect(root.names() === "Contas a pagar:red", "the list goes")
+      expect(root.filter === null, "a filter on it falls back to All")
+      expect(TaskStore.listDay(root.db, "2026-12-15", "2026-12-15", TaskStore.NO_LIST).open.length === 1, "its task stays, in no list")
+      // Collapse.
+      rail.expandRequested(false)
+    },
+    function() {
+      expect(!root.expanded && rail.width < 60, "the rail collapses")
+      console.log("list-rail-test: ok")
+      Qt.quit()
+    }
+  ]
+
+  FloatingWindow {
+    implicitWidth: 600
+    implicitHeight: 400
+
+    Item {
+      id: host
+      anchors.fill: parent
+
+      ListRail {
+        id: rail
+        height: parent.height
+        db: root.db
+        colors: ListColors {}
+        filter: root.filter
+        expanded: root.expanded
+        revision: root.revision
+        dialogHost: host
+        onExpandRequested: function(value) { root.expanded = value }
+        onFilterPicked: function(value) { root.filter = value }
+        onEdited: root.revision++
+      }
+    }
+  }
+
+  Timer {
+    running: true
+    repeat: true
+    interval: 50
+    onTriggered: {
+      if (root.failed) return
+      try {
+        root.steps[root.stepIndex++]()
+      } catch (e) {
+        if (!root.failed) root.fail("step " + (root.stepIndex - 1) + " threw: " + e)
+      }
+    }
+  }
+}

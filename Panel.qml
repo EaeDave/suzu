@@ -5,6 +5,8 @@ import qs.Ui
 import "Model.js" as Model
 import "tasks"
 import "tasks/TaskStore.js" as TaskStore
+import "lists"
+import "lists/ListStore.js" as ListStore
 
 // The clock's calendar popup: a month grid with ISO week numbers, built to
 // sit beside the weather panel — same hero-over-detail composition, same
@@ -49,9 +51,38 @@ Panel {
   // column and the dots reload together.
   readonly property var taskDb: TaskStore.open()
   property int taskRevision: 0
+  // The list filter (null for every task, or a list id) and whether the rail
+  // is open, both kept across restarts (loaded on open).
+  property var listFilter: null
+  property bool railExpanded: false
+  readonly property var taskLists: {
+    root.taskRevision
+    return ListStore.lists(taskDb)
+  }
   readonly property var taskMarks: {
     root.taskRevision
-    return TaskStore.monthMarks(taskDb, weeks[0].days[0].key, weeks[weeks.length - 1].days[6].key, todayKey)
+    return TaskStore.monthMarks(taskDb, weeks[0].days[0].key, weeks[weeks.length - 1].days[6].key, todayKey, listFilter)
+  }
+
+  ListColors { id: listColors }
+
+  // A list's color by id; a task in no list takes the accent.
+  function listColorFor(listId) {
+    for (var i = 0; i < root.taskLists.length; i++)
+      if (root.taskLists[i].id === listId) return listColors.color(root.taskLists[i].color)
+    return Commons.Color.accent
+  }
+
+  // A saved filter whose list is gone falls back to every task.
+  function loadListPrefs() {
+    var saved = ListStore.pref(root.taskDb, "lists.filter", null)
+    root.listFilter = root.taskLists.some(function(l) { return l.id === saved }) ? saved : null
+    root.railExpanded = ListStore.pref(root.taskDb, "lists.expanded", false) === true
+  }
+
+  function pickListFilter(filter) {
+    root.listFilter = filter
+    ListStore.setPref(root.taskDb, "lists.filter", filter)
   }
 
   // A wheel notch steps one month, and a touchpad adds up its smaller deltas
@@ -115,6 +146,9 @@ Panel {
   readonly property int calendarWidth: Style.space(620)
   readonly property int paneGap: Style.space(28)
   readonly property int taskWidth: Style.space(420)
+  // The lists rail on the left, collapsed or open, and the gap after it.
+  readonly property int railWidth: root.railExpanded ? Style.space(170) : Style.space(40)
+  readonly property int railGap: Style.space(16)
 
   function open() {
     refresh()
@@ -143,6 +177,7 @@ Panel {
     root.today = new Date()
     root.goToToday()
     root.taskRevision++
+    root.loadListPrefs()
   }
 
   // The same catch-up for the calendar's own clock, which is how today moves
@@ -287,7 +322,7 @@ Panel {
     // popup follows wherever the widget is placed.
     centerOnBar: false
     focusTarget: panel.loadedContent
-    contentWidth: panel.fittedContentWidth(root.calendarWidth + root.paneGap * 2 + root.taskWidth)
+    contentWidth: panel.fittedContentWidth(root.railWidth + root.railGap + root.calendarWidth + root.paneGap * 2 + root.taskWidth)
     contentHeight: panel.fittedContentHeight(panel.loadedContentHeight)
 
     content: PanelKeyCatcher {
@@ -296,7 +331,7 @@ Panel {
       property alias expectancyField: expectancyField
       implicitHeight: calendarColumn.implicitHeight
       anchors.fill: parent
-      blocked: root.editingLife || taskColumn.editing
+      blocked: root.editingLife || taskColumn.editing || listRail.editing
       onMoveRequested: function(dx, dy) {
         if (dx !== 0) root.moveMonth(dx)
         if (dy !== 0) root.moveYear(dy)
@@ -346,13 +381,40 @@ Panel {
         Row {
           id: panesRow
 
+          // Above the calendar, so its menu and hover names can spill over it.
+          ListRail {
+            id: listRail
+            z: 2
+            height: calendarColumn.implicitHeight
+            db: root.taskDb
+            colors: listColors
+            filter: root.listFilter
+            expanded: root.railExpanded
+            revision: root.taskRevision
+            foreground: root.contentForeground
+            fontFamily: root.contentFontFamily
+            dialogHost: keyCatcher
+            onExpandRequested: function(expanded) {
+              root.railExpanded = expanded
+              ListStore.setPref(root.taskDb, "lists.expanded", expanded)
+            }
+            onFilterPicked: function(filter) { root.pickListFilter(filter) }
+            onEdited: root.taskRevision++
+            onLeaveRequested: keyCatcher.forceActiveFocus()
+          }
+
+          Item {
+            width: root.railGap
+            height: 1
+          }
+
           Column {
             id: calendarColumn
             // Never narrower than the grid. The popup width is capped to what
             // the screen allows, and a fixed seven-column grid would otherwise
             // lose its last days off the edge instead of scrolling. The tasks
             // get taskWidth when the screen allows it and shrink on a narrow one.
-            width: Math.max(calendarScroll.width - root.paneGap * 2 - root.taskWidth, gridColumn.width)
+            width: Math.max(calendarScroll.width - root.railWidth - root.railGap - root.paneGap * 2 - root.taskWidth, gridColumn.width)
             spacing: Style.space(8)
 
             // ---- Hero: today, centered. Once the view has stepped back
@@ -765,11 +827,14 @@ Panel {
                           Repeater {
                             model: dayCell.mark ? Math.min(dayCell.mark.count, 3) : 0
 
+                            // A dot per task, up to three, in its list's color;
+                            // a past day's stay urgent.
                             Rectangle {
+                              required property int index
                               width: Style.space(3)
                               height: width
                               radius: width / 2
-                              color: dayCell.mark.overdue ? Commons.Color.urgent : Commons.Color.accent
+                              color: dayCell.mark.overdue ? Commons.Color.urgent : root.listColorFor(dayCell.mark.lists[index])
                             }
                           }
                         }
@@ -884,9 +949,13 @@ Panel {
           TaskColumn {
             id: taskColumn
             // Whatever the calendar leaves, so the panel padding never clips it.
-            width: calendarScroll.width - calendarColumn.width - root.paneGap * 2
+            width: calendarScroll.width - root.railWidth - root.railGap - calendarColumn.width - root.paneGap * 2
             height: calendarColumn.implicitHeight
             db: root.taskDb
+            listFilter: root.listFilter
+            lists: root.taskLists
+            listColor: function(listId) { return root.listColorFor(listId) }
+            onNewListRequested: listRail.startAdd()
             day: root.selectedKey
             todayKey: root.todayKey
             labelLocale: root.labelLocale

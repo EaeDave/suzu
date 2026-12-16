@@ -37,5 +37,15 @@
   "remindInHour": "in 1 hour",
   "remindTomorrow": "tomorrow",
   "remindMissed": "%1 missed reminders",
-  "editHint": "Enter saves the title · Esc undoes it"
+  "editHint": "Enter saves the title · Esc undoes it",
+  "lists": "Lists",
+  "list": "List",
+  "allTasks": "All tasks",
+  "noList": "No list",
+  "newList": "New list",
+  "rename": "Rename",
+  "listExists": "A list with this name exists",
+  "listNameNeeded": "Type a name",
+  "deleteListConfirm": "Delete the list \"%1\"?",
+  "deleteListKeeps": "Its tasks stay, in no list."
 }

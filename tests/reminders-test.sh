@@ -13,6 +13,7 @@ ln -s "$shell/Ui" "$tmp/config/Ui"
 ln -s "$root/tasks" "$tmp/config/tasks"
 ln -s "$root/reminders" "$tmp/config/reminders"
 ln -s "$root/i18n" "$tmp/config/i18n"
+ln -s "$root/lists" "$tmp/config/lists"
 cp "$root/tests/RemindersTest.qml.in" "$tmp/config/shell.qml"
 
 # Fakes in FAKE_OMARCHY/bin. The notifier adds a dot to calls per run and logs
