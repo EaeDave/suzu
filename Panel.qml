@@ -912,7 +912,10 @@ Panel {
                         }
 
                         Row {
-                          visible: dayCell.dots.length > 0 && dayCell.modelData.inMonth
+                          // Days of the months around show theirs too, faded
+                          // like their number, so what comes next is seen early.
+                          visible: dayCell.dots.length > 0
+                          opacity: dayCell.modelData.inMonth ? 1 : 0.45
                           anchors.horizontalCenter: parent.horizontalCenter
                           anchors.bottom: parent.bottom
                           anchors.bottomMargin: Style.space(4)
@@ -943,7 +946,7 @@ Panel {
                         Text {
                           textFormat: Text.PlainText
                           anchors.centerIn: parent
-                          anchors.verticalCenterOffset: dayCell.dots.length > 0 && dayCell.modelData.inMonth ? -Style.space(3) : 0
+                          anchors.verticalCenterOffset: dayCell.dots.length > 0 ? -Style.space(3) : 0
                           text: Commons.I18n.formatNumber(modelData.day)
                           color: dayCell.lit ? Commons.Color.background
                             : modelData.inMonth
