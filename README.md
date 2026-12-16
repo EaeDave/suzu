@@ -12,8 +12,6 @@ omarchy plugin add https://github.com/EaeDave/suzu.git --enable
 
 Suzu replaces the built-in clock on its own. You don't need to disable `omarchy.clock` first.
 
-> The repository is private. `git clone` needs access to it: if `gh` is logged in, run `gh auth setup-git` once before installing.
-
 ### Update
 
 ```sh
