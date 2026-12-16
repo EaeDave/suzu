@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+shell="${OMARCHY_PATH:-/usr/share/omarchy}/shell"
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+
+# A config dir where `qs.Commons` resolves to Omarchy's kit.
+mkdir -p "$tmp/config"
+ln -s "$shell/Commons" "$tmp/config/Commons"
+ln -s "$shell/Ui" "$tmp/config/Ui"
+ln -s "$root/tasks" "$tmp/config/tasks"
+ln -s "$root/reminders" "$tmp/config/reminders"
+ln -s "$root/i18n" "$tmp/config/i18n"
+cp "$root/tests/RemindersTest.qml.in" "$tmp/config/shell.qml"
+
+# Fakes in FAKE_OMARCHY/bin. The notifier adds a dot to calls per run and logs
+# its arguments, each ended by \x1f (a body may hold newlines). The player logs
+# the sound it was given. omarchy-shell answers isDnd with FAKE_DND, which the
+# detached chime inherits; like the real one, -q prints nothing.
+mkdir -p "$tmp/omarchy/bin"
+cat >"$tmp/omarchy/bin/omarchy-notification-send" <<EOF
+#!/usr/bin/env bash
+printf '%s\x1f' "\$@" >>"$tmp/sent.log"
+printf '.' >>"$tmp/calls"
+EOF
+cat >"$tmp/omarchy/bin/fake-player" <<EOF
+#!/usr/bin/env bash
+printf '%s\n' "\$1" >>"$tmp/played"
+EOF
+cat >"$tmp/omarchy/bin/omarchy-shell" <<'EOF'
+#!/usr/bin/env bash
+[[ "$1" == -q ]] && exit 0
+[[ "$*" == "notifications isDnd" ]] && printf '%s' "$FAKE_DND"
+EOF
+chmod +x "$tmp/omarchy/bin/"*
+
+fail() {
+  printf 'reminders-test: FAIL %s\n' "$1" >&2
+  exit 1
+}
+
+# Detached children finish after quickshell quits; wait until a file has
+# `want` units (count by `wc` flag), then a little longer for strays.
+settle() {
+  for _ in $(seq 20); do
+    [[ "$(wc "$1" <"$2")" -ge "$3" ]] && break
+    sleep 0.1
+  done
+  sleep 0.3
+}
+
+run_case() {
+  rm -rf "$tmp/data" "$tmp/sent.log" "$tmp/calls" "$tmp/played"
+  touch "$tmp/sent.log" "$tmp/calls" "$tmp/played"
+  # New York has daylight saving, for the 1-day-before case across a change.
+  output="$(TZ=America/New_York FAKE_DND="$1" FAKE_OMARCHY="$tmp/omarchy" XDG_DATA_HOME="$tmp/data" QT_QPA_PLATFORM=offscreen timeout 30 quickshell --no-color --path "$tmp/config" 2>&1 || true)"
+  if [[ "$output" != *"reminders-test: ok"* ]]; then
+    printf '%s\n' "$output" >&2
+    exit 1
+  fi
+  sent="$(sed -n 's/.*reminders-test: ok sent=\([0-9]*\).*/\1/p' <<<"$output")"
+  chimes="$(sed -n 's/.*reminders-test: ok sent=[0-9]* chimes=\([0-9]*\).*/\1/p' <<<"$output")"
+  settle -c "$tmp/calls" "$sent"
+  [[ "$1" == off ]] && settle -l "$tmp/played" "$chimes"
+  return 0
+}
+
+run_case off
+# The notices were really run, each once.
+[[ "$(wc -c <"$tmp/calls")" -eq "$sent" ]] || fail "fake notifier ran $(wc -c <"$tmp/calls") times, expected $sent"
+# The two-line body arrives as one argument, right after its headline.
+[[ "$(<"$tmp/sent.log")" == *$'\x1f2 missed reminders\x1f09:00  &lt;b&gt;x&lt;/b&gt; &amp; y\n09:30  -u\x1f'* ]] ||
+  fail "the missed notice did not reach the notifier as headline and one body argument"
+# Each chime played the sound once.
+[[ "$(grep -cx /usr/share/sounds/freedesktop/stereo/window-attention.oga "$tmp/played")" -eq "$chimes" && "$(wc -l <"$tmp/played")" -eq "$chimes" ]] ||
+  fail "the player ran $(wc -l <"$tmp/played") times, expected $chimes with the sound"
+
+# Do Not Disturb: the notices still go (Omarchy hides them), the sound does not.
+run_case on
+[[ "$(wc -c <"$tmp/calls")" -eq "$sent" ]] || fail "with Do Not Disturb the notifier ran $(wc -c <"$tmp/calls") times, expected $sent"
+[[ ! -s "$tmp/played" ]] || fail "the sound played with Do Not Disturb on"
+
+printf '%s\n' 'reminders-test: ok'

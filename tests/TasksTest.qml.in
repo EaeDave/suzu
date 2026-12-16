@@ -80,11 +80,39 @@ ShellRoot {
     expect(!!marks["2026-11-29"] && !!marks["2027-01-09"], "both ends of the grid range get dots")
     expect(TaskStore.listDay(db, "2026-12-14", today).overdue.length === 0, "a past day shows no overdue section")
 
+    // Time and reminder: stored with the task, validated at the boundary.
+    expectThrows(function() { TaskStore.create(db, "x", "2026-12-18", 0, "", "24:00") }, "HH:MM", "hour out of range")
+    expectThrows(function() { TaskStore.create(db, "x", "2026-12-18", 0, "", "9:30") }, "HH:MM", "time needs two digits")
+    expectThrows(function() { TaskStore.create(db, "x", "2026-12-18", 0, "", "18:00", [7]) }, "expected one of", "unknown reminder offset")
+    expectThrows(function() { TaskStore.create(db, "x", "2026-12-18", 0, "", "", [10]) }, "no time", "reminder without a time")
+    expectThrows(function() { TaskStore.create(db, "x", "2026-12-18", 0, "", "18:00", [0, 5, 10, 30]) }, "at most 3", "a fourth reminder")
+    expectThrows(function() { TaskStore.create(db, "x", "2026-12-18", 0, "", "18:00", [5, 5]) }, "repeated", "the same reminder twice")
+    expectThrows(function() { TaskStore.create(db, "x", "2026-12-18", 0, "", "18:00", 10) }, "list of minutes", "a bare number instead of a list")
+    TaskStore.create(db, "Academia às 18", "2026-12-18", 0, "", "18:00", [10, 0, 5])
+    TaskStore.create(db, "Reunião", "2026-12-18", 0, "", "09:30", [0])
+    TaskStore.create(db, "Sem aviso", "2026-12-18", 0, "", "07:00", [])
+    TaskStore.create(db, "Sem hora", "2026-12-18", 0)
+    var byTitle = {}
+    TaskStore.listDay(db, "2026-12-18", today).open.forEach(function(t) { byTitle[t.title] = t })
+    expect(byTitle["Academia às 18"].time === "18:00" && byTitle["Academia às 18"].reminders.join(",") === "0,5,10", "three reminders are stored, ascending: " + byTitle["Academia às 18"].reminders)
+    expect(byTitle["Reunião"].reminders.join(",") === "0", "At time is offset 0, not no reminder")
+    expect(byTitle["Sem aviso"].time === "07:00" && byTitle["Sem aviso"].reminders.length === 0, "a time can have no reminder")
+    expect(byTitle["Sem hora"].time === "" && byTitle["Sem hora"].reminders.length === 0, "no time reads back empty")
+
+    // A repeating task keeps its time and reminders on the done copy and on the next date.
+    var daily = TaskStore.create(db, "Remédio", "2026-12-18", 0, "daily", "08:00", [5, 30])
+    TaskStore.setDone(db, daily, true)
+    var copy = TaskStore.listDay(db, "2026-12-18", today).done.filter(function(t) { return t.title === "Remédio" })[0]
+    var next = TaskStore.listDay(db, "2026-12-19", today).open.filter(function(t) { return t.title === "Remédio" })[0]
+    expect(copy && copy.time === "08:00" && copy.reminders.join(",") === "5,30", "the done copy keeps time and reminders")
+    expect(next && next.time === "08:00" && next.reminders.join(",") === "5,30", "the next date keeps time and reminders")
+
     TaskStore.remove(db, low)
     expectThrows(function() { TaskStore.remove(db, "abc") }, "positive integer", "bad id")
 
     var reopened = TaskStore.open("suzu-test")
     expect(TaskStore.listDay(reopened, today, today).open.length === 2, "tasks persist across a reopen")
+    expect(TaskStore.listDay(reopened, "2026-12-18", today).open.filter(function(t) { return t.title === "Academia às 18" })[0].reminders.join(",") === "0,5,10", "the reminders persist across a reopen")
 
     console.log("tasks-test: ok")
     Qt.quit()

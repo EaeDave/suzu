@@ -11,7 +11,8 @@ import "Repeat.js" as Repeat
 // the completed ones folded away. Priority is the color of the box. Right
 // click on a task changes its priority, marks it Won't Do (closed, not done)
 // or reopens it, or deletes it after a confirmation. The repeat button makes
-// the next task repeat; a repeating task shows only on its next date.
+// the next task repeat; a repeating task shows only on its next date. The time
+// and reminder buttons give the next task an HH:MM and a warning before it.
 Item {
   id: root
 
@@ -31,7 +32,7 @@ Item {
   signal leaveRequested()
 
   // The confirmation holds the keyboard too, so the panel's Esc only cancels it.
-  readonly property bool editing: input.activeFocus || deleteConfirm.opened
+  readonly property bool editing: input.activeFocus || timeInput.activeFocus || deleteConfirm.opened
   readonly property bool isToday: day !== "" && day === todayKey
   readonly property var tasks: {
     root.revision
@@ -55,6 +56,10 @@ Item {
   // Repeat of the next task: "" or a Repeat.KINDS entry, with the weekly days.
   property string newRepeat: ""
   property var newWeekdays: []
+  // Time of the next task ("" for none) and its reminders as minutes before it,
+  // ascending, at most TaskStore.MAX_REMINDERS (empty needs no time).
+  property string newTime: ""
+  property var newReminders: []
 
   Commons.Translations { id: strings; directory: Qt.resolvedUrl("../i18n") }
 
@@ -73,11 +78,14 @@ Item {
   function add(title) {
     if (title.trim() === "") return
     var rule = root.newRepeat ? Repeat.ruleFor(root.newRepeat, root.day, root.newWeekdays) : ""
-    TaskStore.create(root.db, title, root.day, root.newPriority, rule)
+    TaskStore.create(root.db, title, root.day, root.newPriority, rule, root.newTime, root.newReminders)
     input.text = ""
-    // A repeat is a deliberate choice per task; the next one starts without it.
+    // A repeat, time and reminder are deliberate choices per task; the next
+    // one starts without them.
     root.newRepeat = ""
     root.newWeekdays = []
+    root.newTime = ""
+    root.newReminders = []
     root.edited()
   }
 
@@ -94,6 +102,68 @@ Item {
     if (root.newRepeat !== "weekly") return repeatKindLabel(root.newRepeat)
     var names = root.newWeekdays.slice().sort().map(function(d) { return root.labelLocale.dayName(d, Locale.ShortFormat) })
     return repeatKindLabel("weekly") + " · " + names.join(", ")
+  }
+
+  function remindLabel(offset) {
+    if (offset === 0) return strings.t("remindAtTime")
+    if (offset === 60) return strings.t("remindHour")
+    if (offset === 1440) return strings.t("remindDay")
+    return strings.t("remindMinutes").arg(offset)
+  }
+
+  function remindShortLabel(offset) {
+    if (offset === 0) return strings.t("remindAtTime")
+    if (offset === 60) return strings.t("remindShortHour")
+    if (offset === 1440) return strings.t("remindShortDay")
+    return strings.t("remindShortMinutes").arg(offset)
+  }
+
+  function remindersSummary() {
+    if (root.newReminders.length === 1) return root.remindLabel(root.newReminders[0])
+    return root.newReminders.map(root.remindShortLabel).join(", ")
+  }
+
+  // Picking a time warns at that time unless reminders were already chosen;
+  // clearing it drops them, as they have nothing to count from.
+  function setTime(time) {
+    root.newTime = time
+    if (time === "") root.newReminders = []
+    else if (root.newReminders.length === 0) root.newReminders = [0]
+  }
+
+  function openTimeMenu() {
+    root.closeMenus()
+    timeMenu.anchorPoint = timeButton.mapToItem(root, 0, timeButton.height)
+    timeInput.text = root.newTime
+    timeMenu.visible = true
+    timeInput.forceActiveFocus()
+    timeInput.selectAll()
+  }
+
+  // Enter keeps only a complete, valid time; anything else leaves the menu open.
+  function applyTimeInput() {
+    if (!TaskStore.TIME_PATTERN.test(timeInput.text)) return
+    root.setTime(timeInput.text)
+    root.closeMenus()
+  }
+
+  function clearTime() {
+    root.setTime("")
+    root.closeMenus()
+  }
+
+  // The menu stays open to pick several; past the limit a new one is refused.
+  function toggleRemind(offset) {
+    var list = root.newReminders.slice()
+    var at = list.indexOf(offset)
+    if (at !== -1) list.splice(at, 1)
+    else if (list.length < TaskStore.MAX_REMINDERS) list.push(offset)
+    root.newReminders = list.sort(function(a, b) { return a - b })
+  }
+
+  function clearReminders() {
+    root.newReminders = []
+    root.closeMenus()
   }
 
   function pickRepeat(kind) {
@@ -159,6 +229,10 @@ Item {
   function closeMenus() {
     menu.visible = false
     repeatMenu.visible = false
+    remindMenu.visible = false
+    // Back to the title field, which is where a task is being typed.
+    if (timeMenu.visible) input.forceActiveFocus()
+    timeMenu.visible = false
   }
 
   // The repeat being set up belongs to the day it was picked on.
@@ -267,6 +341,25 @@ Item {
       }
 
       Text {
+        visible: row.task.reminders.length > 0
+        anchors.verticalCenter: parent.verticalCenter
+        text: "\u{F009C}"
+        color: root.dimmed
+        font.family: root.fontFamily
+        font.pixelSize: Style.font.bodySmall
+      }
+
+      Text {
+        visible: row.task.time !== ""
+        anchors.verticalCenter: parent.verticalCenter
+        textFormat: Text.PlainText
+        text: row.task.time
+        color: root.dimmed
+        font.family: root.fontFamily
+        font.pixelSize: Style.font.bodySmall
+      }
+
+      Text {
         visible: row.overdue
         anchors.verticalCenter: parent.verticalCenter
         textFormat: Text.PlainText
@@ -323,7 +416,7 @@ Item {
 
       TextField {
         id: input
-        width: parent.width - repeatButton.width - priorityButton.width - parent.spacing * 2
+        width: parent.width - timeButton.width - remindButton.width - repeatButton.width - priorityButton.width - parent.spacing * 4
         anchors.verticalCenter: parent.verticalCenter
         placeholderText: strings.t("addTask")
         maximumLength: TaskStore.MAX_TITLE
@@ -334,6 +427,35 @@ Item {
           if (input.text !== "") input.text = ""
           else root.leaveRequested()
           event.accepted = true
+        }
+      }
+
+      PanelActionButton {
+        id: timeButton
+        anchors.verticalCenter: parent.verticalCenter
+        iconText: "\u{F0150}"
+        tooltipText: strings.t("time")
+        foreground: root.newTime ? Commons.Color.accent : root.dimmed
+        hoverColor: foreground
+        fontFamily: root.fontFamily
+        onClicked: root.openTimeMenu()
+      }
+
+      PanelActionButton {
+        id: remindButton
+        anchors.verticalCenter: parent.verticalCenter
+        // A reminder counts from the time, so it waits for one.
+        enabled: root.newTime !== ""
+        opacity: enabled ? 1 : 0.4
+        iconText: "\u{F009C}"
+        tooltipText: strings.t("reminder")
+        foreground: root.newReminders.length > 0 ? Commons.Color.accent : root.dimmed
+        hoverColor: foreground
+        fontFamily: root.fontFamily
+        onClicked: {
+          root.closeMenus()
+          remindMenu.anchorPoint = remindButton.mapToItem(root, 0, remindButton.height)
+          remindMenu.visible = true
         }
       }
 
@@ -364,12 +486,16 @@ Item {
       }
     }
 
-    // What the next task will repeat on, so the choice is visible while typing.
+    // What the next task will have, so the choices are visible while typing.
     Text {
-      visible: root.newRepeat !== ""
+      visible: root.newTime !== "" || root.newRepeat !== ""
       width: parent.width
       textFormat: Text.PlainText
-      text: "\u{F0456}  " + (root.newRepeat ? root.repeatSummary() : "")
+      text: [
+        root.newTime !== "" ? "\u{F0150}  " + root.newTime : "",
+        root.newReminders.length > 0 ? "\u{F009C}  " + root.remindersSummary() : "",
+        root.newRepeat !== "" ? "\u{F0456}  " + root.repeatSummary() : ""
+      ].filter(function(part) { return part !== "" }).join("    ")
       elide: Text.ElideRight
       color: Commons.Color.accent
       font.family: root.fontFamily
@@ -507,10 +633,98 @@ Item {
   // Clicking anywhere else closes the menus.
   MouseArea {
     anchors.fill: parent
-    visible: menu.visible || repeatMenu.visible
+    visible: menu.visible || repeatMenu.visible || timeMenu.visible || remindMenu.visible
     z: 9
     acceptedButtons: Qt.AllButtons
     onPressed: root.closeMenus()
+  }
+
+  Rectangle {
+    id: timeMenu
+    objectName: "timeMenu"
+    property point anchorPoint: Qt.point(0, 0)
+    visible: false
+    z: 10
+    x: Math.max(0, Math.min(anchorPoint.x, root.width - width))
+    y: Math.max(0, Math.min(anchorPoint.y, root.height - height))
+    width: Style.space(130)
+    height: timeColumn.implicitHeight + Style.space(8)
+    radius: Style.cornerRadius
+    color: Commons.Color.popups.background
+    border.width: Style.spacing.hairline
+    border.color: Style.normalBorderFor(root.foreground, Commons.Color.accent)
+
+    Column {
+      id: timeColumn
+      anchors.fill: parent
+      anchors.margins: Style.space(4)
+      spacing: Style.space(4)
+
+      // 24-hour HH:MM: the mask fills in the colon as digits are typed.
+      TextField {
+        id: timeInput
+        objectName: "timeInput"
+        width: parent.width
+        inputMask: "00:00"
+        placeholderText: strings.t("timeHint")
+        foreground: root.foreground
+        font.family: root.fontFamily
+        onAccepted: root.applyTimeInput()
+        Keys.onEscapePressed: function(event) {
+          root.closeMenus()
+          event.accepted = true
+        }
+      }
+
+      PopupMenuRow {
+        visible: root.newTime !== ""
+        text: strings.t("none")
+        onTriggered: root.clearTime()
+      }
+    }
+  }
+
+  Rectangle {
+    id: remindMenu
+    objectName: "remindMenu"
+    property point anchorPoint: Qt.point(0, 0)
+    visible: false
+    z: 10
+    x: Math.max(0, Math.min(anchorPoint.x, root.width - width))
+    y: Math.max(0, Math.min(anchorPoint.y, root.height - height))
+    width: Style.space(170)
+    height: remindColumn.implicitHeight + Style.space(8)
+    radius: Style.cornerRadius
+    color: Commons.Color.popups.background
+    border.width: Style.spacing.hairline
+    border.color: Style.normalBorderFor(root.foreground, Commons.Color.accent)
+
+    Column {
+      id: remindColumn
+      anchors.fill: parent
+      anchors.margins: Style.space(4)
+
+      PopupMenuRow {
+        text: strings.t("none")
+        checked: root.newReminders.length === 0
+        onTriggered: root.clearReminders()
+      }
+
+      Repeater {
+        model: TaskStore.REMIND_OFFSETS
+
+        PopupMenuRow {
+          required property int modelData
+          readonly property bool picked: root.newReminders.indexOf(modelData) !== -1
+          text: root.remindLabel(modelData)
+          checked: picked
+          // At the limit only a picked one can be clicked, to remove it.
+          enabled: picked || root.newReminders.length < TaskStore.MAX_REMINDERS
+          opacity: enabled ? 1 : 0.4
+          onTriggered: root.toggleRemind(modelData)
+        }
+      }
+    }
   }
 
   Rectangle {
