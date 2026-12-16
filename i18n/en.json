@@ -16,6 +16,8 @@
   "doneToday": "Today",
   "doneOn": "done %1",
   "dueOn": "due %1",
+  "nothingToday": "Nothing for today",
+  "nothingThisDay": "Nothing on this day",
   "repeat": "Repeat",
   "repeatNone": "None",
   "repeatDaily": "Daily",

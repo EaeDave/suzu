@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/suzu-logo-dark.svg">
+    <img src="assets/suzu-logo-light.svg" alt="鈴 Suzu" width="120">
+  </picture>
+</p>
+
 # Suzu
 
 *Suzu (鈴) is Japanese for "little bell".*
@@ -57,6 +64,10 @@ The sounds ship in `sounds/`, all at the same loudness, and play through `pw-pla
 
 - `delete.wav` is *trash-empty* by Dr. Richard Boulanger et al ([Berklee44v10](http://www.archive.org/details/Berklee44v10)), licensed [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
 - `reminder.wav` is *dialog-warning* (the theme's *window-attention*) by Ivica Bukvic, from the [Borealis sound theme](http://gnome-look.org/content/show.php/%22Borealis%22+sound+theme?content=12584), licensed [CC BY-SA](https://creativecommons.org/licenses/by-sa/3.0/); this converted copy is shared under the same license.
+
+## Logo
+
+The mark is 鈴 (*suzu*, "bell"), outlined from [Noto Sans CJK JP](https://github.com/notofonts/noto-cjk) Bold, Copyright 2014-2021 Adobe, with Reserved Font Name "Source", licensed under the SIL Open Font License 1.1 (full text in [`assets/OFL.txt`](assets/OFL.txt)). The files are in `assets/`; the panel draws the same outline from `brand/SuzuMark.qml`.
 
 ## Data
 

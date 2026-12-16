@@ -173,7 +173,16 @@ ShellRoot {
       expect(!findChild(column, "doneOnLabel").visible, "done on its due day shows no date")
       TaskStore.remove(root.db, root.lateId)
       column.showCompleted = false
+      // A day with nothing shows the faint mark; one with a task does not.
+      column.day = "2026-11-02"
+    },
+    function() {
+      var empty = findChild(column, "emptyDay")
+      expect(empty && empty.visible && column.tasks.open.length === 0, "an empty day shows the mark")
+      var emptyText = empty.children[1].text
+      expect(emptyText === "Nothing on this day", "a day other than today does not say today: " + emptyText)
       column.day = "2026-12-15"
+      expect(!empty.visible && column.tasks.open.length > 0, "a day with a task hides it")
       // Delete asks first; cancelling keeps the task, confirming removes it.
       column.openMenu(column.tasks.open[0], column, 10, 10)
       column.deleteMenuTask()

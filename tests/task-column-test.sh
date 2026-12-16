@@ -14,6 +14,7 @@ ln -s "$root/tasks" "$tmp/config/tasks"
 ln -s "$root/i18n" "$tmp/config/i18n"
 ln -s "$root/lists" "$tmp/config/lists"
 ln -s "$root/sounds" "$tmp/config/sounds"
+ln -s "$root/brand" "$tmp/config/brand"
 cp "$root/tests/TaskColumnTest.qml.in" "$tmp/config/shell.qml"
 
 output="$(XDG_DATA_HOME="$tmp/data" QT_QPA_PLATFORM=offscreen timeout 30 quickshell --no-color --path "$tmp/config" 2>&1 || true)"

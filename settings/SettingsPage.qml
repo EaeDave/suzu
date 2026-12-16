@@ -3,6 +3,7 @@ import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
 import "../sounds"
+import "../brand"
 
 // Suzu's settings, icons only: the speaker is the task sounds, the bell the
 // reminders. Each has a switch and a volume; releasing a volume plays a sample
@@ -93,7 +94,11 @@ FocusScope {
       }
     }
 
-    Glyph { text: "\u{F0493}" }
+    SuzuMark {
+      anchors.verticalCenter: parent.verticalCenter
+      size: Style.font.body + Style.space(2)
+      color: root.foreground
+    }
   }
 
   Column {
