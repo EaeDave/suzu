@@ -1,5 +1,6 @@
 .pragma library
 .import QtQuick.LocalStorage 2.0 as Sql
+.import "Repeat.js" as Repeat
 
 // Tasks live in the SQLite database Qt bundles (QtQuick.LocalStorage), one
 // row per task. Every function takes the handle open() returns, so a test can
@@ -9,8 +10,8 @@ var DB_NAME = "eaedave.suzu"
 var MAX_TITLE = 500
 var DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 
-// time, remind_offset, notified_at and repeat are unused for now: the
-// recurrence (SUZU-3) and reminder (SUZU-4) cards fill them without a migration.
+// time, remind_offset and notified_at are unused for now: the reminder card
+// (SUZU-4) fills them without a migration. repeat holds a Repeat.js rule.
 var SCHEMA_V1 = [
   "CREATE TABLE IF NOT EXISTS tasks ("
     + "id INTEGER PRIMARY KEY, "
@@ -26,14 +27,32 @@ var SCHEMA_V1 = [
   "CREATE INDEX IF NOT EXISTS tasks_day ON tasks (day)"
 ]
 
+// series_id ties a done copy of a repeating task to the task it came from, so
+// unchecking the copy can move the task back. Copies made before v2 are tied
+// to the open task with the same title and rule.
+var SCHEMA_V2 = [
+  "ALTER TABLE tasks ADD COLUMN series_id INTEGER",
+  "UPDATE tasks SET series_id = (SELECT s.id FROM tasks s WHERE s.done_at IS NULL AND s.repeat = tasks.repeat AND s.title = tasks.title ORDER BY s.id LIMIT 1) "
+    + "WHERE done_at IS NOT NULL AND repeat IS NOT NULL"
+]
+
+// wont_do marks a closed task (done_at set) as not done, TickTick's Won't Do.
+var SCHEMA_V3 = [
+  "ALTER TABLE tasks ADD COLUMN wont_do INTEGER NOT NULL DEFAULT 0"
+]
+
+// MIGRATIONS[i] takes the database from version i to i + 1.
+var MIGRATIONS = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3]
+
 function open(name) {
   var dbName = name || DB_NAME
   var db = Sql.LocalStorage.openDatabaseSync(dbName, "", "Suzu tasks", 1000000)
-  if (db.version === "") {
-    db.changeVersion("", "1", function(tx) {
-      for (var i = 0; i < SCHEMA_V1.length; i++) tx.executeSql(SCHEMA_V1[i])
+  for (var version = Number(db.version || 0); version < MIGRATIONS.length; version++) {
+    var steps = MIGRATIONS[version]
+    db.changeVersion(db.version, String(version + 1), function(tx) {
+      for (var i = 0; i < steps.length; i++) tx.executeSql(steps[i])
     })
-    db = Sql.LocalStorage.openDatabaseSync(dbName, "1", "Suzu tasks", 1000000)
+    db = Sql.LocalStorage.openDatabaseSync(dbName, String(version + 1), "Suzu tasks", 1000000)
   }
   return db
 }
@@ -68,28 +87,40 @@ function nowIso(now) {
   return now || new Date().toISOString()
 }
 
+function checkRepeat(repeat) {
+  if (repeat === undefined || repeat === null || repeat === "") return null
+  Repeat.parse(repeat)
+  return String(repeat)
+}
+
+function taskOf(row) {
+  return { id: row.id, title: row.title, day: row.day, priority: row.priority, repeat: row.repeat || "", done: row.done_at !== null && row.done_at !== undefined, wontDo: !!row.wont_do }
+}
+
 function rowsOf(result) {
   var out = []
-  for (var i = 0; i < result.rows.length; i++) {
-    var row = result.rows.item(i)
-    out.push({ id: row.id, title: row.title, day: row.day, priority: row.priority, done: row.done_at !== null && row.done_at !== undefined })
-  }
+  for (var i = 0; i < result.rows.length; i++) out.push(taskOf(result.rows.item(i)))
   return out
 }
 
-function create(db, title, day, priority, now) {
+function create(db, title, day, priority, repeat, now) {
   var text = cleanTitle(title)
   var key = checkDay(day)
   var level = checkPriority(priority || 0)
+  var rule = checkRepeat(repeat)
+  // A repeating task starts on the first day its rule falls on (Weekdays picked
+  // on a Saturday starts Monday), so it never sits on a day outside the rule.
+  if (rule && !Repeat.occursOn(key, rule)) key = Repeat.nextDate(key, rule)
   var id = 0
   db.transaction(function(tx) {
-    id = Number(tx.executeSql("INSERT INTO tasks (title, day, priority, created_at) VALUES (?, ?, ?, ?)", [text, key, level, nowIso(now)]).insertId)
+    id = Number(tx.executeSql("INSERT INTO tasks (title, day, priority, repeat, created_at) VALUES (?, ?, ?, ?, ?)", [text, key, level, rule, nowIso(now)]).insertId)
   })
   return id
 }
 
 // The day's own tasks, open ones by priority; on today also the open tasks
-// left behind on earlier days.
+// left behind on earlier days. A repeating task is one row on its next date,
+// as in TickTick: later dates show nothing until it is checked.
 function listDay(db, day, todayKey) {
   var key = checkDay(day)
   var out = { overdue: [], open: [], done: [] }
@@ -104,21 +135,80 @@ function listDay(db, day, todayKey) {
 
 // Open tasks per day between two keys, for the dots under the calendar days.
 function monthMarks(db, fromKey, toKey, todayKey) {
+  var from = checkDay(fromKey)
+  var to = checkDay(toKey)
   var marks = {}
+  function add(day, n) {
+    if (!marks[day]) marks[day] = { count: 0, overdue: day < todayKey }
+    marks[day].count += n
+  }
   db.readTransaction(function(tx) {
-    var result = tx.executeSql("SELECT day, COUNT(*) AS n FROM tasks WHERE done_at IS NULL AND day BETWEEN ? AND ? GROUP BY day", [checkDay(fromKey), checkDay(toKey)])
-    for (var i = 0; i < result.rows.length; i++) {
-      var row = result.rows.item(i)
-      marks[row.day] = { count: row.n, overdue: row.day < todayKey }
-    }
+    var result = tx.executeSql("SELECT day, COUNT(*) AS n FROM tasks WHERE done_at IS NULL AND day BETWEEN ? AND ? GROUP BY day", [from, to])
+    for (var i = 0; i < result.rows.length; i++) add(result.rows.item(i).day, result.rows.item(i).n)
   })
   return marks
 }
 
+// The first date after `day` the series falls on that it was not already done.
+function nextOpenDate(tx, seriesId, day, rule) {
+  var next = Repeat.nextDate(day, rule)
+  while (tx.executeSql("SELECT 1 FROM tasks WHERE series_id = ? AND day = ? AND done_at IS NOT NULL", [seriesId, next]).rows.length > 0)
+    next = Repeat.nextDate(next, rule)
+  return next
+}
+
+function rowById(tx, key) {
+  var found = tx.executeSql("SELECT * FROM tasks WHERE id = ?", [key])
+  if (found.rows.length === 0) throw new Error("task id " + key + " does not exist")
+  return found.rows.item(0)
+}
+
+function isClosed(row) {
+  return row.done_at !== null && row.done_at !== undefined
+}
+
+// Closes a task as done or won't do. A repeating task keeps a closed copy on
+// its day and moves to its next date counted from that day (the due date, as
+// TickTick does), so an overdue one shows once instead of piling up.
+function closeRow(tx, row, stamp, wontDo) {
+  if (!row.repeat) {
+    tx.executeSql("UPDATE tasks SET done_at = ?, wont_do = ? WHERE id = ?", [stamp, wontDo ? 1 : 0, row.id])
+    return
+  }
+  tx.executeSql("INSERT INTO tasks (title, day, priority, done_at, wont_do, repeat, series_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", [row.title, row.day, row.priority, stamp, wontDo ? 1 : 0, row.repeat, row.id, stamp])
+  tx.executeSql("UPDATE tasks SET day = ? WHERE id = ?", [nextOpenDate(tx, row.id, row.day, row.repeat), row.id])
+}
+
+// Reopening a closed copy of a repeating task undoes it: the copy goes and the
+// task moves back to that day if it was later. A copy whose task was deleted
+// becomes a one-off.
+function reopenRow(tx, row) {
+  if (row.series_id && tx.executeSql("SELECT 1 FROM tasks WHERE id = ?", [row.series_id]).rows.length > 0) {
+    tx.executeSql("DELETE FROM tasks WHERE id = ?", [row.id])
+    tx.executeSql("UPDATE tasks SET day = ? WHERE id = ? AND day > ?", [row.day, row.series_id, row.day])
+    return
+  }
+  tx.executeSql("UPDATE tasks SET done_at = NULL, wont_do = 0, repeat = NULL, series_id = NULL WHERE id = ?", [row.id])
+}
+
+// Checks or unchecks a task; unchecking also reopens a Won't Do one.
 function setDone(db, id, done, now) {
   var key = checkId(id)
+  var stamp = nowIso(now)
   db.transaction(function(tx) {
-    tx.executeSql("UPDATE tasks SET done_at = ? WHERE id = ?", [done ? nowIso(now) : null, key])
+    var row = rowById(tx, key)
+    if (done && !isClosed(row)) closeRow(tx, row, stamp, false)
+    else if (!done && isClosed(row)) reopenRow(tx, row)
+  })
+}
+
+// Closes an open task without counting it as done (TickTick's Won't Do).
+function setWontDo(db, id, now) {
+  var key = checkId(id)
+  var stamp = nowIso(now)
+  db.transaction(function(tx) {
+    var row = rowById(tx, key)
+    if (!isClosed(row)) closeRow(tx, row, stamp, true)
   })
 }
 

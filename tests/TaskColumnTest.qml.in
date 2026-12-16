@@ -22,10 +22,10 @@ ShellRoot {
     if (!condition) fail(message)
   }
 
-  function menuItem() {
+  function menuItem(name) {
     for (var i = 0; i < column.children.length; i++)
-      if (column.children[i].z === 10) return column.children[i]
-    fail("menu not found")
+      if (column.children[i].objectName === (name || "taskMenu")) return column.children[i]
+    fail("menu " + (name || "taskMenu") + " not found")
   }
 
   readonly property var steps: [
@@ -51,6 +51,71 @@ ShellRoot {
     function() {
       expect(!menuItem().visible, "an edit closes the menu")
       expect(column.tasks.done.length === 1 && column.tasks.open.length === 1, "toggling reloads the list through edited")
+      column.openMenu(column.tasks.open[0], column, 10, 10)
+      column.wontDoMenuTask()
+    },
+    function() {
+      var skipped = column.tasks.done.filter(function(t) { return t.wontDo })
+      expect(skipped.length === 1 && column.tasks.open.length === 0, "Won't do closes the task without counting it done")
+      column.openMenu(skipped[0], column, 10, 10)
+      column.reopenMenuTask()
+    },
+    function() {
+      expect(column.tasks.open.length === 1 && !column.tasks.open[0].wontDo, "Reopen brings it back open")
+      // Delete asks first; cancelling keeps the task, confirming removes it.
+      column.openMenu(column.tasks.open[0], column, 10, 10)
+      column.deleteMenuTask()
+    },
+    function() {
+      expect(menuItem("deleteConfirm").opened && column.tasks.open.length === 1, "Delete opens the confirmation and keeps the task")
+      expect(menuItem("deleteConfirm").selectedIndex === 0, "Cancel is picked by default")
+      menuItem("deleteConfirm").handleKey({ key: Qt.Key_Return, text: "" })
+    },
+    function() {
+      expect(!menuItem("deleteConfirm").opened && column.tasks.open.length === 1, "Enter on the default choice keeps the task")
+      column.openMenu(column.tasks.open[0], column, 10, 10)
+      column.deleteMenuTask()
+    },
+    function() {
+      // The panel bumps the revision when it reopens.
+      root.revision++
+    },
+    function() {
+      expect(!menuItem("deleteConfirm").opened && column.tasks.open.length === 1, "reopening the panel drops a confirmation left open")
+      column.openMenu(column.tasks.open[0], column, 10, 10)
+      column.deleteMenuTask()
+    },
+    function() {
+      column.confirmDelete()
+    },
+    function() {
+      expect(!menuItem("deleteConfirm").opened && column.tasks.open.length === 0, "confirming deletes the task")
+      // Weekly on Tue (the selected day) and Thu, through the menu's own functions.
+      // A stale weekly pick does not survive None and a new Weekly.
+      column.pickRepeat("weekly")
+      column.toggleWeekday(5)
+      column.pickRepeat("")
+      column.pickRepeat("weekly")
+      expect(column.newWeekdays.join(",") === "2", "weekly starts on the selected day's weekday: " + column.newWeekdays)
+      column.toggleWeekday(2)
+      expect(column.newWeekdays.join(",") === "2", "the last weekday cannot be turned off")
+      column.toggleWeekday(4)
+      column.add("Academia")
+    },
+    function() {
+      var gym = column.tasks.open.filter(function(t) { return t.title === "Academia" })[0]
+      expect(gym && gym.repeat === "weekly:2,4", "the task is saved with the weekly rule: " + (gym && gym.repeat))
+      expect(column.newRepeat === "", "the next task starts without a repeat")
+      column.toggle(gym)
+    },
+    function() {
+      var moved = TaskStore.listDay(root.db, "2026-12-17", "2026-12-15").open.filter(function(t) { return t.title === "Academia" })
+      expect(moved.length === 1, "checking it moves the task to Thursday")
+      expect(column.tasks.done.filter(function(t) { return t.title === "Academia" }).length === 1, "and leaves a done copy on Tuesday")
+      column.day = "2026-12-22"
+    },
+    function() {
+      expect(column.tasks.open.filter(function(t) { return t.title === "Academia" }).length === 0, "next Tuesday lists nothing until Thursday's is done")
       console.log("task-column-test: ok")
       Qt.quit()
     }
