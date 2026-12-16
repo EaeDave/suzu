@@ -107,6 +107,24 @@ ShellRoot {
       var skipped = column.tasks.done.filter(function(t) { return t.wontDo })
       expect(skipped.length === 1 && column.tasks.open.length === 0, "Won't do closes the task without counting it done")
       expect(root.sounds.join() === "complete,wont-do", "Won't do plays its own sound: " + root.sounds)
+      column.showCompleted = true
+    },
+    function() {
+      // Done is struck through; Won't Do is not, only fainter.
+      var skipped = column.tasks.done.filter(function(t) { return t.wontDo })
+      var finished = column.tasks.done.filter(function(t) { return !t.wontDo })
+      var titles = {}
+      var collect = function(item) {
+        if (item.objectName === "taskTitle" && item.visible) titles[item.text] = item
+        for (var i = 0; i < item.children.length; i++) collect(item.children[i])
+      }
+      collect(column)
+      var skippedTitle = titles[skipped[0].title]
+      var doneTitle = titles[finished[0].title]
+      expect(skippedTitle && doneTitle, "both closed rows are shown")
+      expect(!skippedTitle.font.strikeout && skippedTitle.opacity < doneTitle.opacity, "Won't do is not struck through and is fainter")
+      expect(doneTitle.font.strikeout, "a done task stays struck through")
+      column.showCompleted = false
       column.openMenu(skipped[0], column, 10, 10)
       column.reopenMenuTask()
     },
