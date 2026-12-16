@@ -73,6 +73,17 @@ Item {
   property bool ownChange: false
   // The list row of the task being edited, for telling a click on it apart.
   property Item editRow: null
+  // A click away saves the title at once but reloads the list a moment
+  // later: reloading rebuilds the rows, and the row the click pressed would
+  // lose its click.
+  Timer {
+    id: refreshLater
+    interval: 400
+    onTriggered: {
+      root.ownChange = true
+      root.edited()
+    }
+  }
 
   Commons.Translations { id: strings; directory: Qt.resolvedUrl("../i18n") }
 
@@ -103,6 +114,7 @@ Item {
   }
 
   function toggle(task) {
+    root.commitEdit()
     TaskStore.setDone(root.db, task.id, !task.done)
     root.edited()
   }
@@ -165,10 +177,17 @@ Item {
   }
 
   // Leaving an edit by clicking away saves the typed title (a blank one keeps
-  // the old title), as TickTick does; only Esc drops it.
-  function commitEdit() {
+  // the old title), as TickTick does; only Esc drops it. `later` holds the
+  // list reload back until the click that caused it is done.
+  function commitEdit(later) {
     if (root.editTask === null) return
-    if (input.text.trim() !== "" && input.text !== root.editTask.title) root.saveEdit({ title: input.text })
+    var changed = input.text.trim() !== "" && input.text !== root.editTask.title
+    if (changed && later) {
+      TaskStore.update(root.db, root.editTask.id, { title: input.text })
+      refreshLater.restart()
+    } else if (changed) {
+      root.saveEdit({ title: input.text })
+    }
     root.stopEdit()
   }
 
@@ -185,7 +204,7 @@ Item {
     if (root.editTask === null) return
     var keep = [formRow, timeMenu, remindMenu, repeatMenu, menu, root.editRow]
     for (var i = 0; i < keep.length; i++) if (root.inside(keep[i], x, y)) return
-    root.commitEdit()
+    root.commitEdit(true)
   }
 
   // Enter: adds a task, or saves the edited title and leaves the edit.
@@ -228,12 +247,14 @@ Item {
     return root.newReminders.map(root.remindShortLabel).join(", ")
   }
 
-  // Picking a time warns at that time unless reminders were already chosen;
-  // clearing it drops them, as they have nothing to count from.
+  // Picking a time warns at that time unless reminders were already chosen
+  // (an edited task that had a time keeps its choice, "no reminder"
+  // included); clearing it drops them, as they have nothing to count from.
   function setTime(time) {
+    var hadTime = root.editTask !== null && root.editTask.time !== ""
     root.newTime = time
     if (time === "") root.newReminders = []
-    else if (root.newReminders.length === 0) root.newReminders = [0]
+    else if (root.newReminders.length === 0 && !hadTime) root.newReminders = [0]
     root.saveEdit({ time: root.newTime, reminders: root.newReminders })
   }
 
@@ -310,12 +331,14 @@ Item {
   }
 
   function wontDoMenuTask() {
+    root.commitEdit()
     TaskStore.setWontDo(root.db, root.menuTask.id)
     menu.visible = false
     root.edited()
   }
 
   function reopenMenuTask() {
+    root.commitEdit()
     TaskStore.setDone(root.db, root.menuTask.id, false)
     menu.visible = false
     root.edited()

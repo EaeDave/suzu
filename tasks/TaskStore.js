@@ -271,9 +271,9 @@ function find(db, id) {
 
 // Changes an open task: `fields` holds any of title, time, reminders, repeat
 // and priority, validated as in create. A closed task is history and refuses.
-// A new time or reminders count from now, so a time already past stays quiet;
-// a task that gains a repeat moves to the first day of its rule, one that
-// loses it stays a one-off where it is (its closed copies stay).
+// A new time, reminders or day count from now, so a time already past stays
+// quiet; a task that gains a repeat moves to the first day of its rule, one
+// that loses it stays a one-off where it is (its closed copies stay).
 function update(db, id, fields, now) {
   var key = checkId(id)
   var stamp = nowIso(now)
@@ -289,7 +289,7 @@ function update(db, id, fields, now) {
     var rule = has("repeat") ? checkRepeat(fields.repeat) : row.repeat
     var priority = has("priority") ? checkPriority(fields.priority) : row.priority
     var day = rule && rule !== row.repeat && !Repeat.occursOn(row.day, rule) ? Repeat.nextDate(row.day, rule) : row.day
-    var notified = time !== row.time || reminders !== row.reminders ? stamp : row.notified_at
+    var notified = day !== row.day || time !== row.time || reminders !== row.reminders ? stamp : row.notified_at
     tx.executeSql("UPDATE tasks SET title = ?, time = ?, reminders = ?, repeat = ?, priority = ?, day = ?, notified_at = ? WHERE id = ?",
       [title, time, reminders, rule, priority, day, notified, key])
   })

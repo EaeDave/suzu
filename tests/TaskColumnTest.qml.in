@@ -13,6 +13,7 @@ ShellRoot {
   property int stepIndex: 0
 
   property bool failed: false
+  property int revisionBefore: 0
 
   function fail(message) {
     root.failed = true
@@ -252,13 +253,74 @@ ShellRoot {
     },
     function() {
       expect(column.editTask === null && root.input().text === "Rascunho", "a click elsewhere leaves the edit")
-      var saved = column.tasks.open.filter(function(t) { return t.title === "Acordar às 6" })
+      var saved = TaskStore.listDay(root.db, "2026-12-15", "2026-12-15").open.filter(function(t) { return t.title === "Acordar às 6" })
       expect(saved.length === 1, "and saves the typed title")
       // A blank title is not saved: the old one stays.
       column.startEdit(saved[0])
       root.input().text = "   "
       column.commitEdit()
-      expect(column.tasks.open.filter(function(t) { return t.title === "Acordar às 6" }).length === 1 && column.editTask === null, "a blank title keeps the old one")
+      var dayOpen = TaskStore.listDay(root.db, "2026-12-15", "2026-12-15").open
+      expect(dayOpen.filter(function(t) { return t.title === "Acordar às 6" }).length === 1 && column.editTask === null, "a blank title keeps the old one")
+      // A re-timed task keeps "no reminder" when that was its choice.
+      var quiet = dayOpen.filter(function(t) { return t.title === "Acordar às 6" })[0]
+      column.startEdit(quiet)
+      column.clearReminders()
+      column.setTime("09:00")
+      expect(TaskStore.find(root.db, quiet.id).reminders.length === 0 && column.newReminders.length === 0, "a new time does not turn reminders back on: " + column.newReminders)
+      // Checking the edited task saves the typed title first.
+      root.input().text = "Acordar às 9"
+      column.toggle(column.editTask)
+    },
+    function() {
+      var done = column.tasks.done.filter(function(t) { return t.title === "Acordar às 9" })
+      expect(done.length === 1 && column.editTask === null, "checking the edited task keeps its typed title")
+      // Won't do from the menu, on the edited task, too.
+      TaskStore.create(root.db, "Pular", "2026-12-15", 0)
+      root.revision++
+    },
+    function() {
+      column.startEdit(column.tasks.open.filter(function(t) { return t.title === "Pular" })[0])
+      root.input().text = "Segunda editada"
+      column.openMenu(column.editTask, column, 10, 10)
+      column.wontDoMenuTask()
+    },
+    function() {
+      expect(column.tasks.done.filter(function(t) { return t.title === "Segunda editada" && t.wontDo }).length === 1, "Won't do on the edited task keeps its typed title")
+      // Reopening another task while editing saves the typed title too.
+      TaskStore.create(root.db, "Reabrir enquanto edita", "2026-12-15", 0)
+      root.revision++
+    },
+    function() {
+      column.startEdit(column.tasks.open.filter(function(t) { return t.title === "Reabrir enquanto edita" })[0])
+      root.input().text = "Reaberta editando"
+      column.openMenu(column.tasks.done.filter(function(t) { return t.title === "Segunda editada" })[0], column, 10, 10)
+      column.reopenMenuTask()
+    },
+    function() {
+      expect(column.tasks.open.filter(function(t) { return t.title === "Reaberta editando" }).length === 1, "Reopen while editing keeps the typed title")
+      // A click away saves the title but holds the list a moment, so the click
+      // that comes with it still lands on the row it pressed.
+      var next = TaskStore.create(root.db, "Outra", "2026-12-15", 0)
+      root.revision++
+    },
+    function() {
+      column.startEdit(column.tasks.open.filter(function(t) { return t.title === "Outra" })[0])
+      root.input().text = "Outra editada"
+      root.revisionBefore = root.revision
+      column.pressedAt(column.width - 5, column.height - 5)
+      expect(TaskStore.find(root.db, column.tasks.open.filter(function(t) { return t.title === "Outra" })[0].id).title === "Outra editada", "a click away saves the title at once")
+      expect(root.revision === root.revisionBefore, "but the list does not reload during the click")
+    },
+    function() { expect(root.revision === root.revisionBefore, "still held while the click finishes") },
+    function() {},
+    function() {},
+    function() {},
+    function() {},
+    function() {},
+    function() {},
+    function() {},
+    function() {
+      expect(root.revision > root.revisionBefore && column.tasks.open.filter(function(t) { return t.title === "Outra editada" }).length === 1, "then the list shows the new title")
       console.log("task-column-test: ok")
       Qt.quit()
     }
