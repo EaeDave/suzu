@@ -22,6 +22,8 @@ Item {
   property string fontFamily: Style.font.family
   // Where the delete confirmation spreads; the rail alone is too narrow.
   property Item dialogHost: null
+  // The dim behind the delete confirmation, the same as the task one's.
+  property color dialogScrim: "transparent"
 
   signal filterPicked(var filter)
   // The panel owns `expanded` (it keeps it across restarts).
@@ -485,7 +487,7 @@ Item {
     anchors.fill: parent
     z: 70
     opened: root.deleteList !== null
-    scrim: Qt.rgba(Commons.Color.background.r, Commons.Color.background.g, Commons.Color.background.b, 0.6)
+    scrim: root.dialogScrim
     foreground: root.foreground
     fontFamily: root.fontFamily
     confirmText: strings.t("delete")
