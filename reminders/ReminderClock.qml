@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import qs.Commons as Commons
 import "../tasks/TaskStore.js" as TaskStore
+import "../lists/ListStore.js" as ListStore
 import "Reminders.js" as Reminders
 import "../sounds"
 
@@ -41,11 +42,13 @@ Item {
   // Omarchy's notifications are silent, so the sound is ours. Do Not Disturb
   // hides the notice and silences it too; the check runs in the spawned shell,
   // which gets only fixed paths, never task text. No -q: it hides the answer.
+  // The volume comes from the settings (0 to 100), read at each chime.
   function chime() {
     if (root.sound === "") return
     root.chimed()
-    Quickshell.execDetached(["sh", "-c", '[ "$("$1" notifications isDnd 2>/dev/null)" = on ] || exec "$2" "$3"', "suzu-chime",
-      root.omarchyPath + "/bin/omarchy-shell", root.player, root.sound])
+    var volume = (Number(ListStore.pref(root.db, "reminders.volume", 100)) / 100).toFixed(2)
+    Quickshell.execDetached(["sh", "-c", '[ "$("$1" notifications isDnd 2>/dev/null)" = on ] || exec "$2" --volume "$4" "$3"', "suzu-chime",
+      root.omarchyPath + "/bin/omarchy-shell", root.player, root.sound, volume])
   }
 
   function notice(entry, nowMs) {
@@ -64,6 +67,9 @@ Item {
     due.forEach(function(entry) { TaskStore.markNotified(root.db, entry.task.id, new Date(entry.fireAt).toISOString()) })
     var missed = !root.started && due.length > 1
     root.started = true
+    // Reminders off in the settings: marked as handled, so turning them back
+    // on does not bring a pile of old ones, and nothing is shown or played.
+    if (ListStore.pref(root.db, "reminders.on", true) === false) return
     if (due.length > 0) root.chime()
     if (!missed) {
       due.forEach(function(entry) { root.notice(entry, nowMs) })

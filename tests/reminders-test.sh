@@ -29,7 +29,7 @@ printf '.' >>"$tmp/calls"
 EOF
 cat >"$tmp/omarchy/bin/fake-player" <<EOF
 #!/usr/bin/env bash
-printf '%s\n' "\$1" >>"$tmp/played"
+printf '%s\n' "\$*" >>"$tmp/played"
 EOF
 cat >"$tmp/omarchy/bin/omarchy-shell" <<'EOF'
 #!/usr/bin/env bash
@@ -75,9 +75,11 @@ run_case off
 # The two-line body arrives as one argument, right after its headline.
 [[ "$(<"$tmp/sent.log")" == *$'\x1f2 missed reminders\x1f09:00  &lt;b&gt;x&lt;/b&gt; &amp; y\n09:30  -u\x1f'* ]] ||
   fail "the missed notice did not reach the notifier as headline and one body argument"
-# Each chime played the plugin's own sound once, a file that is there.
-[[ "$(grep -cx "$tmp/config/sounds/reminder.wav" "$tmp/played")" -eq "$chimes" && "$(wc -l <"$tmp/played")" -eq "$chimes" ]] ||
+# Each chime played the plugin's own sound once, a file that is there, at the
+# settings' volume: full, but one at 50.
+[[ "$(grep -cx -- "--volume [01]\.[0-9][0-9] $tmp/config/sounds/reminder.wav" "$tmp/played")" -eq "$chimes" && "$(wc -l <"$tmp/played")" -eq "$chimes" ]] ||
   fail "the player ran $(wc -l <"$tmp/played") times, expected $chimes with the plugin's sound: $(sort -u "$tmp/played")"
+[[ "$(grep -c -- "--volume 0.50 " "$tmp/played")" -eq 1 ]] || fail "the volume setting did not reach the player: $(sort | uniq -c <"$tmp/played")"
 [[ -s "$tmp/config/sounds/reminder.wav" ]] || fail "the reminder sound is missing from the plugin"
 
 # Do Not Disturb: the notices still go (Omarchy hides them), the sound does not.

@@ -212,6 +212,14 @@ ShellRoot {
     function() {
       expect(!menuItem("deleteConfirm").opened && column.tasks.open.length === 0, "confirming deletes the task")
       expect(root.sounds[root.sounds.length - 1] === "delete" && root.sounds.filter(function(s) { return s === "delete" }).length === 1, "and plays the delete sound once: " + root.sounds)
+      // Sounds off in the settings: completing stays quiet.
+      var before = root.sounds.length
+      var quiet = TaskStore.create(root.db, "Silêncio", "2026-12-15", false)
+      column.soundOn = false
+      column.toggle(TaskStore.find(root.db, quiet))
+      expect(TaskStore.find(root.db, quiet).done && root.sounds.length === before, "sounds off: completing plays nothing: " + root.sounds)
+      column.soundOn = true
+      TaskStore.remove(root.db, quiet)
       // Weekly on Tue (the selected day) and Thu, through the menu's own functions.
       // A stale weekly pick does not survive None and a new Weekly.
       column.pickRepeat("weekly")

@@ -1,0 +1,140 @@
+import QtQuick
+import Quickshell
+import "settings"
+
+// Drives the settings page: switches and volumes say what changed, a released
+// volume plays a sample, keys move and change, Esc and ‹ go back.
+ShellRoot {
+  id: root
+
+  property var changes: []
+  property int backs: 0
+  property int step: 0
+
+  function fail(message) {
+    console.log("settings-test: FAIL " + message)
+    Qt.quit()
+    throw new Error(message)
+  }
+
+  function expect(condition, message) {
+    if (!condition) fail(message)
+  }
+
+  function findChild(item, name) {
+    if (item.objectName === name) return item
+    for (var i = 0; i < item.children.length; i++) {
+      var found = findChild(item.children[i], name)
+      if (found) return found
+    }
+    return null
+  }
+
+  function key(k) {
+    var event = { key: k, text: "", accepted: false }
+    page.handleKey(event)
+    return event.accepted
+  }
+
+  function last() { return root.changes[root.changes.length - 1] }
+
+  // Stands in for the panel: keeps what the page reports.
+  function apply(key, value) {
+    root.changes.push([key, value])
+    if (key === "sound.on") page.soundOn = value
+    else if (key === "sound.volume") page.soundVolume = value
+    else if (key === "reminders.on") page.remindersOn = value
+    else if (key === "reminders.volume") page.reminderVolume = value
+  }
+
+  FloatingWindow {
+    visible: true
+    implicitWidth: 600
+    implicitHeight: 400
+
+    SettingsPage {
+      id: page
+      anchors.fill: parent
+      samplePlayer: "true"
+      onChanged: function(key, value) { root.apply(key, value) }
+      onBackRequested: root.backs++
+      onSamplePlayed: name => root.samples.push(name)
+    }
+  }
+
+  property var samples: []
+
+  Timer {
+    running: true
+    interval: 200
+    onTriggered: root.run()
+  }
+
+  function run() {
+    var soundBar = findChild(page, "soundVolume")
+    var reminderBar = findChild(page, "reminderVolume")
+    expect(soundBar && reminderBar && findChild(page, "soundSwitch") && findChild(page, "reminderSwitch"), "the page has both switches and volumes")
+
+    // A switch reports the flip.
+    findChild(page, "soundSwitch").toggled()
+    expect(JSON.stringify(last()) === JSON.stringify(["sound.on", false]), "the speaker switch turns sounds off: " + JSON.stringify(last()))
+    expect(!soundBar.active, "and dims its volume")
+    var count = root.changes.length
+    page.cursor = 1
+    key(Qt.Key_Right)
+    expect(root.changes.length === count && root.samples.length === 0, "an off volume ignores the arrows: " + JSON.stringify(last()))
+
+    // Keyboard: Space flips the switch under the cursor.
+    page.cursor = 0
+    key(Qt.Key_Space)
+    expect(page.soundOn && JSON.stringify(last()) === JSON.stringify(["sound.on", true]), "Space flips it back on")
+
+    // A volume click sets it by segment and plays a sample at it.
+    expect(soundBar.valueAt(0) === 8 && soundBar.valueAt(soundBar.width) === 100, "the first segment is the quietest, never 0: " + soundBar.valueAt(0))
+    soundBar.released(soundBar.valueAt(0))
+    expect(JSON.stringify(last()) === JSON.stringify(["sound.volume", 8]), "releasing the volume saves it: " + JSON.stringify(last()))
+    expect(root.samples.join() === "complete", "and plays a task sound as a sample: " + root.samples)
+
+    // Dragging within one segment reports nothing; a new segment once.
+    count = root.changes.length
+    soundBar.drag(0)
+    soundBar.drag(1)
+    expect(root.changes.length === count, "a drag inside the same segment saves nothing: " + JSON.stringify(last()))
+    soundBar.drag(soundBar.width)
+    expect(root.changes.length === count + 1 && JSON.stringify(last()) === JSON.stringify(["sound.volume", 100]), "a new segment reports once: " + JSON.stringify(last()))
+    soundBar.released(soundBar.valueAt(0))
+
+    // Arrows step one segment on the volume under the cursor.
+    page.cursor = 1
+    key(Qt.Key_Right)
+    expect(JSON.stringify(last()) === JSON.stringify(["sound.volume", 17]), "→ goes up one segment: " + JSON.stringify(last()))
+    key(Qt.Key_Left)
+    key(Qt.Key_Left)
+    expect(page.soundVolume === 8, "← stops at the quietest segment: " + page.soundVolume)
+
+    // Tab walks the four controls and wraps.
+    page.cursor = 3
+    key(Qt.Key_Tab)
+    expect(page.cursor === 0, "Tab wraps to the first control")
+    key(Qt.Key_Backtab)
+    expect(page.cursor === 3, "Shift+Tab wraps back")
+
+    // The bell: off, then its volume ignores input.
+    page.cursor = 3
+    key(Qt.Key_Right)
+    expect(root.samples[root.samples.length - 1] === "reminder", "the bell's volume samples the reminder sound: " + root.samples)
+    page.cursor = 2
+    key(Qt.Key_Return)
+    expect(!page.remindersOn && JSON.stringify(last()) === JSON.stringify(["reminders.on", false]), "Enter turns reminders off")
+    expect(!reminderBar.active, "and dims their volume")
+
+    // Esc and ‹ go back.
+    key(Qt.Key_Escape)
+    var back = findChild(page, "settingsBack")
+    back.children[0].clicked(null)
+    expect(root.backs === 2, "Esc and ‹ ask to go back: " + root.backs)
+
+    console.log("settings-test: ok")
+    Qt.quit()
+  }
+}

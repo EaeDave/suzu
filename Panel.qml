@@ -7,6 +7,7 @@ import "tasks"
 import "tasks/TaskStore.js" as TaskStore
 import "lists"
 import "lists/ListStore.js" as ListStore
+import "settings"
 
 // The clock's calendar popup: a month grid with ISO week numbers, built to
 // sit beside the weather panel — same hero-over-detail composition, same
@@ -58,6 +59,13 @@ Panel {
   // is open, both kept across restarts (loaded on open).
   property var listFilter: null
   property bool railExpanded: false
+  // The settings page, over the calendar and tasks while open, and the
+  // settings it shows (saved in prefs; volumes 0 to 100).
+  property bool settingsOpen: false
+  property bool soundOn: true
+  property int soundVolume: 100
+  property bool remindersOn: true
+  property int reminderVolume: 100
   readonly property var taskLists: {
     root.taskRevision
     return ListStore.lists(taskDb)
@@ -81,6 +89,20 @@ Panel {
     var saved = ListStore.pref(root.taskDb, "lists.filter", null)
     root.listFilter = root.taskLists.some(function(l) { return l.id === saved }) ? saved : null
     root.railExpanded = ListStore.pref(root.taskDb, "lists.expanded", false) === true
+    root.soundOn = ListStore.pref(root.taskDb, "sound.on", true) !== false
+    root.soundVolume = ListStore.pref(root.taskDb, "sound.volume", 100)
+    root.remindersOn = ListStore.pref(root.taskDb, "reminders.on", true) !== false
+    root.reminderVolume = ListStore.pref(root.taskDb, "reminders.volume", 100)
+  }
+
+  // A change on the settings page: shown at once, saved for next time.
+  function setSetting(key, value) {
+    if (key === "sound.on") root.soundOn = value
+    else if (key === "sound.volume") root.soundVolume = value
+    else if (key === "reminders.on") root.remindersOn = value
+    else if (key === "reminders.volume") root.reminderVolume = value
+    else return
+    ListStore.setPref(root.taskDb, key, value)
   }
 
   function pickListFilter(filter) {
@@ -181,6 +203,7 @@ Panel {
     root.goToToday()
     root.taskRevision++
     root.loadListPrefs()
+    root.settingsOpen = false
     root.reopened()
   }
 
@@ -339,7 +362,8 @@ Panel {
       property alias expectancyField: expectancyField
       implicitHeight: calendarColumn.implicitHeight
       anchors.fill: parent
-      blocked: root.editingLife || taskColumn.editing || listRail.editing
+      clip: true
+      blocked: root.editingLife || taskColumn.editing || listRail.editing || root.settingsOpen
       onMoveRequested: function(dx, dy) {
         if (dx !== 0) root.moveMonth(dx)
         if (dy !== 0) root.moveYear(dy)
@@ -380,9 +404,51 @@ Panel {
         }
       }
 
+      // The gear slides the page aside, fading, and the settings in from the
+      // right; going back runs it in reverse.
+      SettingsPage {
+        id: settingsPage
+        objectName: "settingsPage"
+        width: parent.width
+        height: parent.height
+        x: root.settingsOpen ? 0 : width
+        opacity: root.settingsOpen ? 1 : 0
+        visible: opacity > 0
+        z: 1
+        soundOn: root.soundOn
+        soundVolume: root.soundVolume
+        remindersOn: root.remindersOn
+        reminderVolume: root.reminderVolume
+        foreground: root.contentForeground
+        fontFamily: root.contentFontFamily
+        onChanged: function(key, value) { root.setSetting(key, value) }
+        onBackRequested: root.settingsOpen = false
+        Behavior on x { NumberAnimation { duration: Style.duration(260); easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
+        Behavior on opacity { NumberAnimation { duration: Style.duration(200) } }
+      }
+
+      Connections {
+        target: root
+        function onSettingsOpenChanged() {
+          if (root.settingsOpen) {
+            taskColumn.commitEdit()
+            settingsPage.cursor = 0
+            settingsPage.forceActiveFocus()
+          } else {
+            keyCatcher.forceActiveFocus()
+          }
+        }
+      }
+
       Flickable {
         id: calendarScroll
-        anchors.fill: parent
+        width: parent.width
+        height: parent.height
+        x: root.settingsOpen ? -width * 0.3 : 0
+        opacity: root.settingsOpen ? 0 : 1
+        visible: opacity > 0
+        Behavior on x { NumberAnimation { duration: Style.duration(260); easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
+        Behavior on opacity { NumberAnimation { duration: Style.duration(200) } }
         contentWidth: panesRow.width
         contentHeight: calendarColumn.implicitHeight
         clip: true
@@ -413,6 +479,7 @@ Panel {
             onFilterPicked: function(filter) { root.pickListFilter(filter) }
             onEdited: root.taskRevision++
             onLeaveRequested: keyCatcher.forceActiveFocus()
+            onSettingsRequested: root.settingsOpen = true
           }
 
           Item {
@@ -1006,6 +1073,8 @@ Panel {
             onLeaveRequested: keyCatcher.forceActiveFocus()
             dialogHost: keyCatcher
             dialogScrim: root.dialogScrim
+            soundOn: root.soundOn
+            soundVolume: root.soundVolume / 100
           }
         }
       }

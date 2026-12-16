@@ -31,6 +31,7 @@ Item {
   // Lists changed (added, renamed, recolored, deleted).
   signal edited()
   signal leaveRequested()
+  signal settingsRequested()
 
   readonly property var lists: {
     root.revision
@@ -258,11 +259,55 @@ Item {
     border.color: Qt.rgba(root.foreground.r, root.foreground.g, root.foreground.b, 0.1)
   }
 
+  // The settings, at the foot of the rail, open or collapsed.
+  Item {
+    id: gearRow
+    objectName: "settingsButton"
+    anchors.left: parent.left
+    anchors.right: parent.right
+    anchors.bottom: parent.bottom
+    anchors.margins: Style.space(6)
+    height: Style.space(28)
+
+    Rectangle {
+      anchors.fill: parent
+      radius: Style.cornerRadius
+      color: gearMouse.containsMouse ? Style.hoverFillFor(root.foreground, Commons.Color.accent) : "transparent"
+    }
+
+    Text {
+      anchors.left: parent.left
+      anchors.leftMargin: (Style.space(28) - width) / 2
+      anchors.verticalCenter: parent.verticalCenter
+      textFormat: Text.PlainText
+      text: "\u{F0493}"
+      color: gearMouse.containsMouse ? root.foreground : root.dimmed
+      font.family: root.fontFamily
+      font.pixelSize: Style.font.body
+    }
+
+    MouseArea {
+      id: gearMouse
+      anchors.fill: parent
+      hoverEnabled: true
+      cursorShape: Qt.PointingHandCursor
+      onClicked: {
+        root.closeMenu()
+        root.settingsRequested()
+      }
+    }
+  }
+
   Column {
     id: column
-    anchors.fill: parent
+    anchors.left: parent.left
+    anchors.right: parent.right
+    anchors.top: parent.top
+    anchors.bottom: gearRow.top
     anchors.margins: Style.space(6)
     spacing: Style.space(2)
+    // Many lists stop above the gear instead of covering it.
+    clip: true
 
     // Expand or collapse.
     Item {
