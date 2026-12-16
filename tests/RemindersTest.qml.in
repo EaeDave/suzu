@@ -95,6 +95,13 @@ ShellRoot {
     notes = tick(clock, day, "22:00")
     expect(JSON.stringify(notes) === JSON.stringify([["Amanhã cedo", "22:00 · tomorrow"]]), "1 day before says tomorrow: " + JSON.stringify(notes))
 
+    // 1 day before is the same clock time the day before, even across a
+    // daylight saving change (New York, 2027-03-14; the runner sets TZ).
+    TaskStore.create(db, "Depois da troca", "2027-03-14", 0, "", "09:00", [1440], made)
+    expect(tick(clock, "2027-03-13", "08:59").length === 0, "not before the day before at 09:00")
+    notes = tick(clock, "2027-03-13", "09:00")
+    expect(JSON.stringify(notes) === JSON.stringify([["Depois da troca", "09:00 · tomorrow"]]), "1 day before keeps the clock time across DST: " + JSON.stringify(notes))
+
     // An overdue daily task checked late moves to a day already past: its
     // reminders there stay quiet.
     var daily = TaskStore.create(db, "Água", "2026-12-16", 0, "daily", "07:00", [0], iso("2026-12-15", "08:00"))

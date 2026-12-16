@@ -37,11 +37,11 @@ Item {
 
   // Omarchy's notifications are silent, so the sound is ours. Do Not Disturb
   // hides the notice and silences it too; the check runs in the spawned shell,
-  // which gets only fixed paths, never task text.
+  // which gets only fixed paths, never task text. No -q: it hides the answer.
   function chime() {
     if (root.sound === "") return
     root.chimed()
-    Quickshell.execDetached(["sh", "-c", '[ "$("$1" -q notifications isDnd)" = on ] || exec "$2" "$3"', "suzu-chime",
+    Quickshell.execDetached(["sh", "-c", '[ "$("$1" notifications isDnd 2>/dev/null)" = on ] || exec "$2" "$3"', "suzu-chime",
       root.omarchyPath + "/bin/omarchy-shell", root.player, root.sound])
   }
 

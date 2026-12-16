@@ -18,7 +18,7 @@ cp "$root/tests/RemindersTest.qml.in" "$tmp/config/shell.qml"
 # Fakes in FAKE_OMARCHY/bin. The notifier adds a dot to calls per run and logs
 # its arguments, each ended by \x1f (a body may hold newlines). The player logs
 # the sound it was given. omarchy-shell answers isDnd with FAKE_DND, which the
-# detached chime inherits.
+# detached chime inherits; like the real one, -q prints nothing.
 mkdir -p "$tmp/omarchy/bin"
 cat >"$tmp/omarchy/bin/omarchy-notification-send" <<EOF
 #!/usr/bin/env bash
@@ -31,7 +31,8 @@ printf '%s\n' "\$1" >>"$tmp/played"
 EOF
 cat >"$tmp/omarchy/bin/omarchy-shell" <<'EOF'
 #!/usr/bin/env bash
-[[ "$*" == "-q notifications isDnd" ]] && printf '%s' "$FAKE_DND"
+[[ "$1" == -q ]] && exit 0
+[[ "$*" == "notifications isDnd" ]] && printf '%s' "$FAKE_DND"
 EOF
 chmod +x "$tmp/omarchy/bin/"*
 
@@ -53,7 +54,8 @@ settle() {
 run_case() {
   rm -rf "$tmp/data" "$tmp/sent.log" "$tmp/calls" "$tmp/played"
   touch "$tmp/sent.log" "$tmp/calls" "$tmp/played"
-  output="$(FAKE_DND="$1" FAKE_OMARCHY="$tmp/omarchy" XDG_DATA_HOME="$tmp/data" QT_QPA_PLATFORM=offscreen timeout 30 quickshell --no-color --path "$tmp/config" 2>&1 || true)"
+  # New York has daylight saving, for the 1-day-before case across a change.
+  output="$(TZ=America/New_York FAKE_DND="$1" FAKE_OMARCHY="$tmp/omarchy" XDG_DATA_HOME="$tmp/data" QT_QPA_PLATFORM=offscreen timeout 30 quickshell --no-color --path "$tmp/config" 2>&1 || true)"
   if [[ "$output" != *"reminders-test: ok"* ]]; then
     printf '%s\n' "$output" >&2
     exit 1

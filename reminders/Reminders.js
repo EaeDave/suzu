@@ -7,10 +7,17 @@
 
 var MINUTE = 60000
 
-function taskAt(day, time) {
+// `daysBefore` moves by calendar days, so it keeps the clock time across a
+// daylight saving change where 24 hours would not.
+function taskAt(day, time, daysBefore) {
   var d = String(day).split("-")
   var t = String(time).split(":")
-  return new Date(Number(d[0]), Number(d[1]) - 1, Number(d[2]), Number(t[0]), Number(t[1])).getTime()
+  return new Date(Number(d[0]), Number(d[1]) - 1, Number(d[2]) - (daysBefore || 0), Number(t[0]), Number(t[1])).getTime()
+}
+
+// When a reminder `offset` minutes before fires: whole days as calendar days.
+function fireTime(task, at, offset) {
+  return offset % 1440 === 0 ? taskAt(task.day, task.time, offset / 1440) : at - offset * MINUTE
 }
 
 // One entry per task with a reminder due by `nowMs`: the latest one, so a task
@@ -23,7 +30,7 @@ function due(tasks, nowMs) {
     var since = Date.parse(task.since)
     var fireAt = -1
     for (var j = 0; j < task.reminders.length; j++) {
-      var fire = at - task.reminders[j] * MINUTE
+      var fire = fireTime(task, at, task.reminders[j])
       if (fire > since && fire <= nowMs && fire > fireAt) fireAt = fire
     }
     if (fireAt !== -1) out.push({ task: task, at: at, fireAt: fireAt })
