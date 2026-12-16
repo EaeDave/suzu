@@ -31,5 +31,10 @@
   "remindDay": "1 day before",
   "remindShortMinutes": "%1m",
   "remindShortHour": "1h",
-  "remindShortDay": "1d"
+  "remindShortDay": "1d",
+  "remindNow": "now",
+  "remindIn": "in %1 min",
+  "remindInHour": "in 1 hour",
+  "remindTomorrow": "tomorrow",
+  "remindMissed": "%1 missed reminders"
 }

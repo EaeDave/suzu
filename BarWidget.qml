@@ -2,6 +2,7 @@ import QtQuick
 import qs.Commons
 import qs.Ui
 import "Model.js" as Model
+import "reminders"
 
 // Date/time label for the bar, and the host for the calendar popup.
 //
@@ -128,6 +129,9 @@ BarWidget {
 
   onBarChanged: injectPanel()
   onSettingsChanged: injectPanel()
+
+  // Here and not in the panel, so reminders fire with the panel never opened.
+  ReminderClock {}
 
   WallClock {
     id: clock

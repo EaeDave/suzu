@@ -1,0 +1,132 @@
+import QtQuick
+import Quickshell
+import "reminders"
+import "reminders/Reminders.js" as Reminders
+import "tasks/TaskStore.js" as TaskStore
+
+// Drives the real ReminderClock with a fixed clock and a fake
+// omarchy-notification-send (FAKE_OMARCHY/bin), checking what each tick sends.
+// reminders-test.sh then checks the fake was really run that many times.
+ShellRoot {
+  id: root
+
+  readonly property var db: TaskStore.open("suzu-reminders-test")
+  property var sent: []
+
+  function fail(message) {
+    console.log("reminders-test: FAIL " + message)
+    Qt.quit()
+    throw new Error(message)
+  }
+
+  function expect(condition, message) {
+    if (!condition) fail(message)
+  }
+
+  function at(day, time) { return Reminders.taskAt(day, time) }
+  function iso(day, time) { return new Date(at(day, time)).toISOString() }
+
+  // Ticks a clock at a moment and returns [headline, body] of each notice.
+  function tick(clock, day, time) {
+    root.sent = []
+    root.chimes = 0
+    clock.now = function() { return root.at(day, time) }
+    clock.check()
+    return root.sent.map(function(args) { return args.slice(-2) })
+  }
+
+  function record(args) {
+    expect(args[0] === Quickshell.env("FAKE_OMARCHY") + "/bin/omarchy-notification-send", "sends through omarchy-notification-send: " + args[0])
+    root.sent = root.sent.concat([args])
+  }
+
+  Timer {
+    running: true
+    interval: 0
+    onTriggered: root.run()
+  }
+
+  function run() {
+    var day = "2026-12-18"
+    var made = iso(day, "08:00")
+    TaskStore.create(db, "Academia", day, 0, "", "18:00", [0, 10], made)
+    TaskStore.create(db, "Reunião", day, 0, "", "18:00", [0], made)
+    var done = TaskStore.create(db, "Remédio", day, 0, "", "12:00", [5], made)
+    var gone = TaskStore.create(db, "Excluída", day, 0, "", "12:00", [0], made)
+    TaskStore.create(db, "<b>x</b> & y", day, 0, "", "09:00", [0], made)
+    TaskStore.create(db, "-u", day, 0, "", "09:30", [0], made)
+    TaskStore.create(db, "Antes de existir", day, 0, "", "07:00", [0], made)
+
+    // The shell starts at 10:00: what came due while it was off is one notice.
+    var notes = tick(clock, day, "10:00")
+    expect(notes.length === 1, "missed reminders become one notice: " + JSON.stringify(notes))
+    expect(notes[0][0] === "2 missed reminders", "the notice counts them: " + notes[0][0])
+    expect(notes[0][1] === "09:00  &lt;b&gt;x&lt;/b&gt; &amp; y\n09:30  -u", "and lists them by time, titles escaped: " + JSON.stringify(notes[0][1]))
+    expect(tick(clock, day, "10:00").length === 0, "a reminder is sent once")
+
+    // Done or deleted before the time: nothing.
+    TaskStore.setDone(db, done, true, iso(day, "11:00"))
+    TaskStore.remove(db, gone)
+    expect(tick(clock, day, "12:00").length === 0, "a done or deleted task does not warn")
+
+    notes = tick(clock, day, "17:50")
+    expect(JSON.stringify(notes) === JSON.stringify([["Academia", "18:00 · in 10 min"]]), "10 min before: " + JSON.stringify(notes))
+    notes = tick(clock, day, "18:00").sort()
+    expect(JSON.stringify(notes) === JSON.stringify([["Academia", "18:00 · now"], ["Reunião", "18:00 · now"]]), "two at the same time warn apart after startup: " + JSON.stringify(notes))
+    expect(root.chimes === 1, "two notices in one check chime once: " + root.chimes)
+    expect(tick(clock, day, "18:00").length === 0 && root.chimes === 0, "and once each, a quiet check plays nothing")
+
+    // A second bar on another monitor checks the same database: one notice.
+    TaskStore.create(db, "Uma vez", day, 0, "", "19:00", [0], made)
+    expect(tick(clock, day, "19:00").length + tick(otherClock, day, "19:00").length === 1, "two bars send one notice")
+
+    // Woken at 21:00 after its three reminders passed: one notice, no "in".
+    TaskStore.create(db, "Dormiu", day, 0, "", "20:00", [0, 5, 10], made)
+    notes = tick(clock, day, "21:00")
+    expect(JSON.stringify(notes) === JSON.stringify([["Dormiu", "20:00"]]), "reminders passed in sleep warn once: " + JSON.stringify(notes))
+
+    // A title that looks like an option stays the headline.
+    TaskStore.create(db, "--sticky", day, 0, "", "21:30", [0], made)
+    notes = tick(clock, day, "21:30")
+    expect(notes.length === 1 && notes[0][0] === "\u200B--sticky", "a dash title is kept as text: " + JSON.stringify(notes))
+
+    // 1 day before, for tomorrow's task.
+    TaskStore.create(db, "Amanhã cedo", "2026-12-19", 0, "", "22:00", [1440], made)
+    notes = tick(clock, day, "22:00")
+    expect(JSON.stringify(notes) === JSON.stringify([["Amanhã cedo", "22:00 · tomorrow"]]), "1 day before says tomorrow: " + JSON.stringify(notes))
+
+    // An overdue daily task checked late moves to a day already past: its
+    // reminders there stay quiet.
+    var daily = TaskStore.create(db, "Água", "2026-12-16", 0, "daily", "07:00", [0], iso("2026-12-15", "08:00"))
+    TaskStore.setDone(db, daily, true, iso(day, "22:30"))
+    expect(tick(clock, day, "22:31").length === 0, "a task moved to a past day does not warn for it")
+
+    console.log("reminders-test: ok sent=" + totalSent + " chimes=" + totalChimes)
+    Qt.quit()
+  }
+
+  property int totalSent: 0
+  property int chimes: 0
+  property int totalChimes: 0
+
+  ReminderClock {
+    id: clock
+    db: root.db
+    running: false
+    omarchyPath: Quickshell.env("FAKE_OMARCHY")
+    player: Quickshell.env("FAKE_OMARCHY") + "/bin/fake-player"
+    onSent: function(args) { root.record(args); root.totalSent++ }
+    onChimed: { root.chimes++; root.totalChimes++ }
+  }
+
+  ReminderClock {
+    id: otherClock
+    db: root.db
+    running: false
+    started: true
+    omarchyPath: Quickshell.env("FAKE_OMARCHY")
+    player: Quickshell.env("FAKE_OMARCHY") + "/bin/fake-player"
+    onSent: function(args) { root.record(args); root.totalSent++ }
+    onChimed: { root.chimes++; root.totalChimes++ }
+  }
+}

@@ -16,9 +16,10 @@ var REMIND_OFFSETS = [0, 5, 10, 30, 60, 1440]
 // More than three warnings for one task is noise (TickTick allows 2 free, 5 paid).
 var MAX_REMINDERS = 3
 
-// time is the task's HH:MM on its day; notified_at is filled when a warning
-// fires. remind_offset is replaced by reminders in v4. repeat holds a
-// Repeat.js rule.
+// time is the task's HH:MM on its day. notified_at is the moment up to which
+// its reminders are handled: the last one sent, or when the task moved to
+// another day, so a moved task never warns for a time already past.
+// remind_offset is replaced by reminders in v4. repeat holds a Repeat.js rule.
 var SCHEMA_V1 = [
   "CREATE TABLE IF NOT EXISTS tasks ("
     + "id INTEGER PRIMARY KEY, "
@@ -225,19 +226,19 @@ function closeRow(tx, row, stamp, wontDo) {
     return
   }
   tx.executeSql("INSERT INTO tasks (title, day, priority, done_at, wont_do, repeat, time, reminders, series_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", [row.title, row.day, row.priority, stamp, wontDo ? 1 : 0, row.repeat, row.time, row.reminders, row.id, stamp])
-  tx.executeSql("UPDATE tasks SET day = ? WHERE id = ?", [nextOpenDate(tx, row.id, row.day, row.repeat), row.id])
+  tx.executeSql("UPDATE tasks SET day = ?, notified_at = ? WHERE id = ?", [nextOpenDate(tx, row.id, row.day, row.repeat), stamp, row.id])
 }
 
 // Reopening a closed copy of a repeating task undoes it: the copy goes and the
 // task moves back to that day if it was later. A copy whose task was deleted
-// becomes a one-off.
-function reopenRow(tx, row) {
+// becomes a one-off. Reminders already past stay quiet either way.
+function reopenRow(tx, row, stamp) {
   if (row.series_id && tx.executeSql("SELECT 1 FROM tasks WHERE id = ?", [row.series_id]).rows.length > 0) {
     tx.executeSql("DELETE FROM tasks WHERE id = ?", [row.id])
-    tx.executeSql("UPDATE tasks SET day = ? WHERE id = ? AND day > ?", [row.day, row.series_id, row.day])
+    tx.executeSql("UPDATE tasks SET day = ?, notified_at = ? WHERE id = ? AND day > ?", [row.day, stamp, row.series_id, row.day])
     return
   }
-  tx.executeSql("UPDATE tasks SET done_at = NULL, wont_do = 0, repeat = NULL, series_id = NULL WHERE id = ?", [row.id])
+  tx.executeSql("UPDATE tasks SET done_at = NULL, wont_do = 0, repeat = NULL, series_id = NULL, notified_at = ? WHERE id = ?", [stamp, row.id])
 }
 
 // Checks or unchecks a task; unchecking also reopens a Won't Do one.
@@ -247,7 +248,7 @@ function setDone(db, id, done, now) {
   db.transaction(function(tx) {
     var row = rowById(tx, key)
     if (done && !isClosed(row)) closeRow(tx, row, stamp, false)
-    else if (!done && isClosed(row)) reopenRow(tx, row)
+    else if (!done && isClosed(row)) reopenRow(tx, row, stamp)
   })
 }
 
@@ -266,6 +267,28 @@ function setPriority(db, id, priority) {
   var level = checkPriority(priority)
   db.transaction(function(tx) {
     tx.executeSql("UPDATE tasks SET priority = ? WHERE id = ?", [level, key])
+  })
+}
+
+// Open tasks with a time and reminders, for the reminder clock. `since` is the
+// moment up to which their reminders are handled.
+function pendingReminders(db) {
+  var out = []
+  db.readTransaction(function(tx) {
+    var result = tx.executeSql("SELECT id, title, day, time, reminders, notified_at, created_at FROM tasks WHERE done_at IS NULL AND time IS NOT NULL AND reminders IS NOT NULL")
+    for (var i = 0; i < result.rows.length; i++) {
+      var row = result.rows.item(i)
+      out.push({ id: row.id, title: row.title, day: row.day, time: row.time, reminders: remindersOf(row.reminders), since: row.notified_at || row.created_at })
+    }
+  })
+  return out
+}
+
+// Marks the task's reminders up to `firedAt` (ISO) handled.
+function markNotified(db, id, firedAt) {
+  var key = checkId(id)
+  db.transaction(function(tx) {
+    tx.executeSql("UPDATE tasks SET notified_at = ? WHERE id = ?", [firedAt, key])
   })
 }
 
