@@ -8,6 +8,7 @@ import "tasks/TaskStore.js" as TaskStore
 import "lists"
 import "lists/ListStore.js" as ListStore
 import "settings"
+import "brand"
 
 // The clock's calendar popup: a month grid with ISO week numbers, built to
 // sit beside the weather panel — same hero-over-detail composition, same
@@ -508,21 +509,16 @@ Panel {
                 anchors.horizontalCenter: parent.horizontalCenter
                 spacing: Style.space(22)
 
-                Text {
-                  // Baseline-aligned, not center-aligned: "July 26" carries a
-                  // descender, so centering the two boxes leaves the icon
-                  // sitting visibly low against the digits.
-                  anchors.baseline: heroDate.baseline
-                  text: "󰃭"
+                // Suzu's mark where the clock had a calendar icon. Its box
+                // spans the date's cap height plus a little, bottom on the
+                // baseline, so it neither towers over the digits nor sits low.
+                SuzuMark {
+                  objectName: "heroMark"
+                  size: 34
+                  y: heroDate.y + heroDate.baselineOffset - size + 2
                   color: heroMouse.containsMouse
                     ? Style.hoverStateColor(root.contentForeground, Commons.Color.accent)
                     : root.contentForeground
-                  font.family: root.contentFontFamily
-                  // Decorative, and deliberately outside the Style.font.*
-                  // scale. Sized so the glyph reads at the cap height of the
-                  // date beside it rather than towering over it. Suzu shrinks
-                  // the hero a little to leave room for the tasks.
-                  font.pixelSize: 40
                 }
 
                 Text {

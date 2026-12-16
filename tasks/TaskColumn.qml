@@ -5,6 +5,7 @@ import qs.Ui
 import "TaskStore.js" as TaskStore
 import "Repeat.js" as Repeat
 import "../sounds"
+import "../brand"
 
 // The clicked day's tasks, beside the calendar: a field to add one, the open
 // ones with the starred (important) first (on today also the ones left behind
@@ -808,6 +809,30 @@ Item {
     Item {
       width: parent.width
       height: parent.height - y
+
+    // A day with nothing at all: the mark, faint, instead of a blank column.
+    Column {
+      objectName: "emptyDay"
+      visible: root.tasks.overdue.length === 0 && root.tasks.open.length === 0 && root.completedRows.length === 0
+      anchors.centerIn: parent
+      spacing: Style.space(10)
+
+      SuzuMark {
+        anchors.horizontalCenter: parent.horizontalCenter
+        size: Style.space(96)
+        color: root.foreground
+        opacity: 0.07
+      }
+
+      Text {
+        anchors.horizontalCenter: parent.horizontalCenter
+        textFormat: Text.PlainText
+        text: strings.t(root.isToday ? "nothingToday" : "nothingThisDay")
+        color: root.dimmed
+        font.family: root.fontFamily
+        font.pixelSize: Style.font.caption
+      }
+    }
 
     Flickable {
       id: listScroll
