@@ -4,6 +4,7 @@ import qs.Commons as Commons
 import qs.Ui
 import "TaskStore.js" as TaskStore
 import "Repeat.js" as Repeat
+import "../sounds"
 
 // The clicked day's tasks, beside the calendar: a field to add one, the open
 // ones with the starred (important) first (on today also the ones left behind
@@ -62,6 +63,14 @@ Item {
   // Whether the next (or edited) task is starred.
   property bool newImportant: false
   property bool showCompleted: false
+  // Completing, Won't Do and a confirmed delete each play their sound;
+  // unchecking and cancelling stay quiet.
+  property alias soundPlayer: sfx.player
+  signal soundPlayed(string name)
+  Sfx {
+    id: sfx
+    onPlayed: name => root.soundPlayed(name)
+  }
   // The task the right click menu is about; null while it is closed.
   property var menuTask: null
   // Where the menu was asked for; its x/y bindings clamp it with the height
@@ -139,11 +148,13 @@ Item {
       return
     }
     TaskStore.setDone(root.db, task.id, !task.done)
+    if (!task.done) sfx.play("complete")
     root.edited()
   }
 
   function finishLate(onDue) {
     TaskStore.setDone(root.db, root.lateTask.id, true, undefined, onDue)
+    sfx.play("complete")
     root.lateTask = null
     root.edited()
   }
@@ -364,6 +375,7 @@ Item {
   function wontDoMenuTask() {
     root.commitEdit()
     TaskStore.setWontDo(root.db, root.menuTask.id)
+    sfx.play("wont-do")
     menu.visible = false
     root.edited()
   }
@@ -414,6 +426,7 @@ Item {
 
   function confirmDelete() {
     TaskStore.remove(root.db, root.deleteTask.id)
+    sfx.play("delete")
     root.deleteTask = null
     root.edited()
   }

@@ -39,6 +39,7 @@ This brings Omarchy's own clock back.
 - Click a task to edit it. Changes to time, reminders, repeat, star and list are saved as soon as you pick them. Enter saves the title, Esc drops the typed title, and clicking anywhere else saves it.
 - Click the box to complete a task. Right click a task for **Won't do** and **Delete**.
 - Repeats: daily, weekdays, weekly on chosen days, monthly, or yearly. Completing a repeating task moves it to its next date.
+- Completing, **Won't do** and a confirmed **Delete** each play a short sound.
 
 **Lists**
 - The rail left of the calendar holds your lists; » expands it, + adds one. A task's box takes its list's color.
@@ -47,6 +48,13 @@ This brings Omarchy's own clock back.
 **Reminders** arrive as Omarchy notifications with a sound, even when the panel is closed. Do Not Disturb keeps them silent. Reminders that came due while the computer was off show up as one notice the next time you log in.
 
 **Keyboard**, with the calendar focused: ← → or `[` `]` change the month, ↑ ↓ or `{` `}` change the year, Enter or `t` jumps to today, `w` toggles the week start, and Esc closes the panel.
+
+## Sounds
+
+The sounds ship in `sounds/`, all at the same loudness, and play through `pw-play` (PipeWire, part of Omarchy). `complete.wav` and `wont-do.wav` were made for Suzu. The other two come from the [freedesktop sound theme](https://gitlab.freedesktop.org/xdg/xdg-sound-theme), converted to mono and level-matched:
+
+- `delete.wav` is *trash-empty* by Dr. Richard Boulanger et al ([Berklee44v10](http://www.archive.org/details/Berklee44v10)), licensed [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
+- `reminder.wav` is *dialog-warning* (the theme's *window-attention*) by Ivica Bukvic, from the [Borealis sound theme](http://gnome-look.org/content/show.php/%22Borealis%22+sound+theme?content=12584), licensed [CC BY-SA](https://creativecommons.org/licenses/by-sa/3.0/); this converted copy is shared under the same license.
 
 ## Data
 

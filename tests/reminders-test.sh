@@ -14,6 +14,7 @@ ln -s "$root/tasks" "$tmp/config/tasks"
 ln -s "$root/reminders" "$tmp/config/reminders"
 ln -s "$root/i18n" "$tmp/config/i18n"
 ln -s "$root/lists" "$tmp/config/lists"
+ln -s "$root/sounds" "$tmp/config/sounds"
 cp "$root/tests/RemindersTest.qml.in" "$tmp/config/shell.qml"
 
 # Fakes in FAKE_OMARCHY/bin. The notifier adds a dot to calls per run and logs
@@ -74,9 +75,10 @@ run_case off
 # The two-line body arrives as one argument, right after its headline.
 [[ "$(<"$tmp/sent.log")" == *$'\x1f2 missed reminders\x1f09:00  &lt;b&gt;x&lt;/b&gt; &amp; y\n09:30  -u\x1f'* ]] ||
   fail "the missed notice did not reach the notifier as headline and one body argument"
-# Each chime played the sound once.
-[[ "$(grep -cx /usr/share/sounds/freedesktop/stereo/window-attention.oga "$tmp/played")" -eq "$chimes" && "$(wc -l <"$tmp/played")" -eq "$chimes" ]] ||
-  fail "the player ran $(wc -l <"$tmp/played") times, expected $chimes with the sound"
+# Each chime played the plugin's own sound once, a file that is there.
+[[ "$(grep -cx "$tmp/config/sounds/reminder.wav" "$tmp/played")" -eq "$chimes" && "$(wc -l <"$tmp/played")" -eq "$chimes" ]] ||
+  fail "the player ran $(wc -l <"$tmp/played") times, expected $chimes with the plugin's sound: $(sort -u "$tmp/played")"
+[[ -s "$tmp/config/sounds/reminder.wav" ]] || fail "the reminder sound is missing from the plugin"
 
 # Do Not Disturb: the notices still go (Omarchy hides them), the sound does not.
 run_case on
