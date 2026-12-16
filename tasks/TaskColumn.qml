@@ -7,10 +7,10 @@ import "TaskStore.js" as TaskStore
 import "Repeat.js" as Repeat
 
 // The clicked day's tasks, beside the calendar: a field to add one, the open
-// ones by priority (on today also the ones left behind on earlier days), and
-// the completed ones folded away. Priority is the color of the box. Right
-// click on a task changes its priority, marks it Won't Do (closed, not done)
-// or reopens it, or deletes it after a confirmation. The repeat button makes
+// ones with the starred (important) first (on today also the ones left behind
+// on earlier days), and the completed ones folded away. The box takes the
+// task's list color. Right click on a task marks it Won't Do (closed, not
+// done) or reopens it, or deletes it after a confirmation. The repeat button makes
 // the next task repeat; a repeating task shows only on its next date. The time
 // and reminder buttons give the next task an HH:MM and a warning before it.
 // Clicking an open task loads it into the field: the menus
@@ -54,9 +54,10 @@ Item {
   readonly property int dayTotal: tasks.open.length + dayDone
   readonly property color dimmed: Qt.darker(foreground, 1.5)
 
-  property int newPriority: 0
+  // Whether the next (or edited) task is starred.
+  property bool newImportant: false
   property bool showCompleted: false
-  // null while the menu picks the priority of the next task.
+  // The task the right click menu is about; null while it is closed.
   property var menuTask: null
   // Where the menu was asked for; its x/y bindings clamp it with the height
   // it has once the Delete row is in or out.
@@ -100,13 +101,6 @@ Item {
 
   Commons.Translations { id: strings; directory: Qt.resolvedUrl("../i18n") }
 
-  function priorityColor(priority) {
-    if (priority === 3) return Commons.Color.urgent
-    if (priority === 2) return Commons.Color.warning
-    if (priority === 1) return Commons.Color.accent
-    return Qt.darker(root.foreground, 1.6)
-  }
-
   function dateOf(key) {
     var parts = String(key).split("-")
     return new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]), 12)
@@ -117,7 +111,7 @@ Item {
     var rule = root.newRepeat ? Repeat.ruleFor(root.newRepeat, root.day, root.newWeekdays) : ""
     // A list deleted since it was picked leaves the task in none.
     var listId = root.listById(root.newListId) ? root.newListId : null
-    TaskStore.create(root.db, title, root.day, root.newPriority, rule, root.newTime, root.newReminders, listId)
+    TaskStore.create(root.db, title, root.day, root.newImportant, rule, root.newTime, root.newReminders, listId)
     input.text = ""
     // A repeat, time and reminder are deliberate choices per task; the next
     // one starts without them.
@@ -145,10 +139,10 @@ Item {
     if (task.done || root.isEditing(task)) return
     root.closeMenus()
     if (root.editTask === null)
-      root.addDraft = { priority: root.newPriority, time: root.newTime, reminders: root.newReminders, repeat: root.newRepeat, weekdays: root.newWeekdays, listId: root.newListId, text: input.text }
+      root.addDraft = { important: root.newImportant, time: root.newTime, reminders: root.newReminders, repeat: root.newRepeat, weekdays: root.newWeekdays, listId: root.newListId, text: input.text }
     var rule = task.repeat ? Repeat.parse(task.repeat) : null
     root.editTask = task
-    root.newPriority = task.priority
+    root.newImportant = task.important
     root.newTime = task.time
     root.newReminders = task.reminders.slice()
     root.newRepeat = rule ? rule.kind : ""
@@ -163,7 +157,7 @@ Item {
     var draft = root.addDraft
     root.editTask = null
     root.addDraft = null
-    root.newPriority = draft.priority
+    root.newImportant = draft.important
     root.newTime = draft.time
     root.newReminders = draft.reminders
     root.newRepeat = draft.repeat
@@ -342,11 +336,10 @@ Item {
     menu.visible = true
   }
 
-  // The flag button's menu: the next task's priority, or the edited one's.
-  function pickPriority(priority) {
-    root.newPriority = priority
-    root.saveEdit({ priority: priority })
-    menu.visible = false
+  // The star button: stars the next task, or the edited one at once.
+  function toggleImportant() {
+    root.newImportant = !root.newImportant
+    root.saveEdit({ important: root.newImportant })
   }
 
   function wontDoMenuTask() {
@@ -466,18 +459,17 @@ Item {
       anchors.leftMargin: -Style.space(4)
       anchors.rightMargin: -Style.space(4)
       radius: Style.cornerRadius
-      // A light accent tint marks the task being edited. The bar on the left
-      // is its list's color, or the accent while it is edited.
+      // A light accent tint and an accent bar on the left mark the task
+      // being edited.
       color: row.editingThis ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.12)
         : rowMouse.containsMouse ? Style.hoverFillFor(root.foreground, Commons.Color.accent) : "transparent"
 
       Rectangle {
-        visible: row.editingThis || row.task.listId !== null
+        visible: row.editingThis
         width: Style.space(3)
         height: parent.height
         radius: width / 2
-        color: row.editingThis ? Commons.Color.accent : root.listColor(row.task.listId)
-        opacity: row.task.done && !row.editingThis ? 0.4 : 1
+        color: Commons.Color.accent
       }
     }
 
@@ -503,7 +495,8 @@ Item {
       radius: Style.space(3)
       color: row.task.done ? Qt.rgba(root.foreground.r, root.foreground.g, root.foreground.b, 0.25) : "transparent"
       border.width: row.task.done ? 0 : Style.spaceReal(1.4)
-      border.color: root.priorityColor(row.task.priority)
+      // Its list's color; gray in no list.
+      border.color: row.task.listId !== null ? root.listColor(row.task.listId) : Qt.darker(root.foreground, 1.6)
 
       Text {
         visible: row.task.done
@@ -523,11 +516,13 @@ Item {
     }
 
     Text {
+      id: title
       anchors.left: box.right
       anchors.leftMargin: Style.space(12)
-      anchors.right: trailing.left
-      anchors.rightMargin: Style.space(8)
       anchors.verticalCenter: parent.verticalCenter
+      // As wide as the title, up to the room left before the star and the
+      // trailing icons, so the star sits right after it.
+      width: Math.min(implicitWidth, trailing.x - x - Style.space(8) - (star.visible ? star.width + star.anchors.leftMargin : 0))
       textFormat: Text.PlainText
       text: row.task.title
       elide: Text.ElideRight
@@ -535,6 +530,20 @@ Item {
       font.strikeout: row.task.done
       font.family: root.fontFamily
       font.pixelSize: Style.font.body
+    }
+
+    Text {
+      id: star
+      objectName: "taskStar"
+      visible: row.task.important
+      anchors.left: title.right
+      anchors.leftMargin: Style.space(6)
+      anchors.verticalCenter: parent.verticalCenter
+      text: "\u{F04CE}"
+      color: Commons.Color.accent
+      opacity: row.task.done ? 0.4 : 1
+      font.family: root.fontFamily
+      font.pixelSize: Style.font.bodySmall
     }
 
     Row {
@@ -630,7 +639,7 @@ Item {
       TextField {
         id: input
         objectName: "taskInput"
-        width: parent.width - timeButton.width - remindButton.width - repeatButton.width - priorityButton.width - listButton.width - parent.spacing * 5
+        width: parent.width - timeButton.width - remindButton.width - repeatButton.width - importantButton.width - listButton.width - parent.spacing * 5
         anchors.verticalCenter: parent.verticalCenter
         placeholderText: strings.t("addTask")
         maximumLength: TaskStore.MAX_TITLE
@@ -688,14 +697,15 @@ Item {
       }
 
       PanelActionButton {
-        id: priorityButton
+        id: importantButton
+        objectName: "importantButton"
         anchors.verticalCenter: parent.verticalCenter
-        iconText: "\u{F023B}"
-        tooltipText: strings.t("priority")
-        foreground: root.newPriority > 0 ? root.priorityColor(root.newPriority) : root.dimmed
+        iconText: root.newImportant ? "\u{F04CE}" : "\u{F04D2}"
+        tooltipText: strings.t("important")
+        foreground: root.newImportant ? Commons.Color.accent : root.dimmed
         hoverColor: foreground
         fontFamily: root.fontFamily
-        onClicked: root.openMenu(null, priorityButton, 0, priorityButton.height)
+        onClicked: root.toggleImportant()
       }
 
       PanelActionButton {
@@ -1148,66 +1158,8 @@ Item {
       anchors.fill: parent
       anchors.margins: Style.space(4)
 
-      // Priority lives on the flag button only (for the next or the edited
-      // task); a task's own menu holds Won't do or Reopen, and Delete.
-      // Editing is a click on the task.
-      Repeater {
-        model: [3, 2, 1, 0]
-
-        Rectangle {
-          id: priorityRow
-          required property int modelData
-          visible: root.menuTask === null
-          width: parent.width
-          height: visible ? Style.spacing.popupRowHeight : 0
-          radius: Style.cornerRadius
-          color: priorityMouse.containsMouse ? Style.hoverFill : "transparent"
-
-          Rectangle {
-            id: swatch
-            anchors.left: parent.left
-            anchors.leftMargin: Style.space(8)
-            anchors.verticalCenter: parent.verticalCenter
-            width: Style.space(11)
-            height: width
-            radius: Style.space(2)
-            color: "transparent"
-            border.width: Style.spaceReal(1.4)
-            border.color: root.priorityColor(priorityRow.modelData)
-          }
-
-          Text {
-            anchors.left: swatch.right
-            anchors.leftMargin: Style.space(10)
-            anchors.verticalCenter: parent.verticalCenter
-            textFormat: Text.PlainText
-            text: strings.t(["priorityNone", "priorityLow", "priorityMedium", "priorityHigh"][priorityRow.modelData])
-            color: Commons.Color.popups.text
-            font.family: root.fontFamily
-            font.pixelSize: Style.font.body
-          }
-
-          Text {
-            visible: root.newPriority === priorityRow.modelData
-            anchors.right: parent.right
-            anchors.rightMargin: Style.space(8)
-            anchors.verticalCenter: parent.verticalCenter
-            text: "\u{F012C}"
-            color: Commons.Color.accent
-            font.family: root.fontFamily
-            font.pixelSize: Style.font.body
-          }
-
-          MouseArea {
-            id: priorityMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: root.pickPriority(priorityRow.modelData)
-          }
-        }
-      }
-
+      // Won't do or Reopen, and Delete; editing is a click on the task and
+      // the star is on the field.
       PopupMenuRow {
         visible: root.menuTask !== null && !root.menuTask.done
         text: strings.t("wontDo")
