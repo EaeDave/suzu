@@ -66,6 +66,9 @@ Item {
   // Completing, Won't Do and a confirmed delete each play their sound;
   // unchecking and cancelling stay quiet.
   property alias soundPlayer: sfx.player
+  // From the settings: sounds on or off, and their volume (0 to 1).
+  property alias soundOn: sfx.enabled
+  property alias soundVolume: sfx.volume
   signal soundPlayed(string name)
   Sfx {
     id: sfx

@@ -45,6 +45,8 @@ This brings Omarchy's own clock back.
 - The rail left of the calendar holds your lists; » expands it, + adds one. A task's box takes its list's color.
 - Click a list to show only its tasks and calendar dots; the choice stays after closing the panel. Right click a list to rename it, change its color, or delete it (its tasks stay, in no list).
 
+**Settings**: the gear at the foot of the rail opens them. The speaker turns the task sounds on or off and sets their volume; the bell does the same for reminders (off means no notice at all). Releasing a volume plays a sample. ‹ or Esc goes back.
+
 **Reminders** arrive as Omarchy notifications with a sound, even when the panel is closed. Do Not Disturb keeps them silent. Reminders that came due while the computer was off show up as one notice the next time you log in.
 
 **Keyboard**, with the calendar focused: ← → or `[` `]` change the month, ↑ ↓ or `{` `}` change the year, Enter or `t` jumps to today, `w` toggles the week start, and Esc closes the panel.
@@ -76,4 +78,5 @@ tests/tasks-test.sh
 tests/repeat-test.sh
 tests/task-column-test.sh
 tests/reminders-test.sh
+tests/settings-test.sh
 ```
