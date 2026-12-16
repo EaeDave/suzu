@@ -126,6 +126,25 @@ ShellRoot {
     TaskStore.setDone(db, edit, true)
     expectThrows(function() { TaskStore.update(db, edit, { title: "x" }) }, "closed", "a done task refuses edits")
 
+    // Icon: one key from Icons.js or none, kept by a repeating task.
+    var brush = TaskStore.create(db, "Escovar", "2026-12-21", false, "daily", "", [], null, "tooth")
+    expect(TaskStore.find(db, brush).icon === "tooth", "the icon is stored with the task")
+    expect(TaskStore.find(db, TaskStore.create(db, "Sem ícone", "2026-12-21", false)).icon === "", "no icon reads back empty")
+    expectThrows(function() { TaskStore.create(db, "x", "2026-12-21", false, "", "", [], null, "unicorn") }, "Icons.js", "an unknown icon")
+    TaskStore.setDone(db, brush, true)
+    var brushCopy = TaskStore.listDay(db, "2026-12-21", today).done.filter(function(t) { return t.title === "Escovar" })[0]
+    expect(brushCopy && brushCopy.icon === "tooth" && TaskStore.find(db, brush).icon === "tooth", "the done copy and the next date keep the icon")
+    TaskStore.update(db, brush, { icon: "coffee" })
+    expect(TaskStore.find(db, brush).icon === "coffee", "an edit changes the icon")
+    TaskStore.update(db, brush, { title: "Escovar os dentes" })
+    expect(TaskStore.find(db, brush).icon === "coffee", "an edit without it keeps the icon")
+    TaskStore.update(db, brush, { icon: "" })
+    expect(TaskStore.find(db, brush).icon === "", "an edit clears the icon")
+    expectThrows(function() { TaskStore.update(db, brush, { icon: "unicorn" }) }, "Icons.js", "an unknown icon on update")
+    // A key dropped from the set later reads as no icon instead of failing.
+    db.transaction(function(tx) { tx.executeSql("UPDATE tasks SET icon = 'retired' WHERE id = ?", [brush]) })
+    expect(TaskStore.find(db, brush).icon === "", "an unknown stored key reads as no icon")
+
     TaskStore.remove(db, low)
     expectThrows(function() { TaskStore.remove(db, "abc") }, "positive integer", "bad id")
 

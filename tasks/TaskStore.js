@@ -1,6 +1,7 @@
 .pragma library
 .import QtQuick.LocalStorage 2.0 as Sql
 .import "Repeat.js" as Repeat
+.import "Icons.js" as Icons
 
 // Tasks live in the SQLite database Qt bundles (QtQuick.LocalStorage), one
 // row per task. Every function takes the handle open() returns, so a test can
@@ -75,8 +76,14 @@ var SCHEMA_V6 = [
   "ALTER TABLE tasks RENAME COLUMN priority TO important"
 ]
 
+// icon is a key from Icons.js shown before the title and in the reminder;
+// NULL is none.
+var SCHEMA_V7 = [
+  "ALTER TABLE tasks ADD COLUMN icon TEXT"
+]
+
 // MIGRATIONS[i] takes the database from version i to i + 1.
-var MIGRATIONS = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6]
+var MIGRATIONS = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7]
 
 // A list filter: null shows every task, NO_LIST the tasks in no list, a list
 // id that list's tasks.
@@ -168,6 +175,13 @@ function filterSql(filter) {
   return { sql: "list_id = ?", args: [Number(filter)] }
 }
 
+// "" or null is no icon; otherwise a key from Icons.js.
+function checkIcon(icon) {
+  if (icon === undefined || icon === null || icon === "") return null
+  if (!Icons.has(icon)) throw new Error("task icon is " + JSON.stringify(icon) + ", expected a key from Icons.js")
+  return String(icon)
+}
+
 function checkRepeat(repeat) {
   if (repeat === undefined || repeat === null || repeat === "") return null
   Repeat.parse(repeat)
@@ -200,6 +214,8 @@ function taskOf(row) {
   return {
     id: row.id, title: row.title, day: row.day, important: row.important === 1, repeat: row.repeat || "",
     time: row.time || "", reminders: remindersOf(row.reminders), listId: row.list_id || null,
+    // A key dropped from the set reads as no icon.
+    icon: Icons.has(row.icon) ? row.icon : "",
     done: row.done_at !== null && row.done_at !== undefined, wontDo: !!row.wont_do,
     doneOn: doneOnOf(row.done_at)
   }
@@ -211,8 +227,9 @@ function rowsOf(result) {
   return out
 }
 
-function create(db, title, day, important, repeat, time, reminders, listId, now) {
+function create(db, title, day, important, repeat, time, reminders, listId, icon, now) {
   var text = cleanTitle(title)
+  var mark = checkIcon(icon)
   var key = checkDay(day)
   var star = checkImportant(important === undefined ? false : important)
   var rule = checkRepeat(repeat)
@@ -224,7 +241,7 @@ function create(db, title, day, important, repeat, time, reminders, listId, now)
   var id = 0
   db.transaction(function(tx) {
     var list = checkListId(tx, listId)
-    id = Number(tx.executeSql("INSERT INTO tasks (title, day, important, repeat, time, reminders, list_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", [text, key, star, rule, at, remind, list, nowIso(now)]).insertId)
+    id = Number(tx.executeSql("INSERT INTO tasks (title, day, important, repeat, time, reminders, list_id, icon, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", [text, key, star, rule, at, remind, list, mark, nowIso(now)]).insertId)
   })
   return id
 }
@@ -319,7 +336,7 @@ function closeRow(tx, row, stamp, wontDo, doneAt) {
     tx.executeSql("UPDATE tasks SET done_at = ?, wont_do = ? WHERE id = ?", [closed, wontDo ? 1 : 0, row.id])
     return
   }
-  tx.executeSql("INSERT INTO tasks (title, day, important, done_at, wont_do, repeat, time, reminders, list_id, series_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", [row.title, row.day, row.important, closed, wontDo ? 1 : 0, row.repeat, row.time, row.reminders, row.list_id, row.id, stamp])
+  tx.executeSql("INSERT INTO tasks (title, day, important, done_at, wont_do, repeat, time, reminders, list_id, icon, series_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", [row.title, row.day, row.important, closed, wontDo ? 1 : 0, row.repeat, row.time, row.reminders, row.list_id, row.icon, row.id, stamp])
   tx.executeSql("UPDATE tasks SET day = ?, notified_at = ? WHERE id = ?", [nextOpenDate(tx, row.id, row.day, row.repeat), stamp, row.id])
 }
 
@@ -366,7 +383,7 @@ function find(db, id) {
 }
 
 // Changes an open task: `fields` holds any of title, time, reminders, repeat,
-// important and listId, validated as in create. A closed task is history and refuses.
+// important, listId and icon, validated as in create. A closed task is history and refuses.
 // A new time, reminders or day count from now, so a time already past stays
 // quiet; a task that gains a repeat moves to the first day of its rule, one
 // that loses it stays a one-off where it is (its closed copies stay).
@@ -385,10 +402,11 @@ function update(db, id, fields, now) {
     var rule = has("repeat") ? checkRepeat(fields.repeat) : row.repeat
     var important = has("important") ? checkImportant(fields.important) : row.important
     var list = has("listId") ? checkListId(tx, fields.listId) : row.list_id
+    var icon = has("icon") ? checkIcon(fields.icon) : row.icon
     var day = rule && rule !== row.repeat && !Repeat.occursOn(row.day, rule) ? Repeat.nextDate(row.day, rule) : row.day
     var notified = day !== row.day || time !== row.time || reminders !== row.reminders ? stamp : row.notified_at
-    tx.executeSql("UPDATE tasks SET title = ?, time = ?, reminders = ?, repeat = ?, important = ?, list_id = ?, day = ?, notified_at = ? WHERE id = ?",
-      [title, time, reminders, rule, important, list, day, notified, key])
+    tx.executeSql("UPDATE tasks SET title = ?, time = ?, reminders = ?, repeat = ?, important = ?, list_id = ?, icon = ?, day = ?, notified_at = ? WHERE id = ?",
+      [title, time, reminders, rule, important, list, icon, day, notified, key])
   })
 }
 
@@ -397,10 +415,10 @@ function update(db, id, fields, now) {
 function pendingReminders(db) {
   var out = []
   db.readTransaction(function(tx) {
-    var result = tx.executeSql("SELECT id, title, day, time, reminders, notified_at, created_at FROM tasks WHERE done_at IS NULL AND time IS NOT NULL AND reminders IS NOT NULL")
+    var result = tx.executeSql("SELECT id, title, day, time, reminders, icon, notified_at, created_at FROM tasks WHERE done_at IS NULL AND time IS NOT NULL AND reminders IS NOT NULL")
     for (var i = 0; i < result.rows.length; i++) {
       var row = result.rows.item(i)
-      out.push({ id: row.id, title: row.title, day: row.day, time: row.time, reminders: remindersOf(row.reminders), since: row.notified_at || row.created_at })
+      out.push({ id: row.id, title: row.title, day: row.day, time: row.time, reminders: remindersOf(row.reminders), icon: Icons.has(row.icon) ? row.icon : "", since: row.notified_at || row.created_at })
     }
   })
   return out

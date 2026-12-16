@@ -4,6 +4,7 @@ import qs.Commons as Commons
 import qs.Ui
 import "TaskStore.js" as TaskStore
 import "Repeat.js" as Repeat
+import "Icons.js" as Icons
 import "../sounds"
 import "../brand"
 
@@ -93,6 +94,8 @@ Item {
   property var newReminders: []
   // The next task's list: the filtered one, unless another is picked.
   property var newListId: listFilter
+  // The next task's icon (an Icons.js key), "" for none.
+  property string newIcon: ""
   // The open task loaded into the field, or null while adding. The new*
   // properties then show its values; what the add form held waits in
   // addDraft until the edit ends.
@@ -131,10 +134,11 @@ Item {
     var rule = root.newRepeat ? Repeat.ruleFor(root.newRepeat, root.day, root.newWeekdays) : ""
     // A list deleted since it was picked leaves the task in none.
     var listId = root.listById(root.newListId) ? root.newListId : null
-    TaskStore.create(root.db, title, root.day, root.newImportant, rule, root.newTime, root.newReminders, listId)
+    TaskStore.create(root.db, title, root.day, root.newImportant, rule, root.newTime, root.newReminders, listId, root.newIcon)
     input.text = ""
-    // A repeat, time and reminder are deliberate choices per task; the next
-    // one starts without them.
+    // A repeat, time, reminder and icon are deliberate choices per task; the
+    // next one starts without them.
+    root.newIcon = ""
     root.newRepeat = ""
     root.newWeekdays = []
     root.newTime = ""
@@ -173,7 +177,7 @@ Item {
     if (task.done || root.isEditing(task)) return
     root.closeMenus()
     if (root.editTask === null)
-      root.addDraft = { important: root.newImportant, time: root.newTime, reminders: root.newReminders, repeat: root.newRepeat, weekdays: root.newWeekdays, listId: root.newListId, text: input.text }
+      root.addDraft = { important: root.newImportant, time: root.newTime, reminders: root.newReminders, repeat: root.newRepeat, weekdays: root.newWeekdays, listId: root.newListId, icon: root.newIcon, text: input.text }
     var rule = task.repeat ? Repeat.parse(task.repeat) : null
     root.editTask = task
     root.newImportant = task.important
@@ -182,6 +186,7 @@ Item {
     root.newRepeat = rule ? rule.kind : ""
     root.newWeekdays = rule && rule.weekdays ? rule.weekdays : []
     root.newListId = task.listId
+    root.newIcon = task.icon
     input.text = task.title
     input.forceActiveFocus()
   }
@@ -197,6 +202,7 @@ Item {
     root.newRepeat = draft.repeat
     root.newWeekdays = draft.weekdays
     root.newListId = draft.listId
+    root.newIcon = draft.icon
     input.text = draft.text
     if (root.keepTaskId) refreshLater.restart()
   }
@@ -215,10 +221,12 @@ Item {
     root.saveEdit({ repeat: root.newRepeat ? Repeat.ruleFor(root.newRepeat, root.editTask ? root.editTask.day : root.day, root.newWeekdays) : "" })
   }
 
-  // Esc in the field: leaves an edit (the typed title goes), else clears the
-  // text, else hands the keyboard back to the calendar.
+  // Esc in the field: closes the icon grid (the typed title stays), else
+  // leaves an edit (the typed title goes), else clears the text, else hands
+  // the keyboard back to the calendar.
   function cancelInput() {
-    if (root.editTask !== null) root.stopEdit()
+    if (iconMenu.visible) root.closeMenus()
+    else if (root.editTask !== null) root.stopEdit()
     else if (input.text !== "") input.text = ""
     else root.leaveRequested()
   }
@@ -249,7 +257,7 @@ Item {
   // it ends the edit.
   function pressedAt(x, y) {
     if (root.editTask === null) return
-    var keep = [formRow, timeMenu, remindMenu, repeatMenu, menu, listMenu, root.editRow]
+    var keep = [formRow, timeMenu, remindMenu, repeatMenu, menu, listMenu, iconMenu, root.editRow]
     for (var i = 0; i < keep.length; i++) if (root.inside(keep[i], x, y)) return
     root.commitEdit(true)
   }
@@ -405,6 +413,21 @@ Item {
     listMenu.visible = false
   }
 
+  // The icon grid: the next task's icon, or the edited one's at once.
+  function openIconMenu() {
+    root.closeMenus()
+    iconMenu.anchorPoint = input.mapToItem(root, 0, input.height + Style.space(4))
+    iconMenu.visible = true
+    // The field holds the keyboard, so Esc reaches it and closes the grid.
+    input.forceActiveFocus()
+  }
+
+  function pickIcon(key) {
+    root.newIcon = key
+    root.saveEdit({ icon: key })
+    iconMenu.visible = false
+  }
+
   // A deleted list can no longer take the next task.
   onListsChanged: {
     if (root.newListId !== null && !root.listById(root.newListId)) root.newListId = null
@@ -444,6 +467,7 @@ Item {
     repeatMenu.visible = false
     remindMenu.visible = false
     listMenu.visible = false
+    iconMenu.visible = false
     // Back to the title field, which is where a task is being typed.
     if (timeMenu.visible) input.forceActiveFocus()
     timeMenu.visible = false
@@ -554,13 +578,29 @@ Item {
       }
     }
 
+    // The task's icon, in the title's color and fading with it; none leaves
+    // no gap.
+    Text {
+      id: rowIcon
+      objectName: "taskIcon"
+      visible: text !== ""
+      anchors.left: box.right
+      anchors.leftMargin: Style.space(12)
+      anchors.verticalCenter: parent.verticalCenter
+      text: Icons.glyph(row.task.icon)
+      color: title.color
+      opacity: title.opacity
+      font.family: root.fontFamily
+      font.pixelSize: Style.font.iconLarge
+    }
+
     // Struck through means done; Won't Do is not struck, only fainter, so
     // the two read apart at a glance.
     Text {
       id: title
       objectName: "taskTitle"
-      anchors.left: box.right
-      anchors.leftMargin: Style.space(12)
+      anchors.left: rowIcon.visible ? rowIcon.right : box.right
+      anchors.leftMargin: Style.space(rowIcon.visible ? 8 : 12)
       anchors.verticalCenter: parent.verticalCenter
       // As wide as the title, up to the room left before the star and the
       // trailing icons, so the star sits right after it.
@@ -706,10 +746,41 @@ Item {
         maximumLength: TaskStore.MAX_TITLE
         foreground: root.foreground
         font.family: root.fontFamily
+        // Room for the icon slot at the start of the field.
+        leftPadding: iconSlot.x + iconSlot.width + Style.space(8)
         onAccepted: root.accept(input.text)
         Keys.onEscapePressed: function(event) {
           root.cancelInput()
           event.accepted = true
+        }
+
+        // The next (or edited) task's icon, or a faint face to pick one.
+        Rectangle {
+          id: iconSlot
+          objectName: "iconSlot"
+          x: Style.space(4)
+          anchors.verticalCenter: parent.verticalCenter
+          height: parent.height - Style.space(8)
+          width: height
+          radius: Style.cornerRadius
+          color: root.newIcon !== "" ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.14)
+            : slotMouse.containsMouse ? Style.hoverFillFor(root.foreground, Commons.Color.accent) : "transparent"
+
+          Text {
+            anchors.centerIn: parent
+            text: root.newIcon !== "" ? Icons.glyph(root.newIcon) : "\u{F01F2}"
+            color: root.newIcon !== "" ? root.foreground : root.dimmed
+            font.family: root.fontFamily
+            font.pixelSize: Style.font.iconLarge
+          }
+
+          MouseArea {
+            id: slotMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: root.openIconMenu()
+          }
         }
       }
 
@@ -1013,10 +1084,24 @@ Item {
   // Clicking anywhere else closes the menus.
   MouseArea {
     anchors.fill: parent
-    visible: menu.visible || repeatMenu.visible || timeMenu.visible || remindMenu.visible || listMenu.visible
+    visible: menu.visible || repeatMenu.visible || timeMenu.visible || remindMenu.visible || listMenu.visible || iconMenu.visible
     z: 9
     acceptedButtons: Qt.AllButtons
     onPressed: root.closeMenus()
+  }
+
+  IconPicker {
+    id: iconMenu
+    objectName: "iconMenu"
+    property point anchorPoint: Qt.point(0, 0)
+    visible: false
+    z: 10
+    x: Math.max(0, Math.min(anchorPoint.x, root.width - width))
+    y: Math.max(0, Math.min(anchorPoint.y, root.height - height))
+    selected: root.newIcon
+    foreground: root.foreground
+    fontFamily: root.fontFamily
+    onPicked: key => root.pickIcon(key)
   }
 
   Rectangle {
