@@ -178,8 +178,12 @@ Panel {
     root.goToToday()
     root.taskRevision++
     root.loadListPrefs()
-    listRail.reset()
+    root.reopened()
   }
+
+  // The panel reopened; the list rail (inside content, out of reach here)
+  // drops a menu or a name left open.
+  signal reopened()
 
   // The same catch-up for the calendar's own clock, which is how today moves
   // after a sleep that crossed midnight. Its onDateChanged keeps a browsed
@@ -367,6 +371,9 @@ Panel {
         target: root
         function onOpenedChanged() {
           if (!root.opened) taskColumn.commitEdit()
+        }
+        function onReopened() {
+          listRail.reset()
         }
       }
 
