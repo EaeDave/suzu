@@ -313,6 +313,27 @@ Panel {
         else if (t === "w" || t === "W") root.toggleWeekStart()
       }
 
+      // A click anywhere outside the task being edited saves it and ends the
+      // edit; the click itself still reaches what is under it. Closing the
+      // panel saves it too.
+      MouseArea {
+        anchors.fill: parent
+        z: 100
+        acceptedButtons: Qt.LeftButton
+        onPressed: function(mouse) {
+          var point = mapToItem(taskColumn, mouse.x, mouse.y)
+          taskColumn.pressedAt(point.x, point.y)
+          mouse.accepted = false
+        }
+      }
+
+      Connections {
+        target: root
+        function onOpenedChanged() {
+          if (!root.opened) taskColumn.commitEdit()
+        }
+      }
+
       Flickable {
         id: calendarScroll
         anchors.fill: parent

@@ -40,6 +40,12 @@ ShellRoot {
     return null
   }
 
+  function input() {
+    var field = findChild(column, "taskInput")
+    if (!field) fail("task field not found")
+    return field
+  }
+
   function timeInput() {
     var field = findChild(column, "timeInput")
     if (!field) fail("time field not found")
@@ -170,6 +176,89 @@ ShellRoot {
       var wake = column.tasks.open.filter(function(t) { return t.title === "Acordar" })[0]
       expect(wake && wake.time === "07:45" && wake.reminders.join(",") === "0,10", "the task is saved with its time and reminders")
       expect(column.newTime === "" && column.newReminders.length === 0, "the next task starts without them")
+      // A task's own menu: Won't do, Delete; no priorities and no Edit.
+      column.openMenu(wake, column, 10, 10)
+    },
+    function() {
+      var menu = menuItem()
+      var shown = []
+      for (var i = 0; i < menu.children[0].children.length; i++) {
+        var item = menu.children[0].children[i]
+        if (item.visible && item.text !== undefined) shown.push(item.text)
+        else if (item.visible && item.height > 0) shown.push("priority")
+      }
+      expect(shown.join("|") === "Won't do|Delete", "an open task's menu: " + shown.join("|"))
+      menuItem().visible = false
+      // Something half typed for a new task waits while another is edited.
+      root.input().text = "Rascunho"
+      column.newPriority = 1
+      column.startEdit(column.tasks.open.filter(function(t) { return t.title === "Acordar" })[0])
+    },
+    function() {
+      var wake = column.editTask
+      expect(wake && wake.title === "Acordar", "a click loads the task")
+      expect(root.input().text === "Acordar" && column.newTime === "07:45" && column.newReminders.join(",") === "0,10" && column.newPriority === 0, "the field shows its values")
+      // Menus save right away and keep the edit and the menu open.
+      column.toggleRemind(30)
+      column.pickPriority(3)
+      menuItem("repeatMenu").visible = true
+      column.pickRepeat("weekly")
+    },
+    function() {
+      var saved = TaskStore.find(root.db, column.editTask.id)
+      expect(column.editTask !== null, "the edit survives its own saves")
+      expect(saved.reminders.join(",") === "0,10,30" && saved.priority === 3 && saved.repeat === "weekly:2", "picks are saved at once: " + JSON.stringify(saved))
+      expect(menuItem("repeatMenu").visible, "the weekly menu stays open to pick days")
+      column.toggleWeekday(4)
+      root.input().text = "Acordar cedo"
+      column.accept(root.input().text)
+    },
+    function() {
+      var saved = TaskStore.find(root.db, column.tasks.open.concat(TaskStore.listDay(root.db, "2026-12-17", "2026-12-15").open).filter(function(t) { return t.title === "Acordar cedo" })[0].id)
+      expect(saved.repeat === "weekly:2,4", "a weekday pick is saved: " + saved.repeat)
+      expect(column.editTask === null, "Enter saves the title and leaves the edit")
+      expect(root.input().text === "Rascunho" && column.newPriority === 1 && column.newTime === "", "the half-typed new task comes back")
+      // Esc drops a typed title; menus already saved stay.
+      column.startEdit(saved)
+    },
+    function() {
+      root.input().text = "Não salvar"
+      column.setTime("06:00")
+      column.cancelInput()
+      var kept = TaskStore.find(root.db, column.tasks.open.filter(function(t) { return t.title === "Acordar cedo" })[0].id)
+      expect(kept.title === "Acordar cedo" && kept.time === "06:00", "Esc undoes only the title: " + JSON.stringify(kept))
+      // A done task does not open; a change from elsewhere ends the edit.
+      column.startEdit(column.tasks.done[0])
+      expect(column.editTask === null, "a done task is not edited")
+      column.startEdit(kept)
+      root.revision++
+    },
+    function() {
+      expect(column.editTask === null && root.input().text === "Rascunho", "reopening the panel ends the edit")
+      column.startEdit(column.tasks.open.filter(function(t) { return t.title === "Acordar cedo" })[0])
+    },
+    function() {
+      // A click on the field, its buttons or the edited row keeps the edit
+      // and what is typed.
+      root.input().text = "Acordar às 6"
+      var field = root.input().mapToItem(column, 5, 5)
+      column.pressedAt(field.x, field.y)
+      var row = column.editRow.mapToItem(column, 40, 5)
+      column.pressedAt(row.x, row.y)
+      column.startEdit(column.editTask)
+      expect(column.editTask !== null && root.input().text === "Acordar às 6", "clicks on the field and the edited row keep the edit")
+      // Anywhere else saves the typed title and leaves.
+      column.pressedAt(column.width - 5, column.height - 5)
+    },
+    function() {
+      expect(column.editTask === null && root.input().text === "Rascunho", "a click elsewhere leaves the edit")
+      var saved = column.tasks.open.filter(function(t) { return t.title === "Acordar às 6" })
+      expect(saved.length === 1, "and saves the typed title")
+      // A blank title is not saved: the old one stays.
+      column.startEdit(saved[0])
+      root.input().text = "   "
+      column.commitEdit()
+      expect(column.tasks.open.filter(function(t) { return t.title === "Acordar às 6" }).length === 1 && column.editTask === null, "a blank title keeps the old one")
       console.log("task-column-test: ok")
       Qt.quit()
     }

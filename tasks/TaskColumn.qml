@@ -13,6 +13,9 @@ import "Repeat.js" as Repeat
 // or reopens it, or deletes it after a confirmation. The repeat button makes
 // the next task repeat; a repeating task shows only on its next date. The time
 // and reminder buttons give the next task an HH:MM and a warning before it.
+// Clicking an open task loads it into the field: the menus
+// then change that task as soon as something is picked, Enter saves the
+// title and Esc drops the typed title and leaves.
 Item {
   id: root
 
@@ -60,6 +63,16 @@ Item {
   // ascending, at most TaskStore.MAX_REMINDERS (empty needs no time).
   property string newTime: ""
   property var newReminders: []
+  // The open task loaded into the field, or null while adding. The new*
+  // properties then show its values; what the add form held waits in
+  // addDraft until the edit ends.
+  property var editTask: null
+  property var addDraft: null
+  // Set by an edit's own save, so the revision it bumps keeps the edit and
+  // its menus open; any other change ends the edit.
+  property bool ownChange: false
+  // The list row of the task being edited, for telling a click on it apart.
+  property Item editRow: null
 
   Commons.Translations { id: strings; directory: Qt.resolvedUrl("../i18n") }
 
@@ -92,6 +105,98 @@ Item {
   function toggle(task) {
     TaskStore.setDone(root.db, task.id, !task.done)
     root.edited()
+  }
+
+  function isEditing(task) {
+    return root.editTask !== null && root.editTask.id === task.id
+  }
+
+  // A closed task is history: it opens for editing only after Reopen.
+  function startEdit(task) {
+    // Clicking the row being edited keeps what is typed.
+    if (task.done || root.isEditing(task)) return
+    root.closeMenus()
+    if (root.editTask === null)
+      root.addDraft = { priority: root.newPriority, time: root.newTime, reminders: root.newReminders, repeat: root.newRepeat, weekdays: root.newWeekdays, text: input.text }
+    var rule = task.repeat ? Repeat.parse(task.repeat) : null
+    root.editTask = task
+    root.newPriority = task.priority
+    root.newTime = task.time
+    root.newReminders = task.reminders.slice()
+    root.newRepeat = rule ? rule.kind : ""
+    root.newWeekdays = rule && rule.weekdays ? rule.weekdays : []
+    input.text = task.title
+    input.forceActiveFocus()
+  }
+
+  function stopEdit() {
+    if (root.editTask === null) return
+    var draft = root.addDraft
+    root.editTask = null
+    root.addDraft = null
+    root.newPriority = draft.priority
+    root.newTime = draft.time
+    root.newReminders = draft.reminders
+    root.newRepeat = draft.repeat
+    root.newWeekdays = draft.weekdays
+    input.text = draft.text
+  }
+
+  // Saves fields of the task being edited; nothing while adding.
+  function saveEdit(fields) {
+    if (root.editTask === null) return
+    TaskStore.update(root.db, root.editTask.id, fields)
+    // A new repeat can move it to another day; later rules count from there.
+    root.editTask = TaskStore.find(root.db, root.editTask.id)
+    root.ownChange = true
+    root.edited()
+  }
+
+  function saveRepeat() {
+    root.saveEdit({ repeat: root.newRepeat ? Repeat.ruleFor(root.newRepeat, root.editTask ? root.editTask.day : root.day, root.newWeekdays) : "" })
+  }
+
+  // Esc in the field: leaves an edit (the typed title goes), else clears the
+  // text, else hands the keyboard back to the calendar.
+  function cancelInput() {
+    if (root.editTask !== null) root.stopEdit()
+    else if (input.text !== "") input.text = ""
+    else root.leaveRequested()
+  }
+
+  // Leaving an edit by clicking away saves the typed title (a blank one keeps
+  // the old title), as TickTick does; only Esc drops it.
+  function commitEdit() {
+    if (root.editTask === null) return
+    if (input.text.trim() !== "" && input.text !== root.editTask.title) root.saveEdit({ title: input.text })
+    root.stopEdit()
+  }
+
+  function inside(item, x, y) {
+    if (!item || !item.visible) return false
+    var p = item.mapFromItem(root, x, y)
+    return p.x >= 0 && p.y >= 0 && p.x < item.width && p.y < item.height
+  }
+
+  // A press at (x, y) in this column's coordinates, from anywhere in the
+  // panel: outside the field, its buttons, their menus and the edited row,
+  // it ends the edit.
+  function pressedAt(x, y) {
+    if (root.editTask === null) return
+    var keep = [formRow, timeMenu, remindMenu, repeatMenu, menu, root.editRow]
+    for (var i = 0; i < keep.length; i++) if (root.inside(keep[i], x, y)) return
+    root.commitEdit()
+  }
+
+  // Enter: adds a task, or saves the edited title and leaves the edit.
+  function accept(text) {
+    if (root.editTask === null) {
+      root.add(text)
+      return
+    }
+    if (text.trim() === "") return
+    root.saveEdit({ title: text })
+    root.stopEdit()
   }
 
   function repeatKindLabel(kind) {
@@ -129,6 +234,7 @@ Item {
     root.newTime = time
     if (time === "") root.newReminders = []
     else if (root.newReminders.length === 0) root.newReminders = [0]
+    root.saveEdit({ time: root.newTime, reminders: root.newReminders })
   }
 
   function openTimeMenu() {
@@ -158,19 +264,25 @@ Item {
     var at = list.indexOf(offset)
     if (at !== -1) list.splice(at, 1)
     else if (list.length < TaskStore.MAX_REMINDERS) list.push(offset)
+    else return
     root.newReminders = list.sort(function(a, b) { return a - b })
+    root.saveEdit({ reminders: root.newReminders })
   }
 
   function clearReminders() {
     root.newReminders = []
+    root.saveEdit({ reminders: [] })
     root.closeMenus()
   }
 
   function pickRepeat(kind) {
-    // Weekly always starts on the selected day's weekday, never on a stale pick.
-    if (kind === "weekly" && root.newRepeat !== "weekly") root.newWeekdays = [root.dateOf(root.day).getDay()]
+    var same = kind === root.newRepeat
+    // Weekly always starts on the task's weekday, never on a stale pick.
+    if (kind === "weekly" && !same) root.newWeekdays = [root.dateOf(root.editTask ? root.editTask.day : root.day).getDay()]
     root.newRepeat = kind
     if (kind !== "weekly") repeatMenu.visible = false
+    // The same kind again keeps the rule (a monthly on the 31st stays on it).
+    if (!same) root.saveRepeat()
   }
 
   // The last weekday stays on: a weekly repeat needs at least one.
@@ -179,7 +291,9 @@ Item {
     var at = days.indexOf(weekday)
     if (at === -1) days.push(weekday)
     else if (days.length > 1) days.splice(at, 1)
+    else return
     root.newWeekdays = days
+    root.saveRepeat()
   }
 
   function openMenu(task, anchor, px, py) {
@@ -188,13 +302,10 @@ Item {
     menu.visible = true
   }
 
+  // The flag button's menu: the next task's priority, or the edited one's.
   function pickPriority(priority) {
-    if (root.menuTask) {
-      TaskStore.setPriority(root.db, root.menuTask.id, priority)
-      root.edited()
-    } else {
-      root.newPriority = priority
-    }
+    root.newPriority = priority
+    root.saveEdit({ priority: priority })
     menu.visible = false
   }
 
@@ -238,14 +349,21 @@ Item {
   // The repeat being set up belongs to the day it was picked on.
   onDayChanged: {
     closeMenus()
+    stopEdit()
     root.deleteTask = null
     root.newRepeat = ""
     root.newWeekdays = []
   }
-  // Reopening the panel bumps the revision, so a menu or a confirmation left
-  // open goes away too; a stale confirmation would keep the keyboard blocked.
+  // Reopening the panel bumps the revision, so a menu, a confirmation or an
+  // edit left open goes away too; a stale confirmation would keep the
+  // keyboard blocked. An edit's own save keeps all of them.
   onRevisionChanged: {
+    if (root.ownChange) {
+      root.ownChange = false
+      return
+    }
     closeMenus()
+    stopEdit()
     root.deleteTask = null
   }
 
@@ -262,6 +380,9 @@ Item {
     required property var modelData
     readonly property var task: modelData
     property bool overdue: false
+    readonly property bool editingThis: root.isEditing(task)
+    onEditingThisChanged: if (editingThis) root.editRow = row
+    Component.onCompleted: if (editingThis) root.editRow = row
 
     width: parent ? parent.width : 0
     height: Style.space(30)
@@ -271,15 +392,30 @@ Item {
       anchors.leftMargin: -Style.space(4)
       anchors.rightMargin: -Style.space(4)
       radius: Style.cornerRadius
-      color: rowMouse.containsMouse ? Style.hoverFillFor(root.foreground, Commons.Color.accent) : "transparent"
+      // A light accent tint and a bar on the left mark the task being edited.
+      color: row.editingThis ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.12)
+        : rowMouse.containsMouse ? Style.hoverFillFor(root.foreground, Commons.Color.accent) : "transparent"
+
+      Rectangle {
+        visible: row.editingThis
+        width: Style.space(3)
+        height: parent.height
+        radius: width / 2
+        color: Commons.Color.accent
+      }
     }
 
+    // Left click edits an open task; right click opens its menu.
     MouseArea {
       id: rowMouse
       anchors.fill: parent
       hoverEnabled: true
-      acceptedButtons: Qt.RightButton
-      onClicked: function(mouse) { root.openMenu(row.task, row, mouse.x, mouse.y) }
+      acceptedButtons: Qt.LeftButton | Qt.RightButton
+      cursorShape: row.task.done ? Qt.ArrowCursor : Qt.PointingHandCursor
+      onClicked: function(mouse) {
+        if (mouse.button === Qt.RightButton) root.openMenu(row.task, row, mouse.x, mouse.y)
+        else root.startEdit(row.task)
+      }
     }
 
     Rectangle {
@@ -411,21 +547,22 @@ Item {
     }
 
     Row {
+      id: formRow
       width: parent.width
       spacing: Style.space(6)
 
       TextField {
         id: input
+        objectName: "taskInput"
         width: parent.width - timeButton.width - remindButton.width - repeatButton.width - priorityButton.width - parent.spacing * 4
         anchors.verticalCenter: parent.verticalCenter
         placeholderText: strings.t("addTask")
         maximumLength: TaskStore.MAX_TITLE
         foreground: root.foreground
         font.family: root.fontFamily
-        onAccepted: root.add(input.text)
+        onAccepted: root.accept(input.text)
         Keys.onEscapePressed: function(event) {
-          if (input.text !== "") input.text = ""
-          else root.leaveRequested()
+          root.cancelInput()
           event.accepted = true
         }
       }
@@ -486,7 +623,7 @@ Item {
       }
     }
 
-    // What the next task will have, so the choices are visible while typing.
+    // What the next (or edited) task has, so the choices are visible while typing.
     Text {
       visible: root.newTime !== "" || root.newRepeat !== ""
       width: parent.width
@@ -500,6 +637,17 @@ Item {
       color: Commons.Color.accent
       font.family: root.fontFamily
       font.pixelSize: Style.font.bodySmall
+    }
+
+    Text {
+      visible: root.editTask !== null
+      width: parent.width
+      textFormat: Text.PlainText
+      text: strings.t("editHint")
+      elide: Text.ElideRight
+      color: root.dimmed
+      font.family: root.fontFamily
+      font.pixelSize: Style.font.caption
     }
 
     Flickable {
@@ -815,21 +963,23 @@ Item {
     border.width: Style.spacing.hairline
     border.color: Style.normalBorderFor(root.foreground, Commons.Color.accent)
 
-    readonly property int currentPriority: root.menuTask ? root.menuTask.priority : root.newPriority
-
     Column {
       id: menuColumn
       anchors.fill: parent
       anchors.margins: Style.space(4)
 
+      // Priority lives on the flag button only (for the next or the edited
+      // task); a task's own menu holds Won't do or Reopen, and Delete.
+      // Editing is a click on the task.
       Repeater {
         model: [3, 2, 1, 0]
 
         Rectangle {
           id: priorityRow
           required property int modelData
+          visible: root.menuTask === null
           width: parent.width
-          height: Style.spacing.popupRowHeight
+          height: visible ? Style.spacing.popupRowHeight : 0
           radius: Style.cornerRadius
           color: priorityMouse.containsMouse ? Style.hoverFill : "transparent"
 
@@ -858,7 +1008,7 @@ Item {
           }
 
           Text {
-            visible: menu.currentPriority === priorityRow.modelData
+            visible: root.newPriority === priorityRow.modelData
             anchors.right: parent.right
             anchors.rightMargin: Style.space(8)
             anchors.verticalCenter: parent.verticalCenter
@@ -875,21 +1025,6 @@ Item {
             cursorShape: Qt.PointingHandCursor
             onClicked: root.pickPriority(priorityRow.modelData)
           }
-        }
-      }
-
-      Rectangle {
-        visible: root.menuTask !== null
-        width: parent.width
-        height: visible ? Style.space(9) : 0
-        color: "transparent"
-
-        Rectangle {
-          anchors.verticalCenter: parent.verticalCenter
-          width: parent.width
-          height: Style.spacing.hairline
-          color: root.foreground
-          opacity: 0.1
         }
       }
 

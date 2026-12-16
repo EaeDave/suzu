@@ -102,6 +102,16 @@ ShellRoot {
     notes = tick(clock, "2027-03-13", "09:00")
     expect(JSON.stringify(notes) === JSON.stringify([["Depois da troca", "09:00 · tomorrow"]]), "1 day before keeps the clock time across DST: " + JSON.stringify(notes))
 
+    // Editing the time: the new one warns, an earlier one already past and
+    // the old one stay quiet.
+    var moved = TaskStore.create(db, "Mudou de hora", day, 0, "", "23:00", [0], made)
+    TaskStore.update(db, moved, { time: "22:00" }, iso(day, "22:35"))
+    expect(tick(clock, day, "22:36").length === 0, "a time moved to one already past does not warn")
+    TaskStore.update(db, moved, { time: "23:30" }, iso(day, "22:40"))
+    expect(tick(clock, day, "23:00").length === 0, "the old time does not warn")
+    notes = tick(clock, day, "23:30")
+    expect(JSON.stringify(notes) === JSON.stringify([["Mudou de hora", "23:30 · now"]]), "the new time warns: " + JSON.stringify(notes))
+
     // An overdue daily task checked late moves to a day already past: its
     // reminders there stay quiet.
     var daily = TaskStore.create(db, "Água", "2026-12-16", 0, "daily", "07:00", [0], iso("2026-12-15", "08:00"))
