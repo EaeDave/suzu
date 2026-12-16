@@ -12,7 +12,10 @@ ShellRoot {
   readonly property var db: TaskStore.open("suzu-column-test")
   property int stepIndex: 0
 
+  property bool failed: false
+
   function fail(message) {
+    root.failed = true
     console.log("task-column-test: FAIL " + message)
     Qt.quit()
     throw new Error(message)
@@ -191,6 +194,15 @@ ShellRoot {
     running: true
     repeat: true
     interval: 50
-    onTriggered: root.steps[root.stepIndex++]()
+    // A step that throws (a TypeError, say) fails the test too; the steps
+    // after it would only run on a broken state.
+    onTriggered: {
+      if (root.failed) return
+      try {
+        root.steps[root.stepIndex++]()
+      } catch (e) {
+        if (!root.failed) root.fail("step " + (root.stepIndex - 1) + " threw: " + e)
+      }
+    }
   }
 }
