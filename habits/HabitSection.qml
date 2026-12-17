@@ -65,13 +65,13 @@ Column {
     return habit.unit !== "" ? text + " " + habit.unit : text
   }
 
-  // + adds a step; on a "once" habit it marks it done or not.
+  // + adds a step; on a "once" habit it marks it done or not. Every step up
+  // plays the complete sound; taking one back plays Won't do's.
   function press(habit) {
-    var wasDone = habit.done
-    if (habit.mode === "once") HabitStore.setAmount(root.db, habit.id, root.day, habit.done ? 0 : 1)
+    var undo = habit.mode === "once" && habit.done
+    if (habit.mode === "once") HabitStore.setAmount(root.db, habit.id, root.day, undo ? 0 : 1)
     else HabitStore.add(root.db, habit.id, root.day, habit.step)
-    var after = HabitStore.forDay(root.db, root.day).filter(function(h) { return h.id === habit.id })[0]
-    if (!wasDone && after && after.done) sfx.play("complete")
+    sfx.play(undo ? "wont-do" : "complete")
     root.edited()
   }
 
@@ -80,6 +80,7 @@ Column {
     root.closeMenu()
     if (habit.mode === "once") HabitStore.setAmount(root.db, habit.id, root.day, 0)
     else HabitStore.add(root.db, habit.id, root.day, -habit.step)
+    sfx.play("wont-do")
     root.edited()
   }
 
@@ -87,6 +88,7 @@ Column {
   function applyAmount(text) {
     var value = Number(String(text).replace(",", "."))
     if (String(text).trim() === "" || !isFinite(value) || value < 0 || value > HabitStore.MAX_GOAL) return false
+    if (value !== root.menuHabit.amount) sfx.play(value > root.menuHabit.amount ? "complete" : "wont-do")
     HabitStore.setAmount(root.db, root.menuHabit.id, root.day, value)
     root.closeMenu()
     root.edited()

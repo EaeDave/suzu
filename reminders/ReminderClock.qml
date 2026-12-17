@@ -37,6 +37,8 @@ Item {
   // The arguments of each notification, just before it is sent.
   signal sent(var args)
   signal chimed()
+  // A sound played for a step from a notice's button.
+  signal stepSounded(string name)
 
   Commons.Translations { id: strings; directory: Qt.resolvedUrl("../i18n") }
 
@@ -89,11 +91,15 @@ Item {
 
   // A notice for a habit, new or replacing `replaceId`; -p prints its id
   // (a replaced notice that already closed comes back under a new one).
-  // While the goal is not met, a button adds a step through the clock's IPC;
-  // its words are fixed, the habit's text never reaches a command.
-  function habitArgs(habit, body, replaceId, day) {
+  // A reminder is `sticky`: it waits for the step or ✕, as fetching the water
+  // takes longer than a notice stays; the update after a step confirms and
+  // leaves on its own. While the goal is not met, a button adds a step through
+  // the clock's IPC; its words are fixed, the habit's text never reaches a
+  // command.
+  function habitArgs(habit, body, replaceId, day, sticky) {
     var args = [root.omarchyPath + "/bin/omarchy-notification-send", "-p"]
     if (replaceId > 0) args.push("-r", String(replaceId))
+    if (sticky) args.push("--sticky")
     args.push("-g", Icons.glyph(habit.icon) || "\u{F08C9}", "-u", "normal", "--app-name", "Suzu", Reminders.safeHeadline(habit.title), body)
     if (!habit.done) {
       var label = habit.mode === "once" ? strings.t("habitDoneAction")
@@ -142,8 +148,24 @@ Item {
   // Returns false when the habit is not on that day.
   function stepHabit(id, day) {
     var dayKey = /^\d{4}-\d{2}-\d{2}$/.test(String(day)) ? String(day) : root.dayKeyOf(root.now())
+    var before = HabitStore.forDay(root.db, dayKey).filter(function(h) { return h.id === Number(id) })[0]
+    if (!before) return false
+    // shortcut: a sticky notice is not told when the panel meets the goal, so
+    // its button can be stale; clicking it then only shows the true progress
+    // (no step, no sound). Refresh it from the panel if this bites.
+    if (before.done) {
+      root.sendHabit(root.habitArgs(before, root.habitProgress(before), HabitStore.lastNotificationId(root.db, before.id, dayKey, Reminders.SESSION), dayKey), before.id, dayKey, "")
+      return true
+    }
     var habit = HabitStore.step(root.db, id, dayKey)
     if (!habit) return false
+    // The same sound as + in the panel, under the same settings: the click
+    // is yours, so it plays like the panel's, Do Not Disturb or not.
+    if (ListStore.pref(root.db, "sound.on", true) !== false) {
+      var volume = Number(ListStore.pref(root.db, "sound.volume", 100)) / 100
+      root.stepSounded("complete")
+      Quickshell.execDetached(sfx.command("complete", volume))
+    }
     var notice = HabitStore.lastNotificationId(root.db, habit.id, dayKey, Reminders.SESSION)
     root.sendHabit(root.habitArgs(habit, root.habitProgress(habit), notice, dayKey), habit.id, dayKey, "")
     return true
@@ -167,7 +189,7 @@ Item {
     habitNotices.forEach(function(entry) {
       var progress = root.habitProgress(entry.habit)
       var last = HabitStore.lastNotificationId(root.db, entry.habit.id, today, Reminders.SESSION)
-      root.sendHabit(root.habitArgs(entry.habit, entry.latest + (progress !== "" ? " · " + progress : ""), last, today), entry.habit.id, today, entry.latest)
+      root.sendHabit(root.habitArgs(entry.habit, entry.latest + (progress !== "" ? " · " + progress : ""), last, today, true), entry.habit.id, today, entry.latest)
     })
     if (!missed) {
       due.forEach(function(entry) { root.notice(entry, nowMs) })
