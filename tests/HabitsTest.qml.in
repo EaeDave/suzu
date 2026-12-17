@@ -1,0 +1,132 @@
+import QtQuick
+import Quickshell
+import "file://@ROOT@/tasks/TaskStore.js" as TaskStore
+import "file://@ROOT@/habits/HabitStore.js" as HabitStore
+
+// The habit store: what a habit accepts, which days it falls on, logging a
+// day, the goal each day keeps, archiving and deleting.
+ShellRoot {
+  id: root
+
+  function fail(message) {
+    console.log("habits-test: FAIL " + message)
+    Qt.quit()
+    throw new Error(message)
+  }
+
+  function expect(condition, message) {
+    if (!condition) fail(message)
+  }
+
+  function expectThrows(fn, fragment, message) {
+    try { fn() } catch (e) {
+      expect(String(e.message).indexOf(fragment) !== -1, message + ": wrong error " + e.message)
+      return
+    }
+    fail(message + ": did not throw")
+  }
+
+  function titles(rows) {
+    return rows.map(function(row) { return row.title }).join("|")
+  }
+
+  function water(extra) {
+    var fields = { title: "Beber água", icon: "water", mode: "goal", goal: 12, unit: "copos", step: 1, days: [0, 1, 2, 3, 4, 5, 6] }
+    for (var key in extra) fields[key] = extra[key]
+    return fields
+  }
+
+  Timer {
+    running: true
+    interval: 0
+    onTriggered: root.run()
+  }
+
+  function run() {
+    var db = TaskStore.open("suzu-habits-test")
+    var made = "2026-12-10"
+    var today = "2026-12-15" // a Tuesday
+
+    // Input at the boundary.
+    expectThrows(function() { HabitStore.create(db, water({ title: "  " }), made) }, "title is empty", "blank title")
+    expectThrows(function() { HabitStore.create(db, water({ mode: "twice" }), made) }, "mode", "unknown mode")
+    expectThrows(function() { HabitStore.create(db, water({ days: [] }), made) }, "days", "no day")
+    expectThrows(function() { HabitStore.create(db, water({ days: [1, 1] }), made) }, "days", "a day twice")
+    expectThrows(function() { HabitStore.create(db, water({ days: [7] }), made) }, "days", "no weekday 7")
+    expectThrows(function() { HabitStore.create(db, water({ goal: 0 }), made) }, "goal", "goal must be above 0")
+    expectThrows(function() { HabitStore.create(db, water({ goal: "abc" }), made) }, "goal", "goal must be a number")
+    expectThrows(function() { HabitStore.create(db, water({ step: 13 }), made) }, "step", "step up to the goal")
+    expectThrows(function() { HabitStore.create(db, water({ unit: new Array(18).join("x") }), made) }, "unit", "long unit")
+    expectThrows(function() { HabitStore.create(db, water({ icon: "rocket" }), made) }, "icon", "unknown icon")
+    expectThrows(function() { HabitStore.create(db, water(), "15/12/2026") }, "YYYY-MM-DD", "bad start day")
+
+    var waterId = HabitStore.create(db, water({ title: "  Beber   água " }), made)
+    var vitaminId = HabitStore.create(db, { title: "Vitamina D", icon: "pill", mode: "once", goal: 99, unit: "x", step: 5, days: [0, 1, 2, 3, 4, 5, 6] }, made)
+    var gymId = HabitStore.create(db, { title: "<b>Academia</b>", icon: "", mode: "once", days: [5, 1, 3] }, made)
+
+    var vitamin = HabitStore.habit(db, vitaminId)
+    expect(vitamin.goal === 1 && vitamin.step === 1 && vitamin.unit === "", "a once habit has goal and step 1 and no unit")
+    expect(HabitStore.habit(db, gymId).days.join() === "1,3,5", "days are stored in order")
+    expect(HabitStore.habit(db, waterId).title === "Beber água", "the title is trimmed and its spaces squeezed")
+
+    // Which days a habit falls on.
+    expect(titles(HabitStore.forDay(db, today)) === "Beber água|Vitamina D", "Tuesday leaves out the Mon/Wed/Fri habit: " + titles(HabitStore.forDay(db, today)))
+    expect(titles(HabitStore.forDay(db, "2026-12-16")) === "Beber água|Vitamina D|<b>Academia</b>", "Wednesday has it, markup kept literal")
+    expect(HabitStore.forDay(db, "2026-12-09").length === 0, "a habit does not count before the day it was made")
+
+    // Logging a day.
+    for (var i = 0; i < 5; i++) HabitStore.add(db, waterId, today, 1)
+    var day = HabitStore.forDay(db, today)
+    expect(day[0].id === waterId && day[0].amount === 5 && !day[0].done, "five steps make 5 of 12: " + JSON.stringify(day[0]))
+    expect(HabitStore.add(db, waterId, today, -10) === 0, "a step back never goes below 0")
+    expect(HabitStore.setAmount(db, waterId, today, 12) === 12, "set amount stores the number")
+    day = HabitStore.forDay(db, today)
+    expect(titles(day) === "Vitamina D|Beber água" && day[1].done, "a done habit goes last")
+    expect(HabitStore.forDay(db, "2026-12-14")[0].amount === 0, "another day starts from 0")
+    expectThrows(function() { HabitStore.setAmount(db, waterId, today, "x") }, "number", "amount must be a number")
+    expectThrows(function() { HabitStore.setAmount(db, 999, today, 1) }, "does not exist", "no log for a missing habit")
+
+    // Each day keeps the goal it had: a new goal applies from today on.
+    HabitStore.setAmount(db, waterId, "2026-12-12", 10)
+    HabitStore.setAmount(db, waterId, today, 10)
+    HabitStore.update(db, waterId, water({ goal: 10 }), today)
+    var past = HabitStore.forDay(db, "2026-12-12").filter(function(h) { return h.id === waterId })[0]
+    var now = HabitStore.forDay(db, today).filter(function(h) { return h.id === waterId })[0]
+    expect(past.goal === 12 && !past.done, "a past day keeps its goal of 12: " + JSON.stringify(past))
+    expect(now.goal === 10 && now.done, "today follows the new goal of 10: " + JSON.stringify(now))
+    expect(HabitStore.forDay(db, "2026-12-20").filter(function(h) { return h.id === waterId })[0].goal === 10, "a day not logged yet shows the current goal")
+
+    // Decimal steps add up cleanly.
+    var juiceId = HabitStore.create(db, { title: "Suco", icon: "fruit", mode: "goal", goal: 1, unit: "l", step: 0.1, days: [2] }, made)
+    for (var j = 0; j < 3; j++) HabitStore.add(db, juiceId, today, 0.1)
+    expect(HabitStore.forDay(db, today).filter(function(h) { return h.id === juiceId })[0].amount === 0.3, "three steps of 0.1 make 0.3")
+    var thirdId = HabitStore.create(db, { title: "Terço", mode: "goal", goal: 1, unit: "l", step: 0.33333, days: [2] }, made)
+    expect(HabitStore.habit(db, thirdId).step === 0.333, "a goal or step keeps three decimals")
+    HabitStore.remove(db, thirdId)
+
+    // A once habit is done with 1.
+    HabitStore.setAmount(db, vitaminId, today, 1)
+    expect(HabitStore.forDay(db, today).filter(function(h) { return h.id === vitaminId })[0].done, "a once habit is done with 1")
+
+    // Archived habits leave the days but keep their history.
+    HabitStore.setArchived(db, vitaminId, true)
+    expect(HabitStore.forDay(db, today).every(function(h) { return h.id !== vitaminId }), "an archived habit leaves the day")
+    expect(titles(HabitStore.habits(db, true)) === "Vitamina D" && HabitStore.habit(db, vitaminId).archived, "it is listed as archived")
+    HabitStore.setArchived(db, vitaminId, false)
+    expect(HabitStore.forDay(db, today).filter(function(h) { return h.id === vitaminId })[0].done, "restoring brings back its history")
+    expect(titles(HabitStore.habits(db, false)) === "Beber água|Vitamina D|<b>Academia</b>|Suco", "active habits in the order they were made")
+
+    // Deleting takes the history with it.
+    HabitStore.remove(db, waterId)
+    var logs = -1
+    db.readTransaction(function(tx) { logs = tx.executeSql("SELECT COUNT(*) AS n FROM habit_logs WHERE habit_id = ?", [waterId]).rows.item(0).n })
+    expect(HabitStore.habit(db, waterId) === null && logs === 0, "deleting removes the habit and its logs")
+
+    // Tasks live on beside the habits.
+    var taskId = TaskStore.create(db, "Pagar luz", today, false)
+    expect(TaskStore.listDay(db, today, today).open.some(function(t) { return t.id === taskId }), "tasks still work in the same database")
+
+    console.log("habits-test: ok")
+    Qt.quit()
+  }
+}

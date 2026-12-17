@@ -169,7 +169,7 @@ ShellRoot {
     expect(TaskStore.find(db, monthlyTask).day === "2026-12-31", "an edit that keeps the rule does not move the task")
 
     var migrated = TaskStore.open("suzu-repeat-test-v1")
-    expect(migrated.version === "7", "the database is at the latest version: " + migrated.version)
+    expect(migrated.version === "8", "the database is at the latest version: " + migrated.version)
     expect(TaskStore.listDay(migrated, "2026-12-16", today).open.every(function(t) { return t.icon === "" }), "old tasks have no icon")
     var stars = TaskStore.listDay(migrated, "2026-12-16", today).open.map(function(t) { return t.id + ":" + t.important }).join(",")
     expect(stars === "1:true,3:false", "High becomes a star, Low none: " + stars)

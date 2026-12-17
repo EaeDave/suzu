@@ -1,0 +1,351 @@
+import QtQuick
+import Quickshell
+import "tasks"
+import "habits"
+import "tasks/TaskStore.js" as TaskStore
+import "habits/HabitStore.js" as HabitStore
+
+// Drives the habit section inside the real TaskColumn and the Habits page in
+// an offscreen window. Steps run on timers so positioners have laid out a
+// frame before each check. Clicks are checked to land on the right control
+// (the topmost MouseArea under the point), then run its action.
+ShellRoot {
+  id: root
+
+  readonly property var db: TaskStore.open("suzu-habits-ui-test")
+  property int revision: 0
+  property string day: "2026-12-15" // a Tuesday
+  property bool filtered: false
+  property bool collapsed: false
+  property var sounds: []
+  property var editRequests: []
+  property int backs: 0
+  property int waterId: 0
+  property int vitaminId: 0
+  property int stepIndex: 0
+  property bool failed: false
+
+  function fail(message) {
+    root.failed = true
+    console.log("habits-ui-test: FAIL " + message)
+    Qt.quit()
+    throw new Error(message)
+  }
+
+  function expect(condition, message) {
+    if (!condition) fail(message)
+  }
+
+  function findChild(item, name) {
+    for (var i = 0; i < item.children.length; i++) {
+      if (item.children[i].objectName === name) return item.children[i]
+      var found = findChild(item.children[i], name)
+      if (found) return found
+    }
+    return null
+  }
+
+  function findAll(item, name, out) {
+    out = out || []
+    for (var i = 0; i < item.children.length; i++) {
+      var kid = item.children[i]
+      if (kid.objectName === name && kid.visible) out.push(kid)
+      findAll(kid, name, out)
+    }
+    return out
+  }
+
+  // The MouseArea a real click at (x, y) of host reaches: the topmost visible
+  // one, children above their parent and higher z above lower.
+  function mouseAreaAt(item, x, y) {
+    var kids = []
+    for (var i = 0; i < item.children.length; i++) kids.push({ item: item.children[i], index: i })
+    kids.sort(function(a, b) { return (b.item.z - a.item.z) || (b.index - a.index) })
+    for (var k = 0; k < kids.length; k++) {
+      var kid = kids[k].item
+      if (!kid.visible) continue
+      var p = kid.mapFromItem(host, x, y)
+      var inside = p.x >= 0 && p.y >= 0 && p.x < kid.width && p.y < kid.height
+      var found = mouseAreaAt(kid, x, y)
+      if (found) return found
+      if (inside && kid.enabled && kid.hasOwnProperty("pressedButtons")) return kid
+    }
+    return null
+  }
+
+  // A click at the middle of `item` lands on it (or inside it).
+  function expectClickable(item, message) {
+    var p = item.mapToItem(host, item.width / 2, item.height / 2)
+    var hit = mouseAreaAt(host, p.x, p.y)
+    var inside = false
+    for (var a = hit; a; a = a.parent) if (a === item) inside = true
+    expect(inside, message)
+  }
+
+  function section() {
+    var found = findChild(column, "habitsHeader")
+    if (!found) fail("habit section not found")
+    return found.parent
+  }
+
+  function rows() { return findAll(column, "habitRow") }
+
+  function rowOf(title) {
+    var all = rows()
+    for (var i = 0; i < all.length; i++) if (all[i].habit.title === title) return all[i]
+    fail("no habit row " + title)
+  }
+
+  function habitOn(id, dayKey) {
+    return HabitStore.forDay(root.db, dayKey).filter(function(h) { return h.id === id })[0]
+  }
+
+  function menu() { return findChild(host, "habitMenu") }
+
+  readonly property var steps: [
+    function() {
+      root.waterId = HabitStore.create(root.db, { title: "Beber água", icon: "water", mode: "goal", goal: 3, unit: "copos", step: 1, days: [0, 1, 2, 3, 4, 5, 6] }, "2026-12-10")
+      root.vitaminId = HabitStore.create(root.db, { title: "Vitamina D", icon: "pill", mode: "once", days: [0, 1, 2, 3, 4, 5, 6] }, "2026-12-10")
+      HabitStore.create(root.db, { title: "Academia", icon: "gym", mode: "once", days: [1, 3, 5] }, "2026-12-10")
+      root.revision++
+    },
+    function() {
+      expect(rows().length === 2, "Tuesday shows the two daily habits, not Mon/Wed/Fri: " + rows().length)
+      expect(!findChild(column, "emptyDay").visible, "a day with habits is not shown as empty")
+      expect(findChild(rowOf("Beber água"), "habitProgress").text === "0/3 copos", "progress reads amount/goal unit")
+      var plus = findChild(rowOf("Beber água"), "habitButton")
+      expectClickable(plus, "a click on + reaches it")
+      section().press(rowOf("Beber água").habit)
+    },
+    function() {
+      expect(habitOn(root.waterId, root.day).amount === 1 && root.sounds.length === 0, "+ adds one step, quietly while not done")
+      section().press(rowOf("Beber água").habit)
+    },
+    function() {
+      section().press(rowOf("Beber água").habit)
+    },
+    function() {
+      expect(habitOn(root.waterId, root.day).done && root.sounds.join() === "complete", "reaching the goal plays the complete sound once: " + root.sounds)
+      expect(rows()[1].habit.title === "Beber água", "the done habit goes last")
+      var row = rowOf("Beber água")
+      expect(findChild(row, "habitTitle").color !== findChild(rowOf("Vitamina D"), "habitTitle").color, "a done habit fades")
+      section().openMenu(row.habit, row, 10, 10)
+    },
+    function() {
+      expect(menu().visible && menu().parent === host, "right click opens the menu over the whole panel")
+      expect(findChild(menu(), "habitStepBack").text.indexOf("1 copos") !== -1, "the step back names the step: " + findChild(menu(), "habitStepBack").text)
+      expectClickable(findChild(menu(), "habitStepBack"), "a click on the step back reaches it, above the click-away layer")
+      section().stepBack()
+    },
+    function() {
+      expect(!menu().visible && habitOn(root.waterId, root.day).amount === 2, "step back takes one off and closes the menu")
+      var row = rowOf("Beber água")
+      section().openMenu(row.habit, row, 10, 10)
+      findChild(menu(), "habitSetAmount").triggered()
+    },
+    function() {
+      var field = findChild(menu(), "habitAmountField")
+      expect(field.visible && field.text === "2", "set amount shows the current amount: " + field.text)
+      expect(!section().applyAmount("abc") && field.visible, "a word is not an amount; the field stays")
+      expect(section().applyAmount("2,5"), "a comma decimal is accepted")
+    },
+    function() {
+      expect(habitOn(root.waterId, root.day).amount === 2.5 && !menu().visible, "set amount stores it and closes the menu")
+      // A once habit: + marks it done, ✓ undoes it.
+      section().press(rowOf("Vitamina D").habit)
+    },
+    function() {
+      expect(habitOn(root.vitaminId, root.day).done && root.sounds.join() === "complete,complete", "a once habit is done with one click")
+      var check = findChild(rowOf("Vitamina D"), "habitButton")
+      expectClickable(check, "its ✓ is clickable")
+      section().press(rowOf("Vitamina D").habit)
+    },
+    function() {
+      expect(!habitOn(root.vitaminId, root.day).done, "clicking ✓ undoes a once habit")
+      // A past day can be logged; a future one has no button.
+      root.day = "2026-12-12"
+    },
+    function() {
+      section().press(rowOf("Beber água").habit)
+    },
+    function() {
+      expect(habitOn(root.waterId, "2026-12-12").amount === 1 && habitOn(root.waterId, "2026-12-15").amount === 2.5, "+ on a past day logs that day only")
+      root.day = "2026-12-20"
+    },
+    function() {
+      expect(rows().length > 0 && rows().every(function(r) { return !findChild(r, "habitButton").visible }), "a future day shows habits without +")
+      root.day = "2026-12-15"
+    },
+    function() {
+      // Folding: one line with the day's icons, the state the panel keeps.
+      expectClickable(findChild(column, "habitsHeader"), "the header is clickable")
+      root.collapsed = true
+    },
+    function() {
+      expect(rows().length === 0 && findAll(column, "habitFoldedIcon").length === 2, "folded shows the two icons and no rows")
+      root.collapsed = false
+      root.filtered = true
+    },
+    function() {
+      expect(!section().visible && section().height === 0, "a list filter hides the habits and their room")
+      expect(findChild(column, "emptyDay").visible, "with nothing else the day reads as empty again")
+      root.filtered = false
+    },
+    function() {
+      var row = rowOf("Beber água")
+      section().openMenu(row.habit, row, 10, 10)
+      findChild(menu(), "habitEdit").triggered()
+      expect(root.editRequests.join() === String(root.waterId) && !menu().visible, "Edit asks the panel to open the habit")
+      // The Habits page.
+      page.visible = true
+      page.reset()
+    },
+    function() {
+      expect(findAll(page, "habitsRow").length === 3, "the page lists the three active habits")
+      expectClickable(findChild(page, "habitsNew"), "+ New is clickable")
+      page.openNew()
+    },
+    function() {
+      var form = findChild(page, "habitForm")
+      expect(form.visible && findChild(form, "habitNameField").activeFocus, "+ New opens the form with the name focused")
+      expect(form.mode === "goal" && form.days.length === 7 && findChild(form, "habitStepField").text === "1", "a new habit starts as a daily goal with step 1")
+      // Saving without a name says so and saves nothing.
+      expect(!form.save() && findChild(form, "habitError").visible && form.error === "Type a name", "no name, no save: " + form.error)
+      findChild(form, "habitNameField").text = "Ler"
+      findChild(form, "habitGoalField").text = "20"
+      findChild(form, "habitUnitField").text = "páginas"
+      expectClickable(findChild(form, "habitDay-0"), "a day chip is clickable")
+      form.toggleDay(0)
+      form.toggleDay(6)
+      expectClickable(findChild(form, "habitSave"), "Save is clickable")
+      expect(form.save(), "a full form saves")
+    },
+    function() {
+      expect(page.formHabit === null && findAll(page, "habitsRow").length === 4, "saving goes back to the list with the new habit")
+      var made = HabitStore.habits(root.db, false).filter(function(h) { return h.title === "Ler" })[0]
+      expect(made && made.goal === 20 && made.unit === "páginas" && made.days.join() === "1,2,3,4,5", "the form's values are stored: " + JSON.stringify(made))
+      page.openEdit(made.id)
+    },
+    function() {
+      var form = findChild(page, "habitForm")
+      expect(findChild(form, "habitNameField").text === "Ler" && findChild(form, "habitGoalField").text === "20", "editing loads the habit")
+      expectClickable(findChild(form, "habitMode-once"), "the All at once chip is clickable")
+      form.mode = "once"
+    },
+    function() {
+      var form = findChild(page, "habitForm")
+      expect(form.mode === "once" && !findChild(form, "habitGoalField").parent.visible, "All at once hides goal, unit and step")
+      expect(form.save(), "a once habit saves")
+    },
+    function() {
+      var edited = HabitStore.habits(root.db, false).filter(function(h) { return h.title === "Ler" })[0]
+      expect(edited.mode === "once" && edited.goal === 1, "editing changes the stored habit")
+      // Esc steps back: form to list, list out.
+      page.openNew()
+      page.handleKey({ key: Qt.Key_Escape, accepted: false })
+    },
+    function() {
+      expect(page.formHabit === null && root.backs === 0, "Esc in the form goes back to the list without saving")
+      expect(findAll(page, "habitsRow").length === 4, "nothing was saved")
+      var row = findAll(page, "habitsRow")[0]
+      page.openMenu(row.habit, row, 10, 10)
+    },
+    function() {
+      var archive = findChild(host, "habitsArchive")
+      expect(archive.visible && archive.text === "Archive", "right click offers Archive")
+      expectClickable(archive, "a click on Archive reaches it")
+      page.toggleArchived()
+    },
+    function() {
+      expect(findAll(page, "habitsRow").length === 3 && findChild(page, "habitsArchived").visible, "the archived habit leaves the list for the Archived fold")
+      page.showArchived = true
+    },
+    function() {
+      var archivedRow = findAll(page, "habitsRow").filter(function(r) { return r.habit.archived })[0]
+      expect(archivedRow && archivedRow.opacity < 1, "the archived habit shows faded when unfolded")
+      page.openMenu(archivedRow.habit, archivedRow, 10, 10)
+    },
+    function() {
+      expect(findChild(host, "habitsArchive").text === "Restore", "an archived habit offers Restore")
+      page.askDelete()
+    },
+    function() {
+      var confirm = findChild(host, "habitDeleteConfirm")
+      expect(confirm.opened && confirm.selectedIndex === 0, "Delete asks first, Cancel picked")
+      confirm.confirmed()
+    },
+    function() {
+      expect(HabitStore.habits(root.db, true).length === 0 && !findChild(page, "habitsArchived").visible, "confirming deletes it")
+      page.handleKey({ key: Qt.Key_Escape, accepted: false })
+      expect(root.backs === 1, "Esc on the list leaves the page")
+      console.log("habits-ui-test: ok")
+      Qt.quit()
+    }
+  ]
+
+  FloatingWindow {
+    implicitWidth: 620
+    implicitHeight: 420
+
+    Item {
+      id: host
+      anchors.fill: parent
+
+      TaskColumn {
+        id: column
+        x: 200
+        width: 420
+        height: parent.height
+        db: root.db
+        day: root.day
+        todayKey: "2026-12-15"
+        revision: root.revision
+        dialogHost: host
+        onEdited: root.revision++
+        soundPlayer: "true"
+        listHeader: Component {
+          HabitSection {
+            db: root.db
+            day: root.day
+            todayKey: "2026-12-15"
+            revision: root.revision
+            filtered: root.filtered
+            collapsed: root.collapsed
+            menuHost: host
+            soundPlayer: "true"
+            onSoundPlayed: name => root.sounds.push(name)
+            onEdited: root.revision++
+            onEditRequested: id => root.editRequests.push(id)
+          }
+        }
+      }
+
+      HabitsPage {
+        id: page
+        visible: false
+        anchors.fill: parent
+        z: 1
+        db: root.db
+        revision: root.revision
+        todayKey: "2026-12-15"
+        dialogHost: host
+        onEdited: root.revision++
+        onBackRequested: root.backs++
+      }
+    }
+  }
+
+  Timer {
+    running: true
+    repeat: true
+    interval: 60
+    onTriggered: {
+      if (root.failed) return
+      try {
+        root.steps[root.stepIndex++]()
+      } catch (e) {
+        if (!root.failed) root.fail("step " + (root.stepIndex - 1) + " threw: " + e)
+      }
+    }
+  }
+}

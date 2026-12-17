@@ -8,6 +8,7 @@ import "tasks/TaskStore.js" as TaskStore
 import "lists"
 import "lists/ListStore.js" as ListStore
 import "settings"
+import "habits"
 import "brand"
 
 // The clock's calendar popup: a month grid with ISO week numbers, built to
@@ -67,6 +68,10 @@ Panel {
   property int soundVolume: 100
   property bool remindersOn: true
   property int reminderVolume: 100
+  // The Habits page, over the calendar and tasks like the settings, and
+  // whether the column folds the day's habits into one line (kept in prefs).
+  property bool habitsOpen: false
+  property bool habitsCollapsed: false
   readonly property var taskLists: {
     root.taskRevision
     return ListStore.lists(taskDb)
@@ -94,6 +99,12 @@ Panel {
     root.soundVolume = ListStore.pref(root.taskDb, "sound.volume", 100)
     root.remindersOn = ListStore.pref(root.taskDb, "reminders.on", true) !== false
     root.reminderVolume = ListStore.pref(root.taskDb, "reminders.volume", 100)
+    root.habitsCollapsed = ListStore.pref(root.taskDb, "habits.collapsed", false) === true
+  }
+
+  function setHabitsCollapsed(collapsed) {
+    root.habitsCollapsed = collapsed
+    ListStore.setPref(root.taskDb, "habits.collapsed", collapsed)
   }
 
   // A change on the settings page: shown at once, saved for next time.
@@ -205,6 +216,7 @@ Panel {
     root.taskRevision++
     root.loadListPrefs()
     root.settingsOpen = false
+    root.habitsOpen = false
     root.reopened()
   }
 
@@ -364,7 +376,7 @@ Panel {
       implicitHeight: calendarColumn.implicitHeight
       anchors.fill: parent
       clip: true
-      blocked: root.editingLife || taskColumn.editing || listRail.editing || root.settingsOpen
+      blocked: root.editingLife || taskColumn.editing || listRail.editing || root.settingsOpen || root.habitsOpen
       onMoveRequested: function(dx, dy) {
         if (dx !== 0) root.moveMonth(dx)
         if (dy !== 0) root.moveYear(dy)
@@ -439,14 +451,48 @@ Panel {
             keyCatcher.forceActiveFocus()
           }
         }
+        function onHabitsOpenChanged() {
+          if (root.habitsOpen) {
+            taskColumn.commitEdit()
+            if (habitsPage.formHabit === null) habitsPage.forceActiveFocus()
+          } else {
+            habitsPage.reset()
+            keyCatcher.forceActiveFocus()
+          }
+        }
+      }
+
+      // The habits slide in like the settings.
+      HabitsPage {
+        id: habitsPage
+        objectName: "habitsPage"
+        width: parent.width
+        height: parent.height
+        x: root.habitsOpen ? 0 : width
+        opacity: root.habitsOpen ? 1 : 0
+        visible: opacity > 0 || root.habitsOpen
+        z: 1
+        db: root.taskDb
+        revision: root.taskRevision
+        todayKey: root.todayKey
+        labelLocale: root.labelLocale
+        weekStart: root.weekStart
+        foreground: root.contentForeground
+        fontFamily: root.contentFontFamily
+        dialogHost: keyCatcher
+        dialogScrim: root.dialogScrim
+        onEdited: root.taskRevision++
+        onBackRequested: root.habitsOpen = false
+        Behavior on x { NumberAnimation { duration: Style.duration(260); easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
+        Behavior on opacity { NumberAnimation { duration: Style.duration(200) } }
       }
 
       Flickable {
         id: calendarScroll
         width: parent.width
         height: parent.height
-        x: root.settingsOpen ? -width * 0.3 : 0
-        opacity: root.settingsOpen ? 0 : 1
+        x: root.settingsOpen || root.habitsOpen ? -width * 0.3 : 0
+        opacity: root.settingsOpen || root.habitsOpen ? 0 : 1
         visible: opacity > 0
         Behavior on x { NumberAnimation { duration: Style.duration(260); easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
         Behavior on opacity { NumberAnimation { duration: Style.duration(200) } }
@@ -481,6 +527,10 @@ Panel {
             onEdited: root.taskRevision++
             onLeaveRequested: keyCatcher.forceActiveFocus()
             onSettingsRequested: root.settingsOpen = true
+            onHabitsRequested: {
+              habitsPage.reset()
+              root.habitsOpen = true
+            }
           }
 
           Item {
@@ -1074,6 +1124,29 @@ Panel {
             dialogScrim: root.dialogScrim
             soundOn: root.soundOn
             soundVolume: root.soundVolume / 100
+            // The day's habits, above its tasks; hidden while a list is filtered.
+            listHeader: Component {
+              HabitSection {
+                db: root.taskDb
+                day: root.selectedKey
+                todayKey: root.todayKey
+                revision: root.taskRevision
+                filtered: root.listFilter !== null
+                collapsed: root.habitsCollapsed
+                menuHost: keyCatcher
+                foreground: root.contentForeground
+                fontFamily: root.contentFontFamily
+                soundOn: root.soundOn
+                soundVolume: root.soundVolume / 100
+                onEdited: root.taskRevision++
+                onCollapseRequested: collapsed => root.setHabitsCollapsed(collapsed)
+                onEditRequested: function(habitId) {
+                  habitsPage.reset()
+                  root.habitsOpen = true
+                  habitsPage.openEdit(habitId)
+                }
+              }
+            }
           }
         }
       }
