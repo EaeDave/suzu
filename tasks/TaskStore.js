@@ -380,6 +380,19 @@ function listDay(db, day, todayKey, filter, keepId) {
   return out
 }
 
+// What is left for today across every list, for the count on the bar: the
+// open tasks of today plus the late ones (today's list without the done),
+// and whether any of them is late.
+function pendingCount(db, todayKey) {
+  var key = checkDay(todayKey)
+  var out = { count: 0, late: false }
+  db.readTransaction(function(tx) {
+    var row = tx.executeSql("SELECT COUNT(*) AS n, COALESCE(SUM(day < ?), 0) AS late FROM tasks WHERE day <= ? AND done_at IS NULL AND deleted_at IS NULL", [key, key]).rows.item(0)
+    out = { count: row.n, late: row.late > 0 }
+  })
+  return out
+}
+
 // Open tasks per day between two keys, for the dots under the calendar days:
 // the count, whether the day is past with one still open, and the list of
 // each task (null for none), so a dot can take its list's color. `filter`

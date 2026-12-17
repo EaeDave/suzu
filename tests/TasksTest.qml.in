@@ -203,6 +203,21 @@ ShellRoot {
     TaskStore.remove(db, lateNight)
     TaskStore.remove(db, skipped)
 
+    // The count on the bar, on days no other check uses.
+    var left = function(day) { var p = TaskStore.pendingCount(db, day); return p.count + (p.late ? " late" : "") }
+    expect(left("2020-01-10") === "0", "nothing left is zero and not late")
+    var due = TaskStore.create(db, "Hoje", "2020-01-10", false)
+    TaskStore.create(db, "Amanhã também", "2020-01-11", false)
+    expect(left("2020-01-10") === "1", "today's open task counts, tomorrow's does not: " + left("2020-01-10"))
+    TaskStore.setDone(db, due, true)
+    var skip = TaskStore.create(db, "Pulada também", "2020-01-10", false)
+    TaskStore.setWontDo(db, skip)
+    TaskStore.remove(db, TaskStore.create(db, "Apagada", "2020-01-10", false))
+    expect(left("2020-01-10") === "0", "done, won't do and deleted do not count: " + left("2020-01-10"))
+    TaskStore.create(db, "Atrasada", "2020-01-09", false)
+    expect(left("2020-01-10") === "1 late", "a late task counts and makes it late: " + left("2020-01-10"))
+    expect(left("2020-01-11") === "2 late", "on the next day today's task and the late one count: " + left("2020-01-11"))
+
     var reopened = TaskStore.open("suzu-test")
     expect(TaskStore.listDay(reopened, today, today).open.length === 2, "tasks persist across a reopen")
     expect(TaskStore.listDay(reopened, "2026-12-18", today).open.filter(function(t) { return t.title === "Academia às 18" })[0].reminders.join(",") === "0,5,10", "the reminders persist across a reopen")
