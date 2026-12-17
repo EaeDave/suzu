@@ -150,29 +150,36 @@ FocusScope {
     width: parent.width - Style.space(24)
     height: backGlyph.height
 
-    Row {
-      spacing: Style.space(10)
+    // ‹ and the target the page opened from, one button back: from the form
+    // to the list, from the list out.
+    Item {
+      objectName: "habitsBack"
+      width: headerRow.width
+      height: headerRow.height
 
-      Glyph {
-        id: backGlyph
-        objectName: "habitsBack"
-        text: "\u{F0141}"
-        color: backMouse.containsMouse ? root.foreground : root.dimmed
-
-        MouseArea {
-          id: backMouse
-          anchors.fill: parent
-          anchors.margins: -Style.space(6)
-          hoverEnabled: true
-          cursorShape: Qt.PointingHandCursor
-          onClicked: root.back()
-        }
+      MouseArea {
+        id: backMouse
+        anchors.fill: parent
+        anchors.margins: -Style.space(6)
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
+        onClicked: root.back()
       }
 
-      Glyph {
-        textFormat: Text.PlainText
-        text: root.formHabit === null ? strings.t("habits") : root.formHabit.id ? strings.t("editHabit") : strings.t("newHabit")
-        font.bold: true
+      Row {
+        id: headerRow
+        spacing: Style.space(10)
+
+        Glyph {
+          id: backGlyph
+          text: "\u{F0141}"
+          color: backMouse.containsMouse ? root.foreground : root.dimmed
+        }
+
+        Glyph {
+          objectName: "habitsIcon"
+          text: "\u{F08C9}"
+        }
       }
     }
 
