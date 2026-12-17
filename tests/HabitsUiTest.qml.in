@@ -212,7 +212,10 @@ ShellRoot {
       section().openMenu(row.habit, row, 10, 10)
       findChild(menu(), "habitEdit").triggered()
       expect(root.editRequests.join() === String(root.waterId) && !menu().visible, "Edit asks the panel to open the habit")
-      // The Habits page.
+      // The Habits page. Vitamina D was done the two days before today.
+      HabitStore.setAmount(root.db, root.vitaminId, "2026-12-13", 1)
+      HabitStore.setAmount(root.db, root.vitaminId, "2026-12-14", 1)
+      root.revision++
       page.visible = true
       page.reset()
     },
@@ -223,7 +226,9 @@ ShellRoot {
       var waterRow = findAll(page, "habitsRow").filter(function(r) { return r.habit.title === "Beber água" })[0]
       var dots = findChild(waterRow, "habitsWeek").children.filter(function(c) { return String(c.objectName).indexOf("habitsDay-") === 0 }).map(function(c) { return c.objectName.slice(10) })
       expect(dots.join() === "off,empty,empty,partial,empty,empty,partial", "the row shows its last 7 days: " + dots)
-      expect(findChild(waterRow, "habitsStreak").text.indexOf("0") !== -1, "and its streak: " + findChild(waterRow, "habitsStreak").text)
+      expect(findChild(waterRow, "habitsStreak").text === "\u{F0238} 0", "and its streak: " + findChild(waterRow, "habitsStreak").text)
+      var vitaminRow = findAll(page, "habitsRow").filter(function(r) { return r.habit.title === "Vitamina D" })[0]
+      expect(findChild(vitaminRow, "habitsStreak").text === "\u{F0238} 2", "two days in a row before today make a streak of 2: " + findChild(vitaminRow, "habitsStreak").text)
       expect(findAll(page, "habitsWeekday").length === 7, "the weekdays head the dots")
       expectClickable(findChild(page, "habitsNew"), "+ New is clickable")
       page.openNew()
@@ -322,6 +327,8 @@ ShellRoot {
       expect(HabitStore.habits(root.db, true).length === 0 && !findChild(page, "habitsArchived").visible, "confirming deletes it")
       page.handleKey({ key: Qt.Key_Escape, accepted: false })
       expect(root.backs === 1, "Esc on the list leaves the page")
+      page.visible = false
+      expect(Object.keys(page.stats).length === 0, "the week is not read while the page is hidden")
       console.log("habits-ui-test: ok")
       Qt.quit()
     }

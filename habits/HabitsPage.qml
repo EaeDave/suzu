@@ -35,7 +35,9 @@ FocusScope {
 
   readonly property var active: { root.revision; return root.db ? HabitStore.habits(root.db, false) : [] }
   readonly property var archived: { root.revision; return root.db ? HabitStore.habits(root.db, true) : [] }
-  readonly property var stats: { root.revision; return root.db && root.todayKey ? HabitStore.weekAndStreak(root.db, root.todayKey) : ({}) }
+  // Read only while the page shows: every step in the task column bumps the
+  // revision, and a long history makes this the costly read.
+  readonly property var stats: { root.revision; return root.visible && root.db && root.todayKey ? HabitStore.weekAndStreak(root.db, root.todayKey) : ({}) }
   readonly property real dayCell: Style.space(26)
   readonly property real streakWidth: Style.space(44)
   readonly property color dimmed: Qt.darker(foreground, 1.5)
