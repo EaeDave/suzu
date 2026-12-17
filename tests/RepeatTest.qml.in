@@ -169,7 +169,7 @@ ShellRoot {
     expect(TaskStore.find(db, monthlyTask).day === "2026-12-31", "an edit that keeps the rule does not move the task")
 
     var migrated = TaskStore.open("suzu-repeat-test-v1")
-    expect(migrated.version === "10", "the database is at the latest version: " + migrated.version)
+    expect(migrated.version === String(TaskStore.MIGRATIONS.length), "the database is at the latest version: " + migrated.version)
     expect(TaskStore.listDay(migrated, "2026-12-16", today).open.every(function(t) { return t.icon === "" }), "old tasks have no icon")
     // Ids became UUIDs (v10), so the old rows are found by title.
     var open16 = TaskStore.listDay(migrated, "2026-12-16", today).open

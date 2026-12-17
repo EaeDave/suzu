@@ -45,7 +45,10 @@ ShellRoot {
     else if (key === "sound.volume") page.soundVolume = value
     else if (key === "reminders.on") page.remindersOn = value
     else if (key === "reminders.volume") page.reminderVolume = value
+    else if (key === "sync.on") page.syncOn = value
   }
+
+  property var connects: []
 
   FloatingWindow {
     visible: true
@@ -57,6 +60,7 @@ ShellRoot {
       anchors.fill: parent
       samplePlayer: "true"
       onChanged: function(key, value) { root.apply(key, value) }
+      onSyncConnect: function(url, token) { root.connects.push([url, token]) }
       onBackRequested: root.backs++
       onSamplePlayed: name => root.samples.push(name)
     }
@@ -112,12 +116,14 @@ ShellRoot {
     key(Qt.Key_Left)
     expect(page.soundVolume === 8, "← stops at the quietest segment: " + page.soundVolume)
 
-    // Tab walks the four controls and wraps.
+    // Tab walks the five controls (the sync switch last) and wraps.
     page.cursor = 3
+    key(Qt.Key_Tab)
+    expect(page.cursor === 4, "Tab reaches the sync switch")
     key(Qt.Key_Tab)
     expect(page.cursor === 0, "Tab wraps to the first control")
     key(Qt.Key_Backtab)
-    expect(page.cursor === 3, "Shift+Tab wraps back")
+    expect(page.cursor === 4, "Shift+Tab wraps back")
 
     // The bell: off, then its volume ignores input.
     page.cursor = 3
@@ -127,6 +133,48 @@ ShellRoot {
     key(Qt.Key_Return)
     expect(!page.remindersOn && JSON.stringify(last()) === JSON.stringify(["reminders.on", false]), "Enter turns reminders off")
     expect(!reminderBar.active, "and dims their volume")
+
+    // Sync: off by default, only the cloud and "This computer".
+    var form = findChild(page, "syncForm")
+    expect(!page.syncOn && !form.visible && findChild(page, "syncOffText").visible, "sync starts off: no address or token to fill")
+    page.cursor = 4
+    key(Qt.Key_Space)
+    expect(page.syncOn && JSON.stringify(last()) === JSON.stringify(["sync.on", true]), "Space on the cloud switch turns sync on: " + JSON.stringify(last()))
+    expect(form.visible && !findChild(page, "syncOffText").visible, "on, it asks the address and the token")
+    var urlField = findChild(page, "syncUrlField")
+    var tokenField = findChild(page, "syncTokenField")
+    var status = findChild(page, "syncStatusText")
+    expect(tokenField.password, "the token is masked")
+    urlField.text = "suzu.example.com"
+    tokenField.text = "segredo"
+    findChild(page, "syncConnect").clicked()
+    expect(root.connects.length === 0 && status.text === "Use an http(s) address", "an address without http(s) is not sent: " + status.text)
+    urlField.text = " https://suzu.example.com/ "
+    tokenField.text = "  "
+    findChild(page, "syncConnect").clicked()
+    expect(root.connects.length === 0 && status.text === "Paste the token", "nor an empty token: " + status.text)
+    tokenField.text = "segredo"
+    findChild(page, "syncConnect").clicked()
+    expect(JSON.stringify(root.connects) === JSON.stringify([["https://suzu.example.com", "segredo"]]), "Connect hands the cleaned address and the token over: " + JSON.stringify(root.connects))
+    page.syncUrl = "https://suzu.example.com"
+    page.syncStatus = "ok"
+    page.syncLastAt = new Date(Date.now() - 3 * 60000).toISOString()
+    page.clock = Date.now()
+    expect(status.text === "Synced · 3 min ago" && findChild(page, "syncDot").visible, "the line says when it last synced: " + status.text)
+    var edit = findChild(page, "syncEdit")
+    expect(!form.visible && edit.visible, "connected, the address and token hide behind the pencil")
+    edit.children[0].clicked(null)
+    expect(form.visible && !edit.visible, "the pencil brings them back to change")
+    page.visible = false
+    page.visible = true
+    expect(!form.visible, "leaving the page puts them away again")
+    page.syncStatus = "error"
+    page.syncError = "token"
+    expect(status.text === "Token refused" && form.visible, "a refused token says so and opens the fields: " + status.text)
+    page.syncError = "offline"
+    expect(status.text === "Server unreachable" && !form.visible, "a dead server says so; the fields stay put away: " + status.text)
+    findChild(page, "syncSwitch").toggled()
+    expect(!page.syncOn && JSON.stringify(last()) === JSON.stringify(["sync.on", false]) && !form.visible, "the switch turns sync off again")
 
     // Esc and ‹ go back; the gear beside ‹ is the same button.
     key(Qt.Key_Escape)

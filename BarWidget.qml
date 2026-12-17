@@ -3,6 +3,7 @@ import qs.Commons
 import qs.Ui
 import "Model.js" as Model
 import "reminders"
+import "sync"
 
 // Date/time label for the bar, and the host for the calendar popup.
 //
@@ -132,6 +133,13 @@ BarWidget {
 
   // Here and not in the panel, so reminders fire with the panel never opened.
   ReminderClock { id: reminderClock }
+
+  // The same for syncing with the server; rows it brings reload the panel.
+  property alias sync: syncAgent
+  Sync {
+    id: syncAgent
+    onApplied: root.reload()
+  }
 
   // Something changed the tasks or habits from outside the panel (a
   // notice's button): every bar's panel reloads, keeping what it shows.

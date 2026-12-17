@@ -53,11 +53,35 @@ This brings Omarchy's own clock back.
 - The rail left of the calendar holds your lists; » expands it, + adds one. A task's box takes its list's color.
 - Click a list to show only its tasks and calendar dots; the choice stays after closing the panel. Right click a list to rename it, change its color, or delete it (its tasks stay, in no list).
 
-**Settings**: the gear at the foot of the rail opens them. The speaker turns the task sounds on or off and sets their volume; the bell does the same for reminders (off means no notice at all). Releasing a volume plays a sample. ‹ or Esc goes back.
+**Settings**: the gear at the foot of the rail opens them. The speaker turns the task sounds on or off and sets their volume; the bell does the same for reminders (off means no notice at all). Releasing a volume plays a sample. The cloud turns syncing with your own server on or off (see [Sync](#sync-optional)). ‹ or Esc goes back.
 
 **Reminders** arrive as Omarchy notifications with a sound, even when the panel is closed. Do Not Disturb keeps them silent. Reminders that came due while the computer was off show up as one notice the next time you log in.
 
 **Keyboard**, with the calendar focused: ← → or `[` `]` change the month, ↑ ↓ or `{` `}` change the year, Enter or `t` jumps to today, `w` toggles the week start, and Esc closes the panel.
+
+## Sync (optional)
+
+Out of the box everything stays on your computer and needs no setup. If you run a Suzu server, Suzu can keep several computers in step through it:
+
+1. Open the settings (the gear) and turn the cloud on.
+2. Type the server's address (`https://…`) and its token, then **Connect**.
+
+The line beside the cloud then shows when it last synced, or what went wrong (token refused, server unreachable). Once connected, the address and token hide behind the ✎, which brings them back to change them.
+
+Suzu syncs a few seconds after any change, when the panel opens, and every 5 minutes. Without a connection it keeps working as before and sends the changes when the server is back. When two computers change the same thing, the most recent change wins. Each computer warns for its own reminders.
+
+### Run your own server
+
+The server lives in [`server/`](server/) (Node 22 and Postgres). With Docker:
+
+```sh
+cd server
+export SUZU_TOKEN="$(openssl rand -base64 32)"   # the token you paste in Suzu
+export POSTGRES_PASSWORD="$(openssl rand -hex 24)"
+docker compose up -d
+```
+
+It listens on port 3000 over plain HTTP: put it behind HTTPS (a reverse proxy, Coolify, Caddy…) before pointing Suzu at it. Keep both values somewhere safe; the token is the only key to your data.
 
 ## Sounds
 
@@ -72,7 +96,7 @@ The mark is 鈴 (*suzu*, "bell"), outlined from [Noto Sans CJK JP](https://githu
 
 ## Data
 
-Tasks live in a local SQLite database at `~/.local/share/quickshell/QML/OfflineStorage/Databases/`. It is not synced or backed up, so copy that folder if you reinstall your system.
+Tasks, lists and habits live in a local SQLite database at `~/.local/share/quickshell/QML/OfflineStorage/Databases/`, which the panel always uses. Without [sync](#sync-optional) nothing backs it up, so copy that folder if you reinstall your system. With sync on, the server holds a copy; the sync settings, including the token, stay in that local database.
 
 ## Development
 
@@ -82,13 +106,10 @@ Clone the repository into `~/.config/omarchy/plugins/eaedave.suzu` and run `omar
 omarchy-restart-shell
 ```
 
-Checks (about a second each):
+Checks (about a second each; `sync-test.sh` and the server tests need Docker):
 
 ```sh
 omarchy plugin validate .
-tests/tasks-test.sh
-tests/repeat-test.sh
-tests/task-column-test.sh
-tests/reminders-test.sh
-tests/settings-test.sh
+for t in tests/*-test.sh; do "$t"; done
+server/test/run.sh
 ```

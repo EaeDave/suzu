@@ -257,7 +257,7 @@ ShellRoot {
     })
     var moved = TaskStore.open("suzu-habits-test-v9")
     var uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
-    expect(moved.version === "10", "the old database is at version 10: " + moved.version)
+    expect(moved.version === String(TaskStore.MIGRATIONS.length), "the old database is at the latest version: " + moved.version)
     expect(count(moved, "SELECT COUNT(*) AS n FROM tasks WHERE updated_at IS NULL OR deleted_at IS NOT NULL") === 0, "every old row has a change stamp and none is deleted")
     var movedLists = ListStore.lists(moved)
     expect(movedLists.length === 1 && movedLists[0].name === "Contas" && uuid.test(movedLists[0].id) && movedLists[0].open === 1, "the list keeps its name, gets a UUID and its open tasks: " + JSON.stringify(movedLists))
@@ -275,7 +275,7 @@ ShellRoot {
     expect(HabitStore.forDay(moved, "2026-12-14")[0].amount === 5, "the habit keeps its log")
     expect(count(moved, "SELECT COUNT(*) AS n FROM habit_logs WHERE id = ?", [movedHabit.id + ":2026-12-14"]) === 1, "a log takes the id <habit>:<day>")
     expect(HabitStore.lastNotificationId(moved, movedHabit.id, "2026-12-14", "s1") === 12, "sent notices follow the habit")
-    expect(TaskStore.open("suzu-habits-test-v9").version === "10" && ListStore.lists(moved)[0].id === listId, "opening again changes nothing")
+    expect(TaskStore.open("suzu-habits-test-v9").version === String(TaskStore.MIGRATIONS.length) && ListStore.lists(moved)[0].id === listId, "opening again changes nothing")
 
     // Tasks live on beside the habits.
     var taskId = TaskStore.create(db, "Pagar luz", today, false)
