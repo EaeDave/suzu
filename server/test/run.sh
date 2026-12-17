@@ -17,4 +17,4 @@ if [[ ! -d "$here/node_modules" ]]; then
   docker run --rm -u "$(id -u):$(id -g)" -e npm_config_cache=/tmp/npm -v "$here":/app -w /app node:22-alpine npm ci --no-audit --no-fund >/dev/null
 fi
 cd "$here"
-TEST_DATABASE_URL="postgres://postgres:test@127.0.0.1:$port/postgres" node --test test/
+SUZU_TEST_THROWAWAY=1 TEST_DATABASE_URL="postgres://postgres:test@127.0.0.1:$port/postgres" node --test test/

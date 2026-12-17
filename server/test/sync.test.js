@@ -12,6 +12,8 @@ const TOKEN = "test-token-0123456789"
 let pool, server, base
 
 before(async () => {
+  // The next line wipes the database: only the throwaway one run.sh starts.
+  assert.equal(process.env.SUZU_TEST_THROWAWAY, "1", "run the tests through server/test/run.sh")
   pool = new pg.Pool({ connectionString: process.env.TEST_DATABASE_URL })
   await pool.query("DROP SCHEMA public CASCADE; CREATE SCHEMA public")
   await migrate(pool)
@@ -73,6 +75,10 @@ test("a bad request names its problem and stores nothing", async () => {
     [{ changes: [{ table: "tasks", row: { ...task(), title: null } }] }, "title is missing"],
     [{ changes: [{ table: "tasks", row: { ...task(), important: 1.5 } }] }, "whole number"],
     [{ changes: [{ table: "tasks", row: { ...task(), updated_at: "ontem" } }] }, "ISO time"],
+    [{ changes: [{ table: "tasks", row: { ...task(), updated_at: "2026-12-17T10:00:00Z" } }] }, "ISO time"],
+    [{ changes: [{ table: "tasks", row: { ...task(), title: "a\u0000b" } }] }, "NUL"],
+    [{ changes: [{ table: "tasks", row: { ...task(), important: 3000000000 } }] }, "within"],
+    [{ since: 1e21 }, "since"],
     [{ changes: Array.from({ length: MAX_CHANGES + 1 }, () => ({ table: "tasks", row: task() })) }, "at most"]
   ]
   for (const [body, fragment] of cases) {
@@ -99,14 +105,23 @@ test("the most recent change wins, and the sender of an older one gets the winne
   const row = task({ title: "v1" })
   const { rev } = await syncOk({ changes: [{ table: "tasks", row }] })
   const newer = { ...row, title: "v2", updated_at: "2026-12-17T11:00:00.000Z" }
-  await syncOk({ since: rev, changes: [{ table: "tasks", row: newer }] })
+  const current = (await syncOk({ since: rev, changes: [{ table: "tasks", row: newer }] })).rev
   const late = { ...row, title: "v0", updated_at: "2026-12-17T10:30:00.000Z" }
-  const answer = await syncOk({ since: 999999, changes: [{ table: "tasks", row: late }] })
+  // The sender already passed the winner's rev and still gets it back.
+  const answer = await syncOk({ since: current, changes: [{ table: "tasks", row: late }] })
   assert.deepEqual(answer.changes, [{ table: "tasks", row: newer }], "the refused sender learns the stored row")
   const stored = (await pool.query("SELECT title, rev FROM tasks WHERE id = $1", [row.id])).rows[0]
   assert.equal(stored.title, "v2")
   await syncOk({ changes: [{ table: "tasks", row: newer }] })
   assert.equal((await pool.query("SELECT rev FROM tasks WHERE id = $1", [row.id])).rows[0].rev, stored.rev, "sending the same change again changes nothing")
+})
+
+test("a cursor past the server's last rev starts over", async () => {
+  const row = task()
+  const { rev } = await syncOk({ changes: [{ table: "tasks", row }] })
+  const ahead = await syncOk({ since: rev + 5000 })
+  assert.ok(ahead.changes.some((c) => c.row.id === row.id), "the computer gets the server's rows again")
+  assert.equal(ahead.rev, rev)
 })
 
 test("a deletion travels like any change", async () => {

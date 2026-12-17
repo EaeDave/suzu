@@ -11,7 +11,10 @@ export const MAX_CHANGES = 1000
 export const PAGE = 2000
 const MAX_TEXT = 4000
 const MAX_ID = 100
-const STAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z$/
+const MAX_INT = 2147483647 // Postgres INTEGER
+// Exactly what the plugin's toISOString() writes: stamps are compared as text,
+// so one format keeps "later" meaning later.
+const STAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
 const LOCK = 7700726 // any constant shared by every sync
 
 export class BadRequest extends Error {}
@@ -25,10 +28,11 @@ function checkValue(where, kind, value) {
   if (base === "text") {
     if (typeof value !== "string") throw new BadRequest(`${where} is ${JSON.stringify(value)}, expected text`)
     if (value.length > MAX_TEXT) throw new BadRequest(`${where} has ${value.length} characters, expected at most ${MAX_TEXT}`)
+    if (value.includes("\u0000")) throw new BadRequest(`${where} has a NUL character, which Postgres text cannot hold`)
     return value
   }
   if (typeof value !== "number" || !Number.isFinite(value)) throw new BadRequest(`${where} is ${JSON.stringify(value)}, expected a number`)
-  if (base === "int" && !Number.isInteger(value)) throw new BadRequest(`${where} is ${value}, expected a whole number`)
+  if (base === "int" && (!Number.isInteger(value) || Math.abs(value) > MAX_INT)) throw new BadRequest(`${where} is ${value}, expected a whole number within ±${MAX_INT}`)
   return value
 }
 
@@ -37,7 +41,7 @@ function checkValue(where, kind, value) {
 export function parseRequest(body) {
   if (!body || typeof body !== "object" || Array.isArray(body)) throw new BadRequest("body is not an object, expected { since, changes }")
   const since = body.since === undefined ? 0 : body.since
-  if (!Number.isInteger(since) || since < 0) throw new BadRequest(`since is ${JSON.stringify(body.since)}, expected a rev (whole number from 0)`)
+  if (!Number.isSafeInteger(since) || since < 0) throw new BadRequest(`since is ${JSON.stringify(body.since)}, expected a rev (whole number from 0)`)
   const changes = body.changes === undefined ? [] : body.changes
   if (!Array.isArray(changes)) throw new BadRequest("changes is not a list, expected [{ table, row }]")
   if (changes.length > MAX_CHANGES) throw new BadRequest(`changes has ${changes.length} rows, expected at most ${MAX_CHANGES} per sync`)
@@ -115,6 +119,11 @@ export async function sync(pool, request) {
   try {
     await client.query("BEGIN")
     await client.query("SELECT pg_advisory_xact_lock($1)", [LOCK])
+    // A cursor past the last rev handed out (the database was recreated or
+    // restored) starts over, so the computer gets everything the server has.
+    const seq = (await client.query("SELECT last_value, is_called FROM suzu_rev")).rows[0]
+    const lastRev = seq.is_called ? Number(seq.last_value) : 0
+    const since = request.since > lastRev ? 0 : request.since
     const skip = new Set()
     const refused = []
     for (const row of request.rows) {
@@ -122,14 +131,14 @@ export async function sync(pool, request) {
       if (rev !== null) skip.add(`${row.table}:${row.values.id}:${rev}`)
       else refused.push(row)
     }
-    const page = await changesSince(client, request.since, skip)
+    const page = await changesSince(client, since, skip)
     const listed = new Set(page.changes.map((c) => `${c.table}:${c.row.id}`))
     for (const winner of await winners(client, refused))
       if (!listed.has(`${winner.table}:${winner.row.id}`)) page.changes.push(winner)
     let rev = page.last
     if (!page.more) {
-      const seq = await client.query("SELECT last_value, is_called FROM suzu_rev")
-      rev = seq.rows[0].is_called ? Math.max(Number(seq.rows[0].last_value), page.last) : page.last
+      const after = (await client.query("SELECT last_value, is_called FROM suzu_rev")).rows[0]
+      rev = after.is_called ? Math.max(Number(after.last_value), page.last) : page.last
     }
     await client.query("COMMIT")
     return { rev, more: page.more, changes: page.changes }
