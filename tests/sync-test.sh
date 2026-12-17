@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Two databases syncing through the real server: a throwaway Postgres in Docker
-# and server/src/main.js on a free port, both gone after.
+# and the Go server (server/cmd/suzu-server) on a free port, both gone after.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -20,14 +20,12 @@ for _ in $(seq 60); do
   docker exec "$db" pg_isready -U postgres -h 127.0.0.1 >/dev/null 2>&1 && break
   sleep 0.5
 done
-if [[ ! -d "$root/server/node_modules" ]]; then
-  docker run --rm -u "$(id -u):$(id -g)" -e npm_config_cache=/tmp/npm -v "$root/server":/app -w /app node:22-alpine npm ci --no-audit --no-fund >/dev/null
-fi
+(cd "$root/server" && go build -o "$tmp/suzu-server" ./cmd/suzu-server)
 
 port="$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')"
 token="sync-test-$$-token"
 DATABASE_URL="postgres://postgres:test@127.0.0.1:$pg_port/postgres" SUZU_TOKEN="$token" PORT="$port" \
-  node "$root/server/src/main.js" >"$tmp/server.log" 2>&1 &
+  "$tmp/suzu-server" >"$tmp/server.log" 2>&1 &
 server_pid=$!
 for _ in $(seq 60); do
   curl -sf "http://127.0.0.1:$port/health" >/dev/null 2>&1 && break

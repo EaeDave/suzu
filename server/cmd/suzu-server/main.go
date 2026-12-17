@@ -1,0 +1,74 @@
+// Command suzu-server is the Suzu sync server: the plugin on each computer
+// sends what changed and gets what changed elsewhere. Settings come from the
+// environment (see internal/config); it stops cleanly on SIGTERM or SIGINT.
+package main
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/EaeDave/suzu/server/internal/config"
+	"github.com/EaeDave/suzu/server/internal/httpapi"
+	"github.com/EaeDave/suzu/server/internal/postgres"
+)
+
+// shutdownGrace is how long requests in flight get to finish on stop.
+const shutdownGrace = 10 * time.Second
+
+func main() {
+	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
+	defer stop()
+	if err := run(ctx, log); err != nil {
+		log.Error("suzu-server stopped", "err", err)
+		os.Exit(1)
+	}
+}
+
+func run(ctx context.Context, log *slog.Logger) error {
+	cfg, err := config.FromEnv(os.Getenv)
+	if err != nil {
+		return err
+	}
+	store, err := postgres.Open(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	defer store.Close()
+	if err := store.Migrate(ctx); err != nil {
+		return err
+	}
+
+	server := &http.Server{
+		Addr:              cfg.Addr,
+		Handler:           httpapi.New(store, cfg.Token, log),
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       2 * time.Minute,
+	}
+	served := make(chan error, 1)
+	go func() {
+		log.Info("suzu-server listening", "addr", cfg.Addr)
+		served <- server.ListenAndServe()
+	}()
+
+	select {
+	case err := <-served:
+		if errors.Is(err, http.ErrServerClosed) {
+			return nil
+		}
+		return err
+	case <-ctx.Done():
+	}
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownGrace)
+	defer cancel()
+	log.Info("suzu-server stopping")
+	return server.Shutdown(shutdownCtx)
+}

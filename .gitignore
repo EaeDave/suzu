@@ -2,4 +2,3 @@
 *.swp
 *~
 graphify-out/
-server/node_modules/
