@@ -181,7 +181,9 @@ function update(db, id, fields, today, now) {
   var stamp = stampOf(now)
   db.transaction(function(tx) {
     var before = tx.executeSql("SELECT days FROM habits WHERE id = ? AND deleted_at IS NULL", [key])
-    var daysChanged = before.rows.length > 0 && before.rows.item(0).days !== row.days
+    // Deleted meanwhile (on another computer, once synced): nothing to edit.
+    if (before.rows.length === 0) return
+    var daysChanged = before.rows.item(0).days !== row.days
     tx.executeSql("UPDATE habits SET title = ?, icon = ?, mode = ?, goal = ?, unit = ?, step = ?, days = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL",
       [row.title, row.icon || null, row.mode, row.goal, row.unit, row.step, row.days, stamp, key])
     tx.executeSql("UPDATE habit_logs SET goal = ?, updated_at = ? WHERE habit_id = ? AND day >= ? AND deleted_at IS NULL", [row.goal, stamp, key, from])

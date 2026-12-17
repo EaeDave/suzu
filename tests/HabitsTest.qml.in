@@ -210,6 +210,8 @@ ShellRoot {
     HabitStore.setAmount(db, cycled, today, 3, "2026-12-15T12:00:00.000Z")
     expect(count(db, "SELECT COUNT(*) AS n FROM habit_logs WHERE id = ? AND amount = 3 AND updated_at = '2026-12-15T12:00:00.000Z'", [cycled + ":" + today]) === 1, "a day's log is one row, stamped")
     HabitStore.remove(db, cycled)
+    HabitStore.update(db, cycled, water({ title: "Ciclo", times: ["07:00"] }), today, "2026-12-15T13:00:00.000Z")
+    expect(count(db, "SELECT COUNT(*) AS n FROM habit_times WHERE habit_id = ? AND deleted_at IS NULL", [cycled]) === 0, "editing a deleted habit brings back no reminder time")
 
     // The last 7 days and the streak.
     var streakId = HabitStore.create(db, { title: "Sequência", mode: "goal", goal: 2, unit: "", step: 1, days: [1, 2, 3, 4, 5, 6] }, "2026-12-08")
