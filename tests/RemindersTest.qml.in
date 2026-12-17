@@ -211,6 +211,12 @@ ShellRoot {
     clock.stepHabit(stepper, hday)
     expect(root.sent.length === 1 && root.sent[0][11] === "2/2 x" && root.sent[0].indexOf("--action") === -1, "at the goal the button goes: " + JSON.stringify(root.sent[0]))
     expect(root.totalStepSounds === 2, "each step from a notice plays the sound: " + root.totalStepSounds)
+    // A stale button (the goal met meanwhile, say in the panel): no step past
+    // it and no sound, only the notice set right.
+    root.sent = []
+    expect(clock.stepHabit(stepper, hday) && HabitStore.forDay(db, hday).filter(function(h) { return h.id === stepper })[0].amount === 2, "a click after the goal adds nothing")
+    expect(root.sent.length === 1 && root.sent[0][11] === "2/2 x" && root.sent[0].indexOf("--action") === -1 && root.sent[0].indexOf("--sticky") === -1 && root.totalStepSounds === 2,
+      "it shows the true progress, without button or sound: " + JSON.stringify(root.sent))
     root.sent = []
     var gym = HabitStore.habits(db, false).filter(function(h) { return h.title === "Academia" })[0]
     expect(!clock.stepHabit(gym.id, hday) && root.sent.length === 0 && root.totalStepSounds === 2, "a habit not on the day takes no step and plays nothing")

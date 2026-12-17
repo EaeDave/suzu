@@ -148,6 +148,15 @@ Item {
   // Returns false when the habit is not on that day.
   function stepHabit(id, day) {
     var dayKey = /^\d{4}-\d{2}-\d{2}$/.test(String(day)) ? String(day) : root.dayKeyOf(root.now())
+    var before = HabitStore.forDay(root.db, dayKey).filter(function(h) { return h.id === Number(id) })[0]
+    if (!before) return false
+    // shortcut: a sticky notice is not told when the panel meets the goal, so
+    // its button can be stale; clicking it then only shows the true progress
+    // (no step, no sound). Refresh it from the panel if this bites.
+    if (before.done) {
+      root.sendHabit(root.habitArgs(before, root.habitProgress(before), HabitStore.lastNotificationId(root.db, before.id, dayKey, Reminders.SESSION), dayKey), before.id, dayKey, "")
+      return true
+    }
     var habit = HabitStore.step(root.db, id, dayKey)
     if (!habit) return false
     // The same sound as + in the panel, under the same settings: the click
