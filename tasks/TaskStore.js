@@ -2,6 +2,7 @@
 .import QtQuick.LocalStorage 2.0 as Sql
 .import "Repeat.js" as Repeat
 .import "Icons.js" as Icons
+.import "Ids.js" as Ids
 
 // Tasks live in the SQLite database Qt bundles (QtQuick.LocalStorage), one
 // row per task. Every function takes the handle open() returns, so a test can
@@ -101,8 +102,85 @@ var SCHEMA_V9 = [
   "CREATE TABLE habit_notified (habit_id INTEGER NOT NULL, day TEXT NOT NULL, time TEXT NOT NULL, notification_id INTEGER, session TEXT, PRIMARY KEY (habit_id, day, time))"
 ]
 
+// A version 4 UUID in SQL, the same shape Ids.newId() makes.
+var UUID_SQL = "lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' || substr(hex(randomblob(2)), 2) || '-' || "
+  + "substr('89ab', abs(random()) % 4 + 1, 1) || substr(hex(randomblob(2)), 2) || '-' || hex(randomblob(6)))"
+var NOW_SQL = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')"
+
+// Ready to sync between computers: ids become UUIDs (Ids.js), every row that
+// syncs (tasks, lists, habits, habit_logs, habit_times) records when it last
+// changed (updated_at) and is deleted by marking it (deleted_at), so the
+// deletion can travel too. A log or a reminder time takes the id
+// "<habit id>:<day or time>", so two computers land on the same row. What
+// stays on this computer keeps no stamps: prefs, habit_notified and a task's
+// notified_at (each computer warns on its own). Rows keep their rowid order,
+// which stands for the order they were made.
+var SCHEMA_V10 = [
+  "CREATE TEMP TABLE map_tasks (old INTEGER PRIMARY KEY, new TEXT NOT NULL)",
+  "INSERT INTO map_tasks SELECT id, " + UUID_SQL + " FROM tasks",
+  "CREATE TEMP TABLE map_lists (old INTEGER PRIMARY KEY, new TEXT NOT NULL)",
+  "INSERT INTO map_lists SELECT id, " + UUID_SQL + " FROM lists",
+  "CREATE TEMP TABLE map_habits (old INTEGER PRIMARY KEY, new TEXT NOT NULL)",
+  "INSERT INTO map_habits SELECT id, " + UUID_SQL + " FROM habits",
+
+  "CREATE TABLE tasks_v10 (id TEXT PRIMARY KEY, title TEXT NOT NULL, day TEXT NOT NULL, important INTEGER NOT NULL DEFAULT 0, done_at TEXT, time TEXT, "
+    + "notified_at TEXT, repeat TEXT, created_at TEXT NOT NULL, series_id TEXT, wont_do INTEGER NOT NULL DEFAULT 0, reminders TEXT, list_id TEXT, icon TEXT, "
+    + "updated_at TEXT NOT NULL, deleted_at TEXT)",
+  "INSERT INTO tasks_v10 (id, title, day, important, done_at, time, notified_at, repeat, created_at, series_id, wont_do, reminders, list_id, icon, updated_at) "
+    + "SELECT m.new, t.title, t.day, t.important, t.done_at, t.time, t.notified_at, t.repeat, t.created_at, "
+    + "(SELECT s.new FROM map_tasks s WHERE s.old = t.series_id), t.wont_do, t.reminders, (SELECT l.new FROM map_lists l WHERE l.old = t.list_id), t.icon, t.created_at "
+    + "FROM tasks t JOIN map_tasks m ON m.old = t.id ORDER BY t.id",
+  "DROP TABLE tasks",
+  "ALTER TABLE tasks_v10 RENAME TO tasks",
+  "CREATE INDEX tasks_day ON tasks (day)",
+  "CREATE INDEX tasks_list ON tasks (list_id)",
+
+  // Names stay unique among the lists in use, checked in ListStore: an index
+  // would refuse a deleted name and two computers making the same list.
+  "CREATE TABLE lists_v10 (id TEXT PRIMARY KEY, name TEXT NOT NULL, color TEXT NOT NULL, position INTEGER NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, deleted_at TEXT)",
+  "INSERT INTO lists_v10 (id, name, color, position, created_at, updated_at) SELECT m.new, l.name, l.color, l.position, l.created_at, l.created_at "
+    + "FROM lists l JOIN map_lists m ON m.old = l.id ORDER BY l.id",
+  "DROP TABLE lists",
+  "ALTER TABLE lists_v10 RENAME TO lists",
+
+  "CREATE TABLE habits_v10 (id TEXT PRIMARY KEY, title TEXT NOT NULL, icon TEXT, mode TEXT NOT NULL, goal REAL NOT NULL, unit TEXT NOT NULL DEFAULT '', step REAL NOT NULL, "
+    + "days TEXT NOT NULL, position INTEGER NOT NULL, archived_at TEXT, created_day TEXT NOT NULL, created_at TEXT NOT NULL, times_since TEXT, updated_at TEXT NOT NULL, deleted_at TEXT)",
+  "INSERT INTO habits_v10 (id, title, icon, mode, goal, unit, step, days, position, archived_at, created_day, created_at, times_since, updated_at) "
+    + "SELECT m.new, h.title, h.icon, h.mode, h.goal, h.unit, h.step, h.days, h.position, h.archived_at, h.created_day, h.created_at, h.times_since, h.created_at "
+    + "FROM habits h JOIN map_habits m ON m.old = h.id ORDER BY h.id",
+  "DROP TABLE habits",
+  "ALTER TABLE habits_v10 RENAME TO habits",
+
+  "CREATE TABLE habit_logs_v10 (id TEXT PRIMARY KEY, habit_id TEXT NOT NULL, day TEXT NOT NULL, amount REAL NOT NULL, goal REAL NOT NULL, updated_at TEXT NOT NULL, deleted_at TEXT)",
+  "INSERT INTO habit_logs_v10 (id, habit_id, day, amount, goal, updated_at) SELECT m.new || ':' || l.day, m.new, l.day, l.amount, l.goal, " + NOW_SQL + " "
+    + "FROM habit_logs l JOIN map_habits m ON m.old = l.habit_id",
+  "DROP TABLE habit_logs",
+  "ALTER TABLE habit_logs_v10 RENAME TO habit_logs",
+  "CREATE INDEX habit_logs_habit ON habit_logs (habit_id, day)",
+
+  "CREATE TABLE habit_times_v10 (id TEXT PRIMARY KEY, habit_id TEXT NOT NULL, time TEXT NOT NULL, updated_at TEXT NOT NULL, deleted_at TEXT)",
+  "INSERT INTO habit_times_v10 (id, habit_id, time, updated_at) SELECT m.new || ':' || t.time, m.new, t.time, " + NOW_SQL + " "
+    + "FROM habit_times t JOIN map_habits m ON m.old = t.habit_id",
+  "DROP TABLE habit_times",
+  "ALTER TABLE habit_times_v10 RENAME TO habit_times",
+  "CREATE INDEX habit_times_habit ON habit_times (habit_id)",
+
+  "CREATE TABLE habit_notified_v10 (habit_id TEXT NOT NULL, day TEXT NOT NULL, time TEXT NOT NULL, notification_id INTEGER, session TEXT, PRIMARY KEY (habit_id, day, time))",
+  "INSERT INTO habit_notified_v10 SELECT m.new, n.day, n.time, n.notification_id, n.session FROM habit_notified n JOIN map_habits m ON m.old = n.habit_id",
+  "DROP TABLE habit_notified",
+  "ALTER TABLE habit_notified_v10 RENAME TO habit_notified",
+
+  // The saved list filter held a list's number (JSON); "none" stays.
+  "UPDATE prefs SET value = COALESCE((SELECT '\"' || m.new || '\"' FROM map_lists m WHERE m.old = CAST(prefs.value AS INTEGER)), 'null') "
+    + "WHERE key = 'lists.filter' AND value GLOB '[0-9]*'",
+
+  "DROP TABLE map_tasks",
+  "DROP TABLE map_lists",
+  "DROP TABLE map_habits"
+]
+
 // MIGRATIONS[i] takes the database from version i to i + 1.
-var MIGRATIONS = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7, SCHEMA_V8, SCHEMA_V9]
+var MIGRATIONS = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7, SCHEMA_V8, SCHEMA_V9, SCHEMA_V10]
 
 // A list filter: null shows every task, NO_LIST the tasks in no list, a list
 // id that list's tasks.
@@ -141,9 +219,7 @@ function checkImportant(important) {
 }
 
 function checkId(id) {
-  var value = Number(id)
-  if (!(value > 0) || Math.floor(value) !== value) throw new Error("task id is " + JSON.stringify(id) + ", expected a positive integer")
-  return value
+  return Ids.check(id, "task")
 }
 
 function nowIso(now) {
@@ -178,20 +254,21 @@ function remindersOf(text) {
   return text ? String(text).split(",").map(Number) : []
 }
 
-// null (or "") is no list; otherwise the id of an existing list.
+// null (or "") is no list; otherwise the id of a list in use.
 function checkListId(tx, listId) {
   if (listId === undefined || listId === null || listId === "") return null
-  var key = Number(listId)
-  if (!(key > 0) || Math.floor(key) !== key) throw new Error("task list is " + JSON.stringify(listId) + ", expected a list id")
-  if (tx.executeSql("SELECT 1 FROM lists WHERE id = ?", [key]).rows.length === 0) throw new Error("task list " + key + " does not exist")
+  var key = String(listId)
+  if (!Ids.PATTERN.test(key)) throw new Error("task list is " + JSON.stringify(listId) + ", expected a list id")
+  if (tx.executeSql("SELECT 1 FROM lists WHERE id = ? AND deleted_at IS NULL", [key]).rows.length === 0) throw new Error("task list " + key + " does not exist")
   return key
 }
 
-// The SQL condition for a list filter, to AND into a WHERE.
+// The SQL condition for a list filter, to AND into a WHERE. Deleted tasks
+// never show.
 function filterSql(filter) {
-  if (filter === undefined || filter === null) return { sql: "1", args: [] }
-  if (filter === NO_LIST) return { sql: "list_id IS NULL", args: [] }
-  return { sql: "list_id = ?", args: [Number(filter)] }
+  if (filter === undefined || filter === null) return { sql: "deleted_at IS NULL", args: [] }
+  if (filter === NO_LIST) return { sql: "deleted_at IS NULL AND list_id IS NULL", args: [] }
+  return { sql: "deleted_at IS NULL AND list_id = ?", args: [String(filter)] }
 }
 
 // "" or null is no icon; otherwise a key from Icons.js.
@@ -257,10 +334,11 @@ function create(db, title, day, important, repeat, time, reminders, listId, icon
   // A repeating task starts on the first day its rule falls on (Weekdays picked
   // on a Saturday starts Monday), so it never sits on a day outside the rule.
   if (rule && !Repeat.occursOn(key, rule)) key = Repeat.nextDate(key, rule)
-  var id = 0
+  var id = Ids.newId()
+  var stamp = nowIso(now)
   db.transaction(function(tx) {
     var list = checkListId(tx, listId)
-    id = Number(tx.executeSql("INSERT INTO tasks (title, day, important, repeat, time, reminders, list_id, icon, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", [text, key, star, rule, at, remind, list, mark, nowIso(now)]).insertId)
+    tx.executeSql("INSERT INTO tasks (id, title, day, important, repeat, time, reminders, list_id, icon, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", [id, text, key, star, rule, at, remind, list, mark, stamp, stamp])
   })
   return id
 }
@@ -274,22 +352,22 @@ function listDay(db, day, todayKey, filter, keepId) {
   var key = checkDay(day)
   var where = filterSql(filter)
   if (keepId && filter !== undefined && filter !== null)
-    where = { sql: "(" + where.sql + " OR id = ?)", args: where.args.concat([Number(keepId)]) }
+    where = { sql: "(" + where.sql + " OR (id = ? AND deleted_at IS NULL))", args: where.args.concat([String(keepId)]) }
   var out = { overdue: [], open: [], done: [], doneHere: [] }
   db.readTransaction(function(tx) {
-    var own = rowsOf(tx.executeSql("SELECT * FROM tasks WHERE day = ? AND " + where.sql + " ORDER BY important DESC, id", [key].concat(where.args)))
+    var own = rowsOf(tx.executeSql("SELECT * FROM tasks WHERE day = ? AND " + where.sql + " ORDER BY important DESC, rowid", [key].concat(where.args)))
     for (var i = 0; i < own.length; i++) (own[i].done ? out.done : out.open).push(own[i])
     // Done on this day but due on another, shown here only for reference.
     // done_at is a UTC stamp: the window takes the day either side, then the
     // local day decides.
-    var near = rowsOf(tx.executeSql("SELECT * FROM tasks WHERE done_at >= ? AND done_at < ? AND day <> ? AND wont_do = 0 AND " + where.sql + " ORDER BY done_at, id", [shiftDay(key, -1), shiftDay(key, 2), key].concat(where.args)))
+    var near = rowsOf(tx.executeSql("SELECT * FROM tasks WHERE done_at >= ? AND done_at < ? AND day <> ? AND wont_do = 0 AND " + where.sql + " ORDER BY done_at, rowid", [shiftDay(key, -1), shiftDay(key, 2), key].concat(where.args)))
     for (var j = 0; j < near.length; j++) {
       if (near[j].doneOn !== key) continue
       near[j].doneHere = true
       out.doneHere.push(near[j])
     }
     if (key === todayKey)
-      out.overdue = rowsOf(tx.executeSql("SELECT * FROM tasks WHERE day < ? AND done_at IS NULL AND " + where.sql + " ORDER BY day, important DESC, id", [key].concat(where.args)))
+      out.overdue = rowsOf(tx.executeSql("SELECT * FROM tasks WHERE day < ? AND done_at IS NULL AND " + where.sql + " ORDER BY day, important DESC, rowid", [key].concat(where.args)))
   })
   return out
 }
@@ -309,7 +387,7 @@ function monthMarks(db, fromKey, toKey, todayKey, filter) {
     // what is left.
     var filtered = filter !== undefined && filter !== null
     var state = filtered ? "(done_at IS NULL OR wont_do = 0)" : "done_at IS NULL"
-    var result = tx.executeSql("SELECT day, list_id, done_at FROM tasks WHERE " + state + " AND day BETWEEN ? AND ? AND " + where.sql + " ORDER BY day, important DESC, id", [from, to].concat(where.args))
+    var result = tx.executeSql("SELECT day, list_id, done_at FROM tasks WHERE " + state + " AND day BETWEEN ? AND ? AND " + where.sql + " ORDER BY day, important DESC, rowid", [from, to].concat(where.args))
     for (var i = 0; i < result.rows.length; i++) {
       var row = result.rows.item(i)
       if (!marks[row.day]) marks[row.day] = { count: 0, overdue: false, lists: [], doneLists: [] }
@@ -329,13 +407,13 @@ function monthMarks(db, fromKey, toKey, todayKey, filter) {
 // The first date after `day` the series falls on that it was not already done.
 function nextOpenDate(tx, seriesId, day, rule) {
   var next = Repeat.nextDate(day, rule)
-  while (tx.executeSql("SELECT 1 FROM tasks WHERE series_id = ? AND day = ? AND done_at IS NOT NULL", [seriesId, next]).rows.length > 0)
+  while (tx.executeSql("SELECT 1 FROM tasks WHERE series_id = ? AND day = ? AND done_at IS NOT NULL AND deleted_at IS NULL", [seriesId, next]).rows.length > 0)
     next = Repeat.nextDate(next, rule)
   return next
 }
 
 function rowById(tx, key) {
-  var found = tx.executeSql("SELECT * FROM tasks WHERE id = ?", [key])
+  var found = tx.executeSql("SELECT * FROM tasks WHERE id = ? AND deleted_at IS NULL", [key])
   if (found.rows.length === 0) throw new Error("task id " + key + " does not exist")
   return found.rows.item(0)
 }
@@ -352,23 +430,23 @@ function isClosed(row) {
 function closeRow(tx, row, stamp, wontDo, doneAt) {
   var closed = doneAt || stamp
   if (!row.repeat) {
-    tx.executeSql("UPDATE tasks SET done_at = ?, wont_do = ? WHERE id = ?", [closed, wontDo ? 1 : 0, row.id])
+    tx.executeSql("UPDATE tasks SET done_at = ?, wont_do = ?, updated_at = ? WHERE id = ?", [closed, wontDo ? 1 : 0, stamp, row.id])
     return
   }
-  tx.executeSql("INSERT INTO tasks (title, day, important, done_at, wont_do, repeat, time, reminders, list_id, icon, series_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", [row.title, row.day, row.important, closed, wontDo ? 1 : 0, row.repeat, row.time, row.reminders, row.list_id, row.icon, row.id, stamp])
-  tx.executeSql("UPDATE tasks SET day = ?, notified_at = ? WHERE id = ?", [nextOpenDate(tx, row.id, row.day, row.repeat), stamp, row.id])
+  tx.executeSql("INSERT INTO tasks (id, title, day, important, done_at, wont_do, repeat, time, reminders, list_id, icon, series_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", [Ids.newId(), row.title, row.day, row.important, closed, wontDo ? 1 : 0, row.repeat, row.time, row.reminders, row.list_id, row.icon, row.id, stamp, stamp])
+  tx.executeSql("UPDATE tasks SET day = ?, notified_at = ?, updated_at = ? WHERE id = ?", [nextOpenDate(tx, row.id, row.day, row.repeat), stamp, stamp, row.id])
 }
 
 // Reopening a closed copy of a repeating task undoes it: the copy goes and the
 // task moves back to that day if it was later. A copy whose task was deleted
 // becomes a one-off. Reminders already past stay quiet either way.
 function reopenRow(tx, row, stamp) {
-  if (row.series_id && tx.executeSql("SELECT 1 FROM tasks WHERE id = ?", [row.series_id]).rows.length > 0) {
-    tx.executeSql("DELETE FROM tasks WHERE id = ?", [row.id])
-    tx.executeSql("UPDATE tasks SET day = ?, notified_at = ? WHERE id = ? AND day > ?", [row.day, stamp, row.series_id, row.day])
+  if (row.series_id && tx.executeSql("SELECT 1 FROM tasks WHERE id = ? AND deleted_at IS NULL", [row.series_id]).rows.length > 0) {
+    tx.executeSql("UPDATE tasks SET deleted_at = ?, updated_at = ? WHERE id = ?", [stamp, stamp, row.id])
+    tx.executeSql("UPDATE tasks SET day = ?, notified_at = ?, updated_at = ? WHERE id = ? AND day > ?", [row.day, stamp, stamp, row.series_id, row.day])
     return
   }
-  tx.executeSql("UPDATE tasks SET done_at = NULL, wont_do = 0, repeat = NULL, series_id = NULL, notified_at = ? WHERE id = ?", [stamp, row.id])
+  tx.executeSql("UPDATE tasks SET done_at = NULL, wont_do = 0, repeat = NULL, series_id = NULL, notified_at = ?, updated_at = ? WHERE id = ?", [stamp, stamp, row.id])
 }
 
 // Checks or unchecks a task; unchecking also reopens a Won't Do one.
@@ -424,8 +502,8 @@ function update(db, id, fields, now) {
     var icon = has("icon") ? checkIcon(fields.icon) : row.icon
     var day = rule && rule !== row.repeat && !Repeat.occursOn(row.day, rule) ? Repeat.nextDate(row.day, rule) : row.day
     var notified = day !== row.day || time !== row.time || reminders !== row.reminders ? stamp : row.notified_at
-    tx.executeSql("UPDATE tasks SET title = ?, time = ?, reminders = ?, repeat = ?, important = ?, list_id = ?, icon = ?, day = ?, notified_at = ? WHERE id = ?",
-      [title, time, reminders, rule, important, list, icon, day, notified, key])
+    tx.executeSql("UPDATE tasks SET title = ?, time = ?, reminders = ?, repeat = ?, important = ?, list_id = ?, icon = ?, day = ?, notified_at = ?, updated_at = ? WHERE id = ?",
+      [title, time, reminders, rule, important, list, icon, day, notified, stamp, key])
   })
 }
 
@@ -434,7 +512,7 @@ function update(db, id, fields, now) {
 function pendingReminders(db) {
   var out = []
   db.readTransaction(function(tx) {
-    var result = tx.executeSql("SELECT id, title, day, time, reminders, icon, notified_at, created_at FROM tasks WHERE done_at IS NULL AND time IS NOT NULL AND reminders IS NOT NULL")
+    var result = tx.executeSql("SELECT id, title, day, time, reminders, icon, notified_at, created_at FROM tasks WHERE done_at IS NULL AND deleted_at IS NULL AND time IS NOT NULL AND reminders IS NOT NULL")
     for (var i = 0; i < result.rows.length; i++) {
       var row = result.rows.item(i)
       out.push({ id: row.id, title: row.title, day: row.day, time: row.time, reminders: remindersOf(row.reminders), icon: Icons.has(row.icon) ? row.icon : "", since: row.notified_at || row.created_at })
@@ -443,7 +521,8 @@ function pendingReminders(db) {
   return out
 }
 
-// Marks the task's reminders up to `firedAt` (ISO) handled.
+// Marks the task's reminders up to `firedAt` (ISO) handled. This computer's
+// own bookkeeping: it does not count as a change to sync.
 function markNotified(db, id, firedAt) {
   var key = checkId(id)
   db.transaction(function(tx) {
@@ -451,9 +530,11 @@ function markNotified(db, id, firedAt) {
   })
 }
 
-function remove(db, id) {
+// Deleting marks the task, so the deletion can sync.
+function remove(db, id, now) {
   var key = checkId(id)
+  var stamp = nowIso(now)
   db.transaction(function(tx) {
-    tx.executeSql("DELETE FROM tasks WHERE id = ?", [key])
+    tx.executeSql("UPDATE tasks SET deleted_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL", [stamp, stamp, key])
   })
 }

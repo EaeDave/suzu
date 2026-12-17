@@ -27,7 +27,7 @@ FocusScope {
   signal backRequested()
   signal edited()
 
-  // null on the list; { id: 0 } for a new habit, or the habit being changed.
+  // null on the list; { id: "" } for a new habit, or the habit being changed.
   property var formHabit: null
   property bool showArchived: false
   property var menuHabit: null
@@ -55,7 +55,7 @@ FocusScope {
 
   function openNew() {
     root.menuHabit = null
-    root.formHabit = { id: 0 }
+    root.formHabit = { id: "" }
     form.load(null)
   }
 

@@ -1,10 +1,13 @@
 import QtQuick
+import QtQuick.LocalStorage
 import Quickshell
 import "file://@ROOT@/tasks/TaskStore.js" as TaskStore
+import "file://@ROOT@/lists/ListStore.js" as ListStore
 import "file://@ROOT@/habits/HabitStore.js" as HabitStore
 
 // The habit store: what a habit accepts, which days it falls on, logging a
-// day, the goal each day keeps, archiving and deleting.
+// day, the goal each day keeps, archiving and deleting; and the move of a
+// version 9 database to UUIDs (v10).
 ShellRoot {
   id: root
 
@@ -28,6 +31,12 @@ ShellRoot {
 
   function titles(rows) {
     return rows.map(function(row) { return row.title }).join("|")
+  }
+
+  function count(db, sql, args) {
+    var n = -1
+    db.readTransaction(function(tx) { n = tx.executeSql(sql, args || []).rows.item(0).n })
+    return n
   }
 
   function water(extra) {
@@ -84,7 +93,7 @@ ShellRoot {
     expect(titles(day) === "Vitamina D|Beber água" && day[1].done, "a done habit goes last")
     expect(HabitStore.forDay(db, "2026-12-14")[0].amount === 0, "another day starts from 0")
     expectThrows(function() { HabitStore.setAmount(db, waterId, today, "x") }, "number", "amount must be a number")
-    expectThrows(function() { HabitStore.setAmount(db, 999, today, 1) }, "does not exist", "no log for a missing habit")
+    expectThrows(function() { HabitStore.setAmount(db, "00000000-0000-4000-8000-000000000000", today, 1) }, "does not exist", "no log for a missing habit")
 
     // Each day keeps the goal it had: a new goal applies from today on.
     HabitStore.setAmount(db, waterId, "2026-12-12", 10)
@@ -125,11 +134,13 @@ ShellRoot {
     expect(HabitStore.forDay(db, today).filter(function(h) { return h.id === vitaminId })[0].done, "restoring brings back its history")
     expect(titles(HabitStore.habits(db, false)) === "Beber água|Vitamina D|<b>Academia</b>|Suco", "active habits in the order they were made")
 
-    // Deleting takes the history with it.
+    // Deleting takes the history with it, marking the rows so the deletion
+    // can sync.
     HabitStore.remove(db, waterId)
-    var logs = -1
-    db.readTransaction(function(tx) { logs = tx.executeSql("SELECT COUNT(*) AS n FROM habit_logs WHERE habit_id = ?", [waterId]).rows.item(0).n })
-    expect(HabitStore.habit(db, waterId) === null && logs === 0, "deleting removes the habit and its logs")
+    var liveLogs = count(db, "SELECT COUNT(*) AS n FROM habit_logs WHERE habit_id = ? AND deleted_at IS NULL", [waterId])
+    var markedLogs = count(db, "SELECT COUNT(*) AS n FROM habit_logs WHERE habit_id = ? AND deleted_at IS NOT NULL", [waterId])
+    expect(HabitStore.habit(db, waterId) === null && liveLogs === 0 && markedLogs > 0, "deleting takes the habit and its logs, marked: " + liveLogs + "/" + markedLogs)
+    expect(count(db, "SELECT COUNT(*) AS n FROM habits WHERE id = ? AND deleted_at IS NOT NULL", [waterId]) === 1, "the deleted habit stays as a mark")
 
     // Reminder times: spread evenly on 5-minute marks, both ends included.
     var spread = HabitStore.spreadTimes("08:00", "22:00", 12)
@@ -183,9 +194,22 @@ ShellRoot {
     expect(HabitStore.step(db, gymId, today) === null, "a habit not on the day takes no step")
     expect(HabitStore.step(db, gymId, "2026-12-16").done, "a once habit is done in one step")
     HabitStore.remove(db, timed)
-    var leftovers = -1
-    db.readTransaction(function(tx) { leftovers = tx.executeSql("SELECT (SELECT COUNT(*) FROM habit_times WHERE habit_id = ?) + (SELECT COUNT(*) FROM habit_notified WHERE habit_id = ?) AS n", [timed, timed]).rows.item(0).n })
-    expect(leftovers === 0, "deleting removes its times and sent marks")
+    var leftovers = count(db, "SELECT (SELECT COUNT(*) FROM habit_times WHERE habit_id = ? AND deleted_at IS NULL) + (SELECT COUNT(*) FROM habit_notified WHERE habit_id = ?) AS n", [timed, timed])
+    expect(leftovers === 0 && count(db, "SELECT COUNT(*) AS n FROM habit_times WHERE habit_id = ? AND deleted_at IS NOT NULL", [timed]) > 0, "deleting takes its times (marked) and its sent marks")
+
+    // Times keep one row each: dropping one marks it, adding it back revives
+    // the same row.
+    var cycled = HabitStore.create(db, water({ title: "Ciclo", times: ["09:00", "12:00"] }), made, "2026-12-10T10:00:00.000Z")
+    HabitStore.update(db, cycled, water({ title: "Ciclo", times: ["09:00"] }), today, "2026-12-15T10:00:00.000Z")
+    expect(count(db, "SELECT COUNT(*) AS n FROM habit_times WHERE id = ? AND deleted_at = '2026-12-15T10:00:00.000Z'", [cycled + ":12:00"]) === 1, "a dropped time is marked")
+    HabitStore.update(db, cycled, water({ title: "Ciclo", times: ["09:00", "12:00"] }), today, "2026-12-15T11:00:00.000Z")
+    expect(HabitStore.habit(db, cycled).times.join() === "09:00,12:00" && count(db, "SELECT COUNT(*) AS n FROM habit_times WHERE habit_id = ?", [cycled]) === 2,
+      "adding it back revives its row, no copy")
+    expect(count(db, "SELECT COUNT(*) AS n FROM habit_times WHERE id = ? AND updated_at = '2026-12-15T11:00:00.000Z'", [cycled + ":12:00"]) === 1, "the revived time is stamped")
+    expect(count(db, "SELECT COUNT(*) AS n FROM habit_times WHERE id = ? AND updated_at = '2026-12-10T10:00:00.000Z'", [cycled + ":09:00"]) === 1, "a time kept as it was is not stamped again")
+    HabitStore.setAmount(db, cycled, today, 3, "2026-12-15T12:00:00.000Z")
+    expect(count(db, "SELECT COUNT(*) AS n FROM habit_logs WHERE id = ? AND amount = 3 AND updated_at = '2026-12-15T12:00:00.000Z'", [cycled + ":" + today]) === 1, "a day's log is one row, stamped")
+    HabitStore.remove(db, cycled)
 
     // The last 7 days and the streak.
     var streakId = HabitStore.create(db, { title: "Sequência", mode: "goal", goal: 2, unit: "", step: 1, days: [1, 2, 3, 4, 5, 6] }, "2026-12-08")
@@ -213,6 +237,43 @@ ShellRoot {
     expect(HabitStore.weekAndStreak(db, today)[fresh] === undefined, "archived habits have no week")
     HabitStore.remove(db, fresh)
     HabitStore.remove(db, streakId)
+
+    // A version 9 database moves to UUIDs: every reference follows and
+    // nothing is lost.
+    var old = LocalStorage.openDatabaseSync("suzu-habits-test-v9", "", "", 1000000)
+    old.changeVersion("", "9", function(tx) {
+      for (var v = 0; v < 9; v++) for (var s = 0; s < TaskStore.MIGRATIONS[v].length; s++) tx.executeSql(TaskStore.MIGRATIONS[v][s])
+      tx.executeSql("INSERT INTO lists (id, name, color, position, created_at) VALUES (4, 'Contas', 'red', 1, '2026-12-01T00:00:00.000Z')")
+      tx.executeSql("INSERT INTO tasks (id, title, day, important, repeat, list_id, created_at) VALUES (7, 'Pagar luz', '2026-12-20', 1, 'monthly:20', 4, '2026-12-01T00:00:00.000Z')")
+      tx.executeSql("INSERT INTO tasks (id, title, day, important, done_at, repeat, list_id, series_id, created_at) VALUES (8, 'Pagar luz', '2026-11-20', 1, '2026-11-20T12:00:00.000Z', 'monthly:20', 4, 7, '2026-11-20T12:00:00.000Z')")
+      tx.executeSql("INSERT INTO tasks (id, title, day, created_at) VALUES (9, 'Ligar', '2026-12-20', '2026-12-02T00:00:00.000Z')")
+      tx.executeSql("INSERT INTO habits (id, title, icon, mode, goal, unit, step, days, position, created_day, created_at, times_since) VALUES (3, 'Água', 'water', 'goal', 8, 'copos', 1, '0,1,2,3,4,5,6', 1, '2026-12-01', '2026-12-01T00:00:00.000Z', '2026-12-01T00:00:00.000Z')")
+      tx.executeSql("INSERT INTO habit_logs (habit_id, day, amount, goal) VALUES (3, '2026-12-14', 5, 8)")
+      tx.executeSql("INSERT INTO habit_times (habit_id, time) VALUES (3, '09:00')")
+      tx.executeSql("INSERT INTO habit_notified (habit_id, day, time, notification_id, session) VALUES (3, '2026-12-14', '09:00', 12, 's1')")
+      tx.executeSql("INSERT INTO prefs (key, value) VALUES ('lists.filter', '4')")
+    })
+    var moved = TaskStore.open("suzu-habits-test-v9")
+    var uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
+    expect(moved.version === "10", "the old database is at version 10: " + moved.version)
+    expect(count(moved, "SELECT COUNT(*) AS n FROM tasks WHERE updated_at IS NULL OR deleted_at IS NOT NULL") === 0, "every old row has a change stamp and none is deleted")
+    var movedLists = ListStore.lists(moved)
+    expect(movedLists.length === 1 && movedLists[0].name === "Contas" && uuid.test(movedLists[0].id) && movedLists[0].open === 1, "the list keeps its name, gets a UUID and its open tasks: " + JSON.stringify(movedLists))
+    var listId = movedLists[0].id
+    expect(ListStore.pref(moved, "lists.filter", null) === listId, "the saved filter follows the list")
+    var day20 = TaskStore.listDay(moved, "2026-12-20", today).open
+    expect(titles(day20) === "Pagar luz|Ligar" && day20.every(function(t) { return uuid.test(t.id) }), "tasks keep their order and get UUIDs: " + titles(day20))
+    expect(day20[0].listId === listId && day20[0].important && day20[0].repeat === "monthly:20" && day20[1].listId === null, "fields and the list reference come along")
+    var oldCopy = TaskStore.listDay(moved, "2026-11-20", today).done[0]
+    expect(oldCopy && oldCopy.title === "Pagar luz" && oldCopy.listId === listId, "the done copy of the series comes along")
+    TaskStore.setDone(moved, oldCopy.id, false)
+    expect(TaskStore.find(moved, day20[0].id).day === "2026-11-20", "the copy still points at its series: unchecking it moves the task back")
+    var movedHabit = HabitStore.habits(moved, false)[0]
+    expect(movedHabit && movedHabit.title === "Água" && uuid.test(movedHabit.id) && movedHabit.times.join() === "09:00", "the habit keeps its times and gets a UUID")
+    expect(HabitStore.forDay(moved, "2026-12-14")[0].amount === 5, "the habit keeps its log")
+    expect(count(moved, "SELECT COUNT(*) AS n FROM habit_logs WHERE id = ?", [movedHabit.id + ":2026-12-14"]) === 1, "a log takes the id <habit>:<day>")
+    expect(HabitStore.lastNotificationId(moved, movedHabit.id, "2026-12-14", "s1") === 12, "sent notices follow the habit")
+    expect(TaskStore.open("suzu-habits-test-v9").version === "10" && ListStore.lists(moved)[0].id === listId, "opening again changes nothing")
 
     // Tasks live on beside the habits.
     var taskId = TaskStore.create(db, "Pagar luz", today, false)

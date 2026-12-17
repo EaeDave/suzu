@@ -20,8 +20,8 @@ ShellRoot {
   property var sounds: []
   property var editRequests: []
   property int backs: 0
-  property int waterId: 0
-  property int vitaminId: 0
+  property string waterId: ""
+  property string vitaminId: ""
   property int stepIndex: 0
   property bool failed: false
 
