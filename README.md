@@ -72,7 +72,7 @@ Suzu syncs a few seconds after any change, when the panel opens, and every 5 min
 
 ### Run your own server
 
-The server lives in [`server/`](server/) (Node 22 and Postgres). With Docker:
+The server lives in [`server/`](server/) (Go and Postgres). With Docker:
 
 ```sh
 cd server

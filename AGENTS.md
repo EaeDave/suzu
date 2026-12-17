@@ -9,7 +9,7 @@ Omarchy shell plugin (`eaedave.suzu`): the bar clock's calendar plus the clicked
 - Validate manifest: `omarchy plugin validate .`
 - Render the widget and list QML errors: `omarchy agent look plugin .` (add `--set prop=value` per state)
 - Test: `for t in tests/*-test.sh; do $t; done`, one script per area, ~1 s each (`sync-test.sh` ~5 s: real server plus Postgres in Docker). Each drives a `tests/*.qml.in` harness headless with `quickshell --no-color --path`; root is `ShellRoot` and checks run from a `Timer`, or `Qt.quit()` is ignored and quickshell never exits.
-- Server (`server/`, Node 22 + Postgres, the optional sync backend): `server/test/run.sh` runs its tests against a throwaway Postgres container (~20 s, needs Docker). No npm on this machine: dependencies install through `docker run node:22-alpine npm ...` (the runner does it).
+- Server (`server/`, Go + Postgres, the optional sync backend): `server/test/run.sh` runs gofmt, `go vet`, staticcheck (`go tool staticcheck`, pinned in `go.mod`) and `go test -race` against a throwaway Postgres container (~15 s, needs Docker). Go comes from mise: `server/mise.toml` pins the version.
 
 ### Architecture
 - Omarchy plugin layout: manifest and entry QML stay at the root; each new feature (tasks, reminders, storage) gets its own folder with its QML, JS and tests, and the root panel only composes them.
