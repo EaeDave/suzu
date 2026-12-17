@@ -173,7 +173,7 @@ ShellRoot {
     var habitNotes = habitTick(clock, hday, "10:30")
     var shell = Quickshell.env("FAKE_OMARCHY") + "/bin/omarchy-shell"
     var expected = [Quickshell.env("FAKE_OMARCHY") + "/bin/omarchy-notification-send", "-p", "-g", Icons.glyph("water"), "-u", "normal", "--app-name", "Suzu",
-      "Beber água", "10:30 · 0/3 copos", "--action", "+1 copos", shell, "omarchy.clock", "habitStep", String(water)]
+      "Beber água", "10:30 · 0/3 copos", "--action", "+1 copos", shell, "omarchy.clock", "habitStep", String(water), hday]
     expect(habitNotes.length === 1 && JSON.stringify(habitNotes[0]) === JSON.stringify(expected),
       "a habit warns at its time with progress and +1, not one made after its time nor one off its weekday: " + JSON.stringify(habitNotes))
     expect(root.chimes === 1, "a habit notice chimes: " + root.chimes)
@@ -202,23 +202,40 @@ ShellRoot {
     HabitStore.setNotificationId(db, stepper, hday, "16:10", 42, Reminders.SESSION)
     root.sent = []
     clock.now = function() { return root.at(hday, "16:30") }
-    expect(clock.stepHabit(stepper) && HabitStore.forDay(db, hday).filter(function(h) { return h.id === stepper })[0].amount === 1, "the button adds a step today")
+    expect(clock.stepHabit(stepper, hday) && HabitStore.forDay(db, hday).filter(function(h) { return h.id === stepper })[0].amount === 1, "the button adds a step today")
     expect(root.sent.length === 1 && JSON.stringify(root.sent[0].slice(1, 5)) === JSON.stringify(["-p", "-r", "42", "-g"]), "the update replaces the last notice: " + JSON.stringify(root.sent))
     expect(root.sent[0][10] === "<b>Passo</b>" && root.sent[0][11] === "1/2 x" && root.sent[0].indexOf("--action") !== -1, "it shows the new progress and keeps the button: " + JSON.stringify(root.sent[0]))
     root.sent = []
-    clock.stepHabit(stepper)
+    clock.stepHabit(stepper, hday)
     expect(root.sent.length === 1 && root.sent[0][11] === "2/2 x" && root.sent[0].indexOf("--action") === -1, "at the goal the button goes: " + JSON.stringify(root.sent[0]))
     root.sent = []
     var gym = HabitStore.habits(db, false).filter(function(h) { return h.title === "Academia" })[0]
-    expect(!clock.stepHabit(gym.id) && root.sent.length === 0, "a habit not on today takes no step")
+    expect(!clock.stepHabit(gym.id, hday) && root.sent.length === 0, "a habit not on the day takes no step")
 
     // After a shell restart the stored id may name another app's notice: the
     // update comes as a new notice instead.
     var restarted = HabitStore.create(db, { title: "Reiniciou", mode: "goal", goal: 3, unit: "", step: 1, days: everyDay }, hday, iso(hday, "08:00"))
     HabitStore.markNotified(db, restarted, hday, ["16:20"])
     HabitStore.setNotificationId(db, restarted, hday, "16:20", 7, "an-older-shell")
-    clock.stepHabit(restarted)
+    clock.stepHabit(restarted, hday)
     expect(root.sent.length === 1 && root.sent[0].indexOf("-r") === -1, "an id from before a restart is not replaced: " + JSON.stringify(root.sent))
+    root.sent = []
+
+    // A notice clicked after midnight counts for the day it was for.
+    clock.now = function() { return root.at("2026-12-22", "00:10") }
+    clock.stepHabit(restarted, hday)
+    var stepped = HabitStore.forDay(db, hday).filter(function(h) { return h.id === restarted })[0]
+    expect(stepped.amount === 2 && HabitStore.forDay(db, "2026-12-22").filter(function(h) { return h.id === restarted })[0].amount === 0, "a step after midnight goes to the notice's day")
+    root.sent = []
+
+    // A new reminder replaces the habit's notice still showing from earlier.
+    var swap = HabitStore.create(db, { title: "Troca aviso", mode: "once", days: everyDay, times: ["17:00", "17:30"] }, hday, iso(hday, "08:00"))
+    HabitStore.markNotified(db, swap, hday, ["17:00"])
+    HabitStore.setNotificationId(db, swap, hday, "17:00", 55, Reminders.SESSION)
+    clock.now = function() { return root.at(hday, "17:30") }
+    clock.check()
+    var swapped = root.sent.filter(function(a) { return a.indexOf("Troca aviso") !== -1 })
+    expect(swapped.length === 1 && JSON.stringify(swapped[0].slice(1, 4)) === JSON.stringify(["-p", "-r", "55"]), "the next reminder replaces the last notice: " + JSON.stringify(swapped))
     root.sent = []
 
     root.waterId = water

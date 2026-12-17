@@ -17,8 +17,8 @@ import "../sounds"
 // on the shell's thread and mark what they send, so the next finds it handled.
 //
 // Habits warn at their times while the day's goal is not met: the notice shows
-// the progress and a button that adds a step (through the clock's IPC,
-// habitStep). Each notice replaces the habit's last one that day.
+// the progress and a button that adds a step on that day (through the clock's
+// IPC, habitStep). Each notice replaces the habit's last one that day.
 Item {
   id: root
 
@@ -91,14 +91,14 @@ Item {
   // (a replaced notice that already closed comes back under a new one).
   // While the goal is not met, a button adds a step through the clock's IPC;
   // its words are fixed, the habit's text never reaches a command.
-  function habitArgs(habit, body, replaceId) {
+  function habitArgs(habit, body, replaceId, day) {
     var args = [root.omarchyPath + "/bin/omarchy-notification-send", "-p"]
     if (replaceId > 0) args.push("-r", String(replaceId))
     args.push("-g", Icons.glyph(habit.icon) || "\u{F08C9}", "-u", "normal", "--app-name", "Suzu", Reminders.safeHeadline(habit.title), body)
     if (!habit.done) {
       var label = habit.mode === "once" ? strings.t("habitDoneAction")
         : "+" + String(habit.step) + (habit.unit !== "" ? " " + habit.unit : "")
-      args.push("--action", label, root.omarchyPath + "/bin/omarchy-shell", "omarchy.clock", "habitStep", String(habit.id))
+      args.push("--action", label, root.omarchyPath + "/bin/omarchy-shell", "omarchy.clock", "habitStep", String(habit.id), day)
     }
     return args
   }
@@ -119,6 +119,13 @@ Item {
           reader.destroy()
         }
       }
+
+      // A notifier that never starts ends neither stream nor process.
+      property Timer giveUp: Timer {
+        running: true
+        interval: 30000
+        onTriggered: reader.destroy()
+      }
     }
   }
 
@@ -129,15 +136,16 @@ Item {
     idReader.createObject(root, { command: args, habitId: habitId, day: day, time: time })
   }
 
-  // The notice's button: one step on today, and the notice shows the new
+  // The notice's button: one step on the notice's day (a 23:50 notice clicked
+  // after midnight counts for its own day), and the notice shows the new
   // progress in place (or anew, when its id is from before a restart).
-  // Returns false when the habit is not on today.
-  function stepHabit(id) {
-    var today = root.dayKeyOf(root.now())
-    var habit = HabitStore.step(root.db, id, today)
+  // Returns false when the habit is not on that day.
+  function stepHabit(id, day) {
+    var dayKey = /^\d{4}-\d{2}-\d{2}$/.test(String(day)) ? String(day) : root.dayKeyOf(root.now())
+    var habit = HabitStore.step(root.db, id, dayKey)
     if (!habit) return false
-    var notice = HabitStore.lastNotificationId(root.db, habit.id, today, Reminders.SESSION)
-    root.sendHabit(root.habitArgs(habit, root.habitProgress(habit), notice), habit.id, today, "")
+    var notice = HabitStore.lastNotificationId(root.db, habit.id, dayKey, Reminders.SESSION)
+    root.sendHabit(root.habitArgs(habit, root.habitProgress(habit), notice, dayKey), habit.id, dayKey, "")
     return true
   }
 
@@ -158,7 +166,8 @@ Item {
     if (due.length > 0 || habitNotices.length > 0) root.chime()
     habitNotices.forEach(function(entry) {
       var progress = root.habitProgress(entry.habit)
-      root.sendHabit(root.habitArgs(entry.habit, entry.latest + (progress !== "" ? " · " + progress : ""), 0), entry.habit.id, today, entry.latest)
+      var last = HabitStore.lastNotificationId(root.db, entry.habit.id, today, Reminders.SESSION)
+      root.sendHabit(root.habitArgs(entry.habit, entry.latest + (progress !== "" ? " · " + progress : ""), last, today), entry.habit.id, today, entry.latest)
     })
     if (!missed) {
       due.forEach(function(entry) { root.notice(entry, nowMs) })

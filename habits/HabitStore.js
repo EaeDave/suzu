@@ -73,11 +73,13 @@ function spreadTimes(from, to, count) {
   if (end <= start) throw new Error("habit last time " + to + " is not after the first " + from + ", expected a later time")
   var out = []
   for (var i = 0; i < n; i++) {
-    var minutes = Math.min(end, Math.round((start + (end - start) * i / (n - 1)) / 5) * 5)
+    // The ends stay as typed; the ones between fall on 5-minute marks.
+    var minutes = i === 0 ? start : i === n - 1 ? end
+      : Math.min(end, Math.max(start, Math.round((start + (end - start) * i / (n - 1)) / 5) * 5))
     var time = timeOf(minutes)
     if (out.indexOf(time) === -1) out.push(time)
   }
-  return out
+  return out.sort()
 }
 
 function cleanTimes(times) {
@@ -160,19 +162,21 @@ function create(db, fields, today, now) {
 }
 
 // A new goal applies from `today` on: today's log follows it, older days keep
-// the goal they had. Changed reminder times count from `now`.
+// the goal they had. Changed reminder times, or days that may now hold today,
+// count from `now`, so a time already past does not warn.
 function update(db, id, fields, today, now) {
   var key = checkId(id)
   var row = clean(fields)
   var from = checkDay(today)
   db.transaction(function(tx) {
+    var before = tx.executeSql("SELECT days FROM habits WHERE id = ?", [key])
+    var daysChanged = before.rows.length > 0 && before.rows.item(0).days !== row.days
     tx.executeSql("UPDATE habits SET title = ?, icon = ?, mode = ?, goal = ?, unit = ?, step = ?, days = ? WHERE id = ?",
       [row.title, row.icon || null, row.mode, row.goal, row.unit, row.step, row.days, key])
     tx.executeSql("UPDATE habit_logs SET goal = ? WHERE habit_id = ? AND day >= ?", [row.goal, key, from])
-    if (timesIn(tx, key).join() !== row.times.join()) {
-      writeTimes(tx, key, row.times)
-      tx.executeSql("UPDATE habits SET times_since = ? WHERE id = ?", [now || new Date().toISOString(), key])
-    }
+    var timesChanged = timesIn(tx, key).join() !== row.times.join()
+    if (timesChanged) writeTimes(tx, key, row.times)
+    if (timesChanged || daysChanged) tx.executeSql("UPDATE habits SET times_since = ? WHERE id = ?", [now || new Date().toISOString(), key])
   })
 }
 
@@ -258,10 +262,14 @@ function add(db, id, day, delta) {
 }
 
 // Archived habits leave the days and the reminders but keep their history.
+// Restored, their reminders count from `now`: times past while archived stay
+// quiet.
 function setArchived(db, id, archived, now) {
   var key = checkId(id)
+  var moment = now || new Date().toISOString()
   db.transaction(function(tx) {
-    tx.executeSql("UPDATE habits SET archived_at = ? WHERE id = ?", [archived ? (now || new Date().toISOString()) : null, key])
+    if (archived) tx.executeSql("UPDATE habits SET archived_at = ? WHERE id = ?", [moment, key])
+    else tx.executeSql("UPDATE habits SET archived_at = NULL, times_since = ? WHERE id = ?", [moment, key])
   })
 }
 

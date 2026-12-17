@@ -168,9 +168,9 @@ BarWidget {
     function show(): void { root.open() }
     function hide(): void { root.close() }
     function toggle(): void { root.togglePanel() }
-    // A habit notice's button: one step on today.
-    function habitStep(id: int): void {
-      if (reminderClock.stepHabit(id)) root.broadcast("reload")
+    // A habit notice's button: one step on the notice's day.
+    function habitStep(id: int, day: string): void {
+      if (reminderClock.stepHabit(id, day)) root.broadcast("reload")
     }
   }
 
