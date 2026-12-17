@@ -167,6 +167,12 @@ function apply(db, changes, now) {
   return changed
 }
 
+// The server no longer holds what sync_state says (it was rebuilt or restored:
+// its cursor went back), so every row here is to send again.
+function forgetSent(db) {
+  db.transaction(function(tx) { tx.executeSql("DELETE FROM sync_state") })
+}
+
 function setRev(db, rev) {
   db.transaction(function(tx) { setPref(tx, "sync.rev", Number(rev) || 0) })
 }

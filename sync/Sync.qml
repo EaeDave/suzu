@@ -56,7 +56,14 @@ Item {
     shared.busySince = at
     shared.lastAttempt = at
     root.refreshStatus()
-    root.step(settings, 0)
+    try {
+      root.step(settings, 0)
+    } catch (e) {
+      // A locked database must not leave every bar waiting on a sync that
+      // never started.
+      console.log("suzu sync: " + e.message)
+      root.finish("server")
+    }
     return true
   }
 
@@ -96,12 +103,18 @@ Item {
       watchdog.destroy()
       if (xhr.status !== 200) return root.finish(SyncClient.errorOf(xhr.status))
       try {
+        // Connect pointed at another server meanwhile: this answer is the old
+        // server's and must not mark anything as held by the new one.
+        if (SyncClient.settings(root.db).server !== settings.server) return root.finish("")
         var answer = JSON.parse(xhr.responseText)
+        var rev = Number(answer.rev) || 0
+        var rebuilt = rev < settings.rev
+        if (rebuilt) SyncClient.forgetSent(root.db)
         SyncClient.markSent(root.db, changes)
         SyncClient.apply(root.db, answer.changes || [], new Date(root.now()).toISOString())
-        SyncClient.setRev(root.db, answer.rev)
-        settings.rev = Number(answer.rev) || 0
-        if ((answer.more || changes.length === SyncClient.BATCH) && round < 49) root.step(settings, round + 1)
+        SyncClient.setRev(root.db, rev)
+        settings.rev = rev
+        if ((answer.more || rebuilt || changes.length === SyncClient.BATCH) && round < 49) root.step(settings, round + 1)
         else root.finish("")
       } catch (e) {
         console.log("suzu sync: " + e.message)

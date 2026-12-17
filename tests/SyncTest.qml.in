@@ -20,6 +20,7 @@ ShellRoot {
   property int stepIndex: 0
   property int requestsA: 0
   property var lastBody: null
+  property int sentA: 0
 
   function fail(message) {
     console.log("sync-test: FAIL " + message)
@@ -45,7 +46,7 @@ ShellRoot {
     id: syncA
     db: root.dbA
     checkEvery: 600000
-    onRequested: function(body) { root.requestsA++; root.lastBody = body }
+    onRequested: function(body) { root.requestsA++; root.lastBody = body; root.sentA += body.changes.length }
   }
   Sync { id: syncB; db: root.dbB; checkEvery: 600000; now: function() { return Date.parse("2026-12-17T20:00:00.000Z") } }
   Sync { id: syncC; db: root.dbC; checkEvery: 600000; requestTimeout: 3000 }
@@ -138,6 +139,29 @@ ShellRoot {
     },
     "wait",
     function() {
+      // A server restored from an old backup lost a row we think it holds,
+      // and answers with a cursor behind ours: what it does not send back
+      // goes to it again.
+      var lost = TaskStore.create(root.dbA, "Perdida no servidor", "2026-12-22", false, "", "", [], null, "", "2026-12-17T16:00:00.000Z")
+      root.dbA.transaction(function(tx) { tx.executeSql("INSERT INTO sync_state (tbl, id, updated_at) VALUES ('tasks', ?, '2026-12-17T16:00:00.000Z')", [lost]) })
+      expect(SyncClient.dirtyCount(root.dbA) === 0, "the row looks held by the server")
+      SyncClient.setRev(root.dbA, 999999)
+      root.sentA = 0
+      root.ids.lost = lost
+      syncA.syncNow(true)
+    },
+    "wait",
+    function() {
+      expect(root.sentA === 1 && SyncClient.dirtyCount(root.dbA) === 0 && SyncClient.settings(root.dbA).rev < 999999,
+        "a cursor behind ours sends again the row the server lost, and only it: " + root.sentA)
+      expect(syncA.status === "ok", "and the sync ends fine: " + syncA.status)
+      syncB.syncNow(true)
+    },
+    "wait",
+    function() {
+      expect(root.taskOf(root.dbB, root.ids.lost) !== null, "the other computer gets the row back")
+    },
+    function() {
       expect(root.taskOf(root.dbB, root.ids.task) === null, "a deleted task leaves the other computer")
       SyncClient.connect(root.dbC, "@URL@", "wrong-token")
       syncC.syncNow(true)
@@ -147,15 +171,36 @@ ShellRoot {
       expect(syncC.status === "error" && syncC.error === "token", "a refused token shows as an error: " + syncC.status + " " + syncC.error)
       SyncClient.connect(root.dbC, "http://127.0.0.1:1", "@TOKEN@")
       syncC.syncNow(true)
-      // Pointing a synced computer at another server starts over there.
-      expect(SyncClient.settings(root.dbA).rev > 0 && SyncClient.dirtyCount(root.dbA) === 0, "the first computer is in step with the server")
-      SyncClient.connect(root.dbA, "http://127.0.0.1:1", "@TOKEN@")
-      expect(SyncClient.settings(root.dbA).rev === 0 && SyncClient.dirtyCount(root.dbA) > 0, "another server starts from the beginning: everything is to send again")
-      SyncClient.setOn(root.dbA, false)
     },
     "wait",
     function() {
       expect(syncC.status === "error" && syncC.error === "offline", "a server out of reach shows as an error: " + syncC.status + " " + syncC.error)
+      // Pointing a synced computer at another server while a sync is out:
+      // the old server's answer marks nothing for the new one.
+      expect(SyncClient.settings(root.dbA).rev > 0 && SyncClient.dirtyCount(root.dbA) === 0, "the first computer is in step with the server")
+      TaskStore.create(root.dbA, "Durante o envio", "2026-12-21", false)
+      expect(syncA.syncNow(true), "a sync is out")
+      SyncClient.connect(root.dbA, "http://127.0.0.1:1", "@TOKEN@")
+    },
+    "wait",
+    function() {
+      expect(SyncClient.settings(root.dbA).rev === 0 && root.count(root.dbA, "SELECT COUNT(*) AS n FROM sync_state") === 0,
+        "another server starts from the beginning, even with a sync out: everything is to send again")
+      SyncClient.setOn(root.dbA, false)
+      // A database that fails mid-sync shows an error instead of hanging.
+      var real = root.dbC
+      var locked = {
+        readTransaction: function(fn) { real.readTransaction(function(tx) { fn({ executeSql: function(sql, args) {
+          if (sql.indexOf("sync_state s") !== -1) throw new Error("database is locked")
+          return args === undefined ? tx.executeSql(sql) : tx.executeSql(sql, args)
+        } }) }) },
+        transaction: function(fn) { real.transaction(fn) }
+      }
+      SyncClient.connect(root.dbC, "@URL@", "@TOKEN@")
+      syncC.db = locked
+      syncC.syncNow(true)
+      expect(!SyncClient.shared.busy && syncC.status === "error" && syncC.error === "server", "a failing database ends the sync as an error: " + syncC.status + " " + syncC.error)
+      syncC.db = real
       SyncClient.setOn(root.dbC, false)
       expect(!syncC.syncNow(true) && syncC.status === "off", "turned off, nothing is sent")
       console.log("sync-test: ok")
