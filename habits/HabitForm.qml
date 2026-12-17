@@ -7,8 +7,10 @@ import "../tasks"
 import "../tasks/Icons.js" as Icons
 
 // Making or changing a habit: icon and name; done in one go or up to an
-// amount, with its unit and how much each + adds; on which weekdays. Enter
-// in a field or Save keeps it; the page's ‹ or Esc leaves without saving.
+// amount, with its unit and how much each + adds; on which weekdays; and its
+// reminder times, spread from a first to a last time (as many as the goal by
+// default), each one removable, more added by hand. Enter in a field or Save
+// keeps it; the page's ‹ or Esc leaves without saving.
 FocusScope {
   id: root
 
@@ -22,6 +24,7 @@ FocusScope {
   property string icon: ""
   property string mode: "goal"
   property var days: HabitStore.ALL_DAYS
+  property var times: []
   property string error: ""
 
   // The validated fields ({ title, icon, mode, goal, unit, step, days }).
@@ -47,7 +50,54 @@ FocusScope {
     unitField.text = habit ? habit.unit : ""
     stepField.text = habit && habit.mode === "goal" ? root.numberText(habit.step) : "1"
     root.days = habit ? habit.days.slice() : HabitStore.ALL_DAYS.slice()
+    root.times = habit && habit.times ? habit.times.slice() : []
+    fromField.text = "08:00"
+    toField.text = "22:00"
+    countField.text = ""
+    addTimeField.visible = false
     nameField.forceActiveFocus()
+  }
+
+  // How many reminders by default: one per step up to the goal (12 copos, 12
+  // reminders), when that is a whole number the day can hold; otherwise one.
+  function defaultCount() {
+    var goal = Number(String(goalField.text).replace(",", "."))
+    var step = Number(String(stepField.text).replace(",", "."))
+    var count = root.mode === "goal" && goal > 0 && step > 0 ? goal / step : 1
+    return Math.floor(count) === count && count <= HabitStore.MAX_TIMES ? count : 1
+  }
+
+  // Replaces the times with `count` spread from the first to the last time.
+  function spread() {
+    var count = String(countField.text).trim() === "" ? root.defaultCount() : Number(countField.text)
+    try {
+      root.times = HabitStore.spreadTimes(fromField.text, toField.text, count)
+    } catch (e) {
+      root.error = strings.t("habitTimesBad")
+      return false
+    }
+    root.error = ""
+    return true
+  }
+
+  function removeTime(time) {
+    root.times = root.times.filter(function(t) { return t !== time })
+  }
+
+  function addTime(text) {
+    var time = String(text).trim()
+    try {
+      HabitStore.spreadTimes(time, time, 1)
+      if (root.times.indexOf(time) === -1 && root.times.length >= HabitStore.MAX_TIMES) throw new Error("full")
+    } catch (e) {
+      root.error = strings.t("habitTimesBad")
+      return false
+    }
+    if (root.times.indexOf(time) === -1) root.times = root.times.concat([time]).sort()
+    root.error = ""
+    addTimeField.text = ""
+    addTimeField.visible = false
+    return true
   }
 
   function fields() {
@@ -58,7 +108,8 @@ FocusScope {
       goal: String(goalField.text).replace(",", "."),
       unit: unitField.text,
       step: String(stepField.text).replace(",", "."),
-      days: root.days
+      days: root.days,
+      times: root.times
     }
   }
 
@@ -263,6 +314,168 @@ FocusScope {
             onClicked: root.toggleDay(dayChip.weekday)
           }
         }
+      }
+    }
+
+    // Reminders: first and last time, how many, and spread them.
+    Row {
+      spacing: Style.space(8)
+
+      Text {
+        anchors.verticalCenter: parent.verticalCenter
+        text: "\u{F009C}"
+        color: root.times.length > 0 ? Commons.Color.accent : root.dimmed
+        font.family: root.fontFamily
+        font.pixelSize: Style.font.body
+      }
+
+      TextField {
+        id: fromField
+        objectName: "habitFromField"
+        width: Style.space(64)
+        horizontalAlignment: TextInput.AlignHCenter
+        maximumLength: 5
+        foreground: root.foreground
+        font.family: root.fontFamily
+        onAccepted: root.spread()
+      }
+
+      Label {
+        anchors.verticalCenter: parent.verticalCenter
+        text: "\u2013"
+      }
+
+      TextField {
+        id: toField
+        objectName: "habitToField"
+        width: Style.space(64)
+        horizontalAlignment: TextInput.AlignHCenter
+        maximumLength: 5
+        foreground: root.foreground
+        font.family: root.fontFamily
+        onAccepted: root.spread()
+      }
+
+      Label {
+        anchors.verticalCenter: parent.verticalCenter
+        text: "\u00D7"
+      }
+
+      TextField {
+        id: countField
+        objectName: "habitCountField"
+        width: Style.space(48)
+        horizontalAlignment: TextInput.AlignHCenter
+        placeholderText: String(root.defaultCount())
+        maximumLength: 2
+        inputMethodHints: Qt.ImhDigitsOnly
+        foreground: root.foreground
+        font.family: root.fontFamily
+        onAccepted: root.spread()
+      }
+
+      Button {
+        objectName: "habitSpread"
+        anchors.verticalCenter: parent.verticalCenter
+        iconText: "\u{F0450}"
+        bordered: true
+        foreground: root.foreground
+        fontFamily: root.fontFamily
+        onClicked: root.spread()
+      }
+    }
+
+    // The times, each with ✕; + time adds one by hand.
+    Flow {
+      width: parent.width
+      spacing: Style.space(6)
+
+      Repeater {
+        model: root.times
+
+        Rectangle {
+          id: timeChip
+          required property string modelData
+          objectName: "habitTime-" + modelData
+          width: timeRow.implicitWidth + Style.space(16)
+          height: Style.space(24)
+          radius: height / 2
+          color: "transparent"
+          border.width: Style.spacing.hairline
+          border.color: Qt.rgba(root.foreground.r, root.foreground.g, root.foreground.b, 0.25)
+
+          Row {
+            id: timeRow
+            anchors.centerIn: parent
+            spacing: Style.space(6)
+
+            Text {
+              anchors.verticalCenter: parent.verticalCenter
+              textFormat: Text.PlainText
+              text: timeChip.modelData
+              color: root.foreground
+              font.family: root.fontFamily
+              font.pixelSize: Style.font.caption
+            }
+
+            Text {
+              objectName: "habitTimeRemove"
+              anchors.verticalCenter: parent.verticalCenter
+              text: "\u{F0156}"
+              color: removeMouse.containsMouse ? root.foreground : root.dimmed
+              font.family: root.fontFamily
+              font.pixelSize: Style.font.caption
+
+              MouseArea {
+                id: removeMouse
+                anchors.fill: parent
+                anchors.margins: -Style.space(4)
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: root.removeTime(timeChip.modelData)
+              }
+            }
+          }
+        }
+      }
+
+      Text {
+        objectName: "habitAddTime"
+        visible: !addTimeField.visible && root.times.length < HabitStore.MAX_TIMES
+        height: Style.space(24)
+        verticalAlignment: Text.AlignVCenter
+        textFormat: Text.PlainText
+        text: "+ " + strings.t("addTime")
+        color: addMouse.containsMouse ? root.foreground : root.dimmed
+        font.family: root.fontFamily
+        font.pixelSize: Style.font.caption
+
+        MouseArea {
+          id: addMouse
+          anchors.fill: parent
+          hoverEnabled: true
+          cursorShape: Qt.PointingHandCursor
+          onClicked: {
+            addTimeField.visible = true
+            addTimeField.forceActiveFocus()
+          }
+        }
+      }
+
+      TextField {
+        id: addTimeField
+        objectName: "habitAddTimeField"
+        visible: false
+        width: Style.space(64)
+        height: Style.space(24)
+        verticalPadding: 0
+        horizontalAlignment: TextInput.AlignHCenter
+        placeholderText: "HH:MM"
+        maximumLength: 5
+        foreground: root.foreground
+        font.family: root.fontFamily
+        font.pixelSize: Style.font.caption
+        onAccepted: root.addTime(addTimeField.text)
       }
     }
 

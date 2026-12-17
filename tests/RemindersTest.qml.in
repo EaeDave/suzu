@@ -5,6 +5,7 @@ import "reminders/Reminders.js" as Reminders
 import "tasks/TaskStore.js" as TaskStore
 import "tasks/Icons.js" as Icons
 import "lists/ListStore.js" as ListStore
+import "habits/HabitStore.js" as HabitStore
 
 // Drives the real ReminderClock with a fixed clock and a fake
 // omarchy-notification-send (FAKE_OMARCHY/bin), checking what each tick sends.
@@ -35,6 +36,15 @@ ShellRoot {
     clock.now = function() { return root.at(day, time) }
     clock.check()
     return root.sent.map(function(args) { return args.slice(-2) })
+  }
+
+  // Ticks for habits: the args of each habit notice (new ones carry -p).
+  function habitTick(clock, day, time) {
+    root.sent = []
+    root.chimes = 0
+    clock.now = function() { return root.at(day, time) }
+    clock.check()
+    return root.sent.filter(function(args) { return args[1] === "-p" && args[2] !== "-r" })
   }
 
   function record(args) {
@@ -153,8 +163,86 @@ ShellRoot {
     TaskStore.setDone(db, daily, true, iso(day, "22:30"))
     expect(tick(clock, day, "22:31").length === 0, "a task moved to a past day does not warn for it")
 
-    console.log("reminders-test: ok sent=" + totalSent + " chimes=" + totalChimes)
-    Qt.quit()
+    // Habits: each time warns while the goal is not met, with the progress
+    // and a button that adds a step through the clock's IPC.
+    var hday = "2026-12-21" // a Monday
+    var everyDay = [0, 1, 2, 3, 4, 5, 6]
+    var water = HabitStore.create(db, { title: "Beber água", icon: "water", mode: "goal", goal: 3, unit: "copos", step: 1, days: everyDay, times: ["10:30", "12:00", "13:30"] }, hday, iso(hday, "08:00"))
+    HabitStore.create(db, { title: "Feito depois", mode: "once", days: everyDay, times: ["09:00"] }, hday, iso(hday, "09:30"))
+    HabitStore.create(db, { title: "Academia", icon: "gym", mode: "once", days: [3], times: ["10:30"] }, hday, iso(hday, "08:00"))
+    var habitNotes = habitTick(clock, hday, "10:30")
+    var shell = Quickshell.env("FAKE_OMARCHY") + "/bin/omarchy-shell"
+    var expected = [Quickshell.env("FAKE_OMARCHY") + "/bin/omarchy-notification-send", "-p", "-g", Icons.glyph("water"), "-u", "normal", "--app-name", "Suzu",
+      "Beber água", "10:30 · 0/3 copos", "--action", "+1 copos", shell, "omarchy.clock", "habitStep", String(water)]
+    expect(habitNotes.length === 1 && JSON.stringify(habitNotes[0]) === JSON.stringify(expected),
+      "a habit warns at its time with progress and +1, not one made after its time nor one off its weekday: " + JSON.stringify(habitNotes))
+    expect(root.chimes === 1, "a habit notice chimes: " + root.chimes)
+    expect(habitTick(clock, hday, "10:30").length === 0 && habitTick(otherClock, hday, "10:30").length === 0, "a habit time warns once, across bars")
+    habitNotes = habitTick(clock, hday, "13:40")
+    expect(habitNotes.length === 1 && habitNotes[0][9] === "13:30 · 0/3 copos", "times passed in sleep warn once, with the latest: " + JSON.stringify(habitNotes))
+
+    // Goal met before its time: quiet, and still handled after an undo.
+    var read = HabitStore.create(db, { title: "Ler", mode: "goal", goal: 2, unit: "", step: 1, days: everyDay, times: ["15:00"] }, hday, iso(hday, "08:00"))
+    HabitStore.setAmount(db, read, hday, 2)
+    expect(habitTick(clock, hday, "15:00").length === 0 && root.chimes === 0, "a habit with its goal met stays quiet")
+    HabitStore.setAmount(db, read, hday, 0)
+    expect(habitTick(clock, hday, "15:01").length === 0, "its time is handled even after an undo")
+
+    // Reminders off: habits quiet too, and not sent when turned back on.
+    HabitStore.create(db, { title: "Desligado", mode: "once", days: everyDay, times: ["16:00"] }, hday, iso(hday, "08:00"))
+    ListStore.setPref(db, "reminders.on", false)
+    expect(habitTick(clock, hday, "16:00").length === 0 && root.chimes === 0, "reminders off quiet habits")
+    ListStore.setPref(db, "reminders.on", true)
+    expect(habitTick(clock, hday, "16:01").length === 0, "and turning them on does not send the missed one")
+
+    // The button: one step today, the notice updated in place; at the goal
+    // the button goes.
+    var stepper = HabitStore.create(db, { title: "<b>Passo</b>", icon: "pill", mode: "goal", goal: 2, unit: "x", step: 1, days: everyDay }, hday, iso(hday, "08:00"))
+    HabitStore.markNotified(db, stepper, hday, ["16:10"])
+    HabitStore.setNotificationId(db, stepper, hday, "16:10", 42, Reminders.SESSION)
+    root.sent = []
+    clock.now = function() { return root.at(hday, "16:30") }
+    expect(clock.stepHabit(stepper) && HabitStore.forDay(db, hday).filter(function(h) { return h.id === stepper })[0].amount === 1, "the button adds a step today")
+    expect(root.sent.length === 1 && JSON.stringify(root.sent[0].slice(1, 5)) === JSON.stringify(["-p", "-r", "42", "-g"]), "the update replaces the last notice: " + JSON.stringify(root.sent))
+    expect(root.sent[0][10] === "<b>Passo</b>" && root.sent[0][11] === "1/2 x" && root.sent[0].indexOf("--action") !== -1, "it shows the new progress and keeps the button: " + JSON.stringify(root.sent[0]))
+    root.sent = []
+    clock.stepHabit(stepper)
+    expect(root.sent.length === 1 && root.sent[0][11] === "2/2 x" && root.sent[0].indexOf("--action") === -1, "at the goal the button goes: " + JSON.stringify(root.sent[0]))
+    root.sent = []
+    var gym = HabitStore.habits(db, false).filter(function(h) { return h.title === "Academia" })[0]
+    expect(!clock.stepHabit(gym.id) && root.sent.length === 0, "a habit not on today takes no step")
+
+    // After a shell restart the stored id may name another app's notice: the
+    // update comes as a new notice instead.
+    var restarted = HabitStore.create(db, { title: "Reiniciou", mode: "goal", goal: 3, unit: "", step: 1, days: everyDay }, hday, iso(hday, "08:00"))
+    HabitStore.markNotified(db, restarted, hday, ["16:20"])
+    HabitStore.setNotificationId(db, restarted, hday, "16:20", 7, "an-older-shell")
+    clock.stepHabit(restarted)
+    expect(root.sent.length === 1 && root.sent[0].indexOf("-r") === -1, "an id from before a restart is not replaced: " + JSON.stringify(root.sent))
+    root.sent = []
+
+    root.waterId = water
+    root.stepperId = stepper
+    root.habitDay = hday
+    idCheck.start()
+  }
+
+  property int waterId: 0
+  property int stepperId: 0
+  property string habitDay: ""
+
+  // Each habit notice keeps the id Omarchy printed, once its process ends: a
+  // new one, and an update (which comes back under a new id when the old
+  // notice already closed).
+  Timer {
+    id: idCheck
+    interval: 1500
+    onTriggered: {
+      root.expect(HabitStore.lastNotificationId(root.db, root.waterId, root.habitDay, Reminders.SESSION) > 100, "the notice's id is kept for replacing it: " + HabitStore.lastNotificationId(root.db, root.waterId, root.habitDay, Reminders.SESSION))
+      root.expect(HabitStore.lastNotificationId(root.db, root.stepperId, root.habitDay, Reminders.SESSION) > 100, "an update keeps the id it got: " + HabitStore.lastNotificationId(root.db, root.stepperId, root.habitDay, Reminders.SESSION))
+      console.log("reminders-test: ok sent=" + root.totalSent + " chimes=" + root.totalChimes)
+      Qt.quit()
+    }
   }
 
   property int totalSent: 0

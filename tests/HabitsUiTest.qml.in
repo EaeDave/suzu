@@ -79,7 +79,7 @@ ShellRoot {
     var hit = mouseAreaAt(host, p.x, p.y)
     var inside = false
     for (var a = hit; a; a = a.parent) if (a === item) inside = true
-    expect(inside, message)
+    expect(inside, message + " (hit " + (hit ? hit + " in " + hit.parent + " " + hit.parent.objectName : "nothing") + " at " + p.x + "," + p.y + ")")
   }
 
   function section() {
@@ -220,6 +220,23 @@ ShellRoot {
       expectClickable(findChild(form, "habitDay-0"), "a day chip is clickable")
       form.toggleDay(0)
       form.toggleDay(6)
+      // Reminders: as many as the goal by default, spread from first to last.
+      expect(form.defaultCount() === 20, "the default count is the goal over the step: " + form.defaultCount())
+      expectClickable(findChild(form, "habitSpread"), "the spread button is clickable")
+      expect(form.spread() && form.times.length === 20, "spreading with no count makes one per step: " + form.times.length)
+      findChild(form, "habitCountField").text = "3"
+      expect(form.spread() && form.times.join() === "08:00,15:00,22:00", "a count spreads that many: " + form.times)
+    },
+    function() {
+      // A frame later, once the times are laid out.
+      var form = findChild(page, "habitForm")
+      var removeTime = findChild(findChild(form, "habitTime-15:00"), "habitTimeRemove")
+      expectClickable(removeTime, "a time's ✕ is clickable")
+      form.removeTime("15:00")
+      expect(form.addTime("12:30") && form.times.join() === "08:00,12:30,22:00", "+ time adds one in order: " + form.times)
+      expect(!form.addTime("7h") && form.error === "Times are HH:MM, the last after the first, up to 24", "a bad time is refused: " + form.error)
+      findChild(form, "habitToField").text = "07:00"
+      expect(!form.spread() && form.times.join() === "08:00,12:30,22:00", "a last time before the first keeps the times")
       expectClickable(findChild(form, "habitSave"), "Save is clickable")
       expect(form.save(), "a full form saves")
     },
@@ -227,6 +244,7 @@ ShellRoot {
       expect(page.formHabit === null && findAll(page, "habitsRow").length === 4, "saving goes back to the list with the new habit")
       var made = HabitStore.habits(root.db, false).filter(function(h) { return h.title === "Ler" })[0]
       expect(made && made.goal === 20 && made.unit === "páginas" && made.days.join() === "1,2,3,4,5", "the form's values are stored: " + JSON.stringify(made))
+      expect(made.times.join() === "08:00,12:30,22:00", "and its reminder times: " + made.times)
       page.openEdit(made.id)
     },
     function() {

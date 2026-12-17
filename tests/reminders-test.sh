@@ -18,14 +18,18 @@ ln -s "$root/sounds" "$tmp/config/sounds"
 cp "$root/tests/RemindersTest.qml.in" "$tmp/config/shell.qml"
 
 # Fakes in FAKE_OMARCHY/bin. The notifier adds a dot to calls per run and logs
-# its arguments, each ended by \x1f (a body may hold newlines). The player logs
-# the sound it was given. omarchy-shell answers isDnd with FAKE_DND, which the
-# detached chime inherits; like the real one, -q prints nothing.
+# its arguments, each ended by \x1f (a body may hold newlines); with -p it
+# prints an id, like the real one. The player logs the sound it was given.
+# omarchy-shell answers isDnd with FAKE_DND, which the detached chime inherits;
+# like the real one, -q prints nothing.
 mkdir -p "$tmp/omarchy/bin"
+ln -s "$root/habits" "$tmp/config/habits"
 cat >"$tmp/omarchy/bin/omarchy-notification-send" <<EOF
 #!/usr/bin/env bash
 printf '%s\x1f' "\$@" >>"$tmp/sent.log"
 printf '.' >>"$tmp/calls"
+for arg in "\$@"; do [[ "\$arg" == -p ]] && { printf '%s\n' "\$((100 + \$(wc -c <"$tmp/calls")))"; break; }; done
+exit 0
 EOF
 cat >"$tmp/omarchy/bin/fake-player" <<EOF
 #!/usr/bin/env bash

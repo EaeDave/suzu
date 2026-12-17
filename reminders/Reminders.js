@@ -7,6 +7,10 @@
 
 var MINUTE = 60000
 
+// This shell's run: a library is loaded once per shell, so every bar shares
+// it, and a restart makes a new one. Notice ids are only good within it.
+var SESSION = String(Date.now()) + "-" + Math.floor(Math.random() * 1e9)
+
 // `daysBefore` moves by calendar days, so it keeps the clock time across a
 // daylight saving change where 24 hours would not.
 function taskAt(day, time, daysBefore) {
@@ -34,6 +38,30 @@ function due(tasks, nowMs) {
       if (fire > since && fire <= nowMs && fire > fireAt) fireAt = fire
     }
     if (fireAt !== -1) out.push({ task: task, at: at, fireAt: fireAt })
+  }
+  return out
+}
+
+// Habit reminders due on `day` by `nowMs`, from HabitStore.remindersForDay:
+// per habit, every time come due that was not sent yet and came after its
+// times were set, and the latest of them, the only one to warn (several
+// passed while asleep warn once).
+function habitsDue(entries, day, nowMs) {
+  var out = []
+  for (var i = 0; i < entries.length; i++) {
+    var entry = entries[i]
+    var since = entry.since ? Date.parse(entry.since) : 0
+    var due = []
+    var latest = ""
+    for (var j = 0; j < entry.times.length; j++) {
+      var time = entry.times[j]
+      var fire = taskAt(day, time)
+      if (fire > since && fire <= nowMs && entry.notified.indexOf(time) === -1) {
+        due.push(time)
+        if (time > latest) latest = time
+      }
+    }
+    if (due.length > 0) out.push({ habit: entry.habit, times: due, latest: latest })
   }
   return out
 }

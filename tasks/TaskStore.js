@@ -90,8 +90,19 @@ var SCHEMA_V8 = [
   "CREATE TABLE habit_logs (habit_id INTEGER NOT NULL, day TEXT NOT NULL, amount REAL NOT NULL, goal REAL NOT NULL, PRIMARY KEY (habit_id, day))"
 ]
 
+// A habit's reminder times (HH:MM, many a day) and which were sent on a day,
+// with the notice's id so the next one replaces it, and the shell session the
+// id belongs to (Omarchy numbers notices afresh when the shell restarts).
+// times_since is when the times last changed: a time already past then does
+// not warn that day.
+var SCHEMA_V9 = [
+  "ALTER TABLE habits ADD COLUMN times_since TEXT",
+  "CREATE TABLE habit_times (habit_id INTEGER NOT NULL, time TEXT NOT NULL, PRIMARY KEY (habit_id, time))",
+  "CREATE TABLE habit_notified (habit_id INTEGER NOT NULL, day TEXT NOT NULL, time TEXT NOT NULL, notification_id INTEGER, session TEXT, PRIMARY KEY (habit_id, day, time))"
+]
+
 // MIGRATIONS[i] takes the database from version i to i + 1.
-var MIGRATIONS = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7, SCHEMA_V8]
+var MIGRATIONS = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7, SCHEMA_V8, SCHEMA_V9]
 
 // A list filter: null shows every task, NO_LIST the tasks in no list, a list
 // id that list's tasks.
