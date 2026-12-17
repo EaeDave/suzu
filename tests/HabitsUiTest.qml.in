@@ -218,6 +218,13 @@ ShellRoot {
     },
     function() {
       expect(findAll(page, "habitsRow").length === 3, "the page lists the three active habits")
+      // The week up to today: Beber água was made on the 10th (the 9th is
+      // off), has 1 on the 12th and 2.5 today, of 3.
+      var waterRow = findAll(page, "habitsRow").filter(function(r) { return r.habit.title === "Beber água" })[0]
+      var dots = findChild(waterRow, "habitsWeek").children.filter(function(c) { return String(c.objectName).indexOf("habitsDay-") === 0 }).map(function(c) { return c.objectName.slice(10) })
+      expect(dots.join() === "off,empty,empty,partial,empty,empty,partial", "the row shows its last 7 days: " + dots)
+      expect(findChild(waterRow, "habitsStreak").text.indexOf("0") !== -1, "and its streak: " + findChild(waterRow, "habitsStreak").text)
+      expect(findAll(page, "habitsWeekday").length === 7, "the weekdays head the dots")
       expectClickable(findChild(page, "habitsNew"), "+ New is clickable")
       page.openNew()
     },
@@ -299,6 +306,7 @@ ShellRoot {
     function() {
       var archivedRow = findAll(page, "habitsRow").filter(function(r) { return r.habit.archived })[0]
       expect(archivedRow && archivedRow.opacity < 1, "the archived habit shows faded when unfolded")
+      expect(!findChild(archivedRow, "habitsWeek").visible && !findChild(archivedRow, "habitsStreak").visible, "an archived habit shows no week or streak")
       page.openMenu(archivedRow.habit, archivedRow, 10, 10)
     },
     function() {

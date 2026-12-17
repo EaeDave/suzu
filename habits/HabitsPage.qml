@@ -5,7 +5,8 @@ import qs.Ui
 import "HabitStore.js" as HabitStore
 import "../tasks/Icons.js" as Icons
 
-// The habits, managed: every active one with its goal and days, the archived
+// The habits, managed: every active one with its goal and days, its last 7
+// days (full, partial or empty; a dot when off) and its streak, the archived
 // folded below. + New and a click open the form; right click archives,
 // restores or deletes (after a confirmation). ‹ or Esc steps back: from the
 // form to the list, from the list out. Logging a day is in the task column.
@@ -34,6 +35,9 @@ FocusScope {
 
   readonly property var active: { root.revision; return root.db ? HabitStore.habits(root.db, false) : [] }
   readonly property var archived: { root.revision; return root.db ? HabitStore.habits(root.db, true) : [] }
+  readonly property var stats: { root.revision; return root.db && root.todayKey ? HabitStore.weekAndStreak(root.db, root.todayKey) : ({}) }
+  readonly property real dayCell: Style.space(26)
+  readonly property real streakWidth: Style.space(44)
   readonly property color dimmed: Qt.darker(foreground, 1.5)
   readonly property bool busy: deleteConfirm.opened
 
@@ -232,6 +236,34 @@ FocusScope {
         font.pixelSize: Style.font.bodySmall
       }
 
+      // The weekdays of the last 7 days, over the dots.
+      Item {
+        visible: root.active.length > 0
+        width: list.width
+        height: Style.space(18)
+
+        Row {
+          anchors.right: parent.right
+          anchors.rightMargin: root.streakWidth
+
+          Repeater {
+            model: root.active.length > 0 && root.stats[root.active[0].id] ? root.stats[root.active[0].id].week : []
+
+            Text {
+              required property var modelData
+              objectName: "habitsWeekday"
+              width: root.dayCell
+              horizontalAlignment: Text.AlignHCenter
+              textFormat: Text.PlainText
+              text: root.labelLocale.dayName(modelData.weekday, Locale.NarrowFormat)
+              color: root.dimmed
+              font.family: root.fontFamily
+              font.pixelSize: Style.font.caption
+            }
+          }
+        }
+      }
+
       Repeater {
         model: root.active.concat(root.showArchived ? root.archived : [])
 
@@ -279,7 +311,8 @@ FocusScope {
           Column {
             anchors.left: icon.right
             anchors.leftMargin: Style.space(10)
-            anchors.right: parent.right
+            anchors.right: week.visible ? week.left : parent.right
+            anchors.rightMargin: week.visible ? Style.space(10) : 0
             anchors.verticalCenter: parent.verticalCenter
             spacing: Style.space(2)
 
@@ -302,6 +335,74 @@ FocusScope {
               font.family: root.fontFamily
               font.pixelSize: Style.font.caption
             }
+          }
+
+          // The last 7 days: full when the goal was met, partly filled by
+          // how much was done, empty when nothing, a dot when off.
+          Row {
+            id: week
+            readonly property var stat: root.stats[row.habit.id]
+            objectName: "habitsWeek"
+            visible: !row.habit.archived && stat !== undefined
+            anchors.right: streak.left
+            anchors.verticalCenter: parent.verticalCenter
+
+            Repeater {
+              model: week.stat ? week.stat.week : []
+
+              Item {
+                id: dayDot
+                required property var modelData
+                objectName: "habitsDay-" + (modelData.off ? "off" : modelData.done ? "full" : modelData.fraction > 0 ? "partial" : "empty")
+                width: root.dayCell
+                height: root.dayCell
+
+                Rectangle {
+                  visible: dayDot.modelData.off
+                  anchors.centerIn: parent
+                  width: Style.space(4)
+                  height: width
+                  radius: width / 2
+                  color: Qt.rgba(root.foreground.r, root.foreground.g, root.foreground.b, 0.25)
+                }
+
+                Rectangle {
+                  visible: !dayDot.modelData.off
+                  anchors.centerIn: parent
+                  width: Style.space(18)
+                  height: width
+                  radius: width / 2
+                  color: dayDot.modelData.done ? Commons.Color.accent : "transparent"
+                  border.width: dayDot.modelData.done ? 0 : Style.spacing.hairline
+                  border.color: Qt.rgba(root.foreground.r, root.foreground.g, root.foreground.b, 0.3)
+
+                  Rectangle {
+                    visible: !dayDot.modelData.done && dayDot.modelData.fraction > 0
+                    anchors.centerIn: parent
+                    width: parent.width * dayDot.modelData.fraction
+                    height: width
+                    radius: width / 2
+                    color: Commons.Color.accent
+                    opacity: 0.55
+                  }
+                }
+              }
+            }
+          }
+
+          Text {
+            id: streak
+            objectName: "habitsStreak"
+            visible: week.visible
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            width: root.streakWidth
+            horizontalAlignment: Text.AlignRight
+            textFormat: Text.PlainText
+            text: week.stat ? "\u{F0238} " + Commons.I18n.formatNumber(week.stat.streak) : ""
+            color: week.stat && week.stat.streak > 0 ? Commons.Color.accent : root.dimmed
+            font.family: root.fontFamily
+            font.pixelSize: Style.font.bodySmall
           }
         }
       }

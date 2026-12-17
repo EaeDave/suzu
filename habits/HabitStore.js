@@ -340,6 +340,49 @@ function lastNotificationId(db, id, day, session) {
   return found
 }
 
+// The last 7 days up to `today` and the streak of every active habit, by id,
+// from one read of the logs: { week: [{ day, weekday, off, fraction, done }],
+// streak }. A day is off before the habit was made or off its weekdays; done
+// means that day's goal was met (a "once" habit: 1). The streak counts the
+// days in a row with the goal met, back from yesterday, skipping off days;
+// today adds one once met and, still open, takes none away.
+function weekAndStreak(db, today) {
+  var end = checkDay(today)
+  var out = {}
+  db.readTransaction(function(tx) {
+    var habitRows = tx.executeSql("SELECT * FROM habits WHERE archived_at IS NULL")
+    var logs = tx.executeSql("SELECT l.habit_id, l.day, l.amount, l.goal FROM habit_logs l JOIN habits h ON h.id = l.habit_id WHERE h.archived_at IS NULL AND l.day <= ?", [end])
+    var byHabit = {}
+    for (var i = 0; i < logs.rows.length; i++) {
+      var log = logs.rows.item(i)
+      if (!byHabit[log.habit_id]) byHabit[log.habit_id] = {}
+      byHabit[log.habit_id][log.day] = log
+    }
+    for (var h = 0; h < habitRows.rows.length; h++) {
+      var habit = rowOf(habitRows.rows.item(h))
+      var days = byHabit[habit.id] || {}
+      var stateOf = function(day) {
+        var off = day < habit.createdDay || habit.days.indexOf(weekdayOf(day)) === -1
+        var log = days[day]
+        var goal = habit.mode === "once" ? 1 : (log ? log.goal : habit.goal)
+        var amount = log ? log.amount : 0
+        return { day: day, weekday: weekdayOf(day), off: off, fraction: off ? 0 : Math.min(1, amount / goal), done: !off && amount >= goal }
+      }
+      var week = []
+      for (var d = 6; d >= 0; d--) week.push(stateOf(Repeat.addDays(end, -d)))
+      var streak = stateOf(end).done ? 1 : 0
+      for (var cursor = Repeat.addDays(end, -1); cursor >= habit.createdDay; cursor = Repeat.addDays(cursor, -1)) {
+        var state = stateOf(cursor)
+        if (state.off) continue
+        if (!state.done) break
+        streak++
+      }
+      out[habit.id] = { week: week, streak: streak }
+    }
+  })
+  return out
+}
+
 // One step on `day` (a "once" habit: done). Returns the habit as forDay gives
 // it afterwards, or null when it does not fall on that day.
 function step(db, id, day) {
