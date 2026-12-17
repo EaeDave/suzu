@@ -1127,6 +1127,7 @@ Panel {
             // The day's habits, above its tasks; hidden while a list is filtered.
             listHeader: Component {
               HabitSection {
+                id: habitSection
                 db: root.taskDb
                 day: root.selectedKey
                 todayKey: root.todayKey
@@ -1144,6 +1145,12 @@ Panel {
                   habitsPage.reset()
                   root.habitsOpen = true
                   habitsPage.openEdit(habitId)
+                }
+
+                // A menu left open closes when the panel opens again.
+                Connections {
+                  target: root
+                  function onReopened() { habitSection.closeMenu() }
                 }
               }
             }

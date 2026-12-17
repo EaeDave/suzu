@@ -147,6 +147,7 @@ ShellRoot {
       var field = findChild(menu(), "habitAmountField")
       expect(field.visible && field.text === "2", "set amount shows the current amount: " + field.text)
       expect(!section().applyAmount("abc") && field.visible, "a word is not an amount; the field stays")
+      expect(!section().applyAmount("1e306") && field.visible, "an amount above the largest goal is refused")
       expect(section().applyAmount("2,5"), "a comma decimal is accepted")
     },
     function() {
@@ -212,6 +213,8 @@ ShellRoot {
       // Saving without a name says so and saves nothing.
       expect(!form.save() && findChild(form, "habitError").visible && form.error === "Type a name", "no name, no save: " + form.error)
       findChild(form, "habitNameField").text = "Ler"
+      findChild(form, "habitGoalField").text = "units"
+      expect(!form.save() && form.error === "Goal and step must be numbers, step up to the goal", "a word in the goal names the goal, whatever the word: " + form.error)
       findChild(form, "habitGoalField").text = "20"
       findChild(form, "habitUnitField").text = "páginas"
       expectClickable(findChild(form, "habitDay-0"), "a day chip is clickable")

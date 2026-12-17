@@ -145,7 +145,8 @@ function forDay(db, day) {
       var row = rowOf(item)
       if (row.days.indexOf(weekday) === -1) continue
       row.amount = item.log_amount === null || item.log_amount === undefined ? 0 : item.log_amount
-      if (item.log_goal !== null && item.log_goal !== undefined) row.goal = item.log_goal
+      // A once habit is done with 1, even on a day logged while it was a goal.
+      if (row.mode === "goal" && item.log_goal !== null && item.log_goal !== undefined) row.goal = item.log_goal
       row.done = row.amount >= row.goal
       out.push(row)
     }

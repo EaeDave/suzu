@@ -86,7 +86,7 @@ Column {
   // Returns false (and keeps the field open) for a number that is not one.
   function applyAmount(text) {
     var value = Number(String(text).replace(",", "."))
-    if (String(text).trim() === "" || !isFinite(value) || value < 0) return false
+    if (String(text).trim() === "" || !isFinite(value) || value < 0 || value > HabitStore.MAX_GOAL) return false
     HabitStore.setAmount(root.db, root.menuHabit.id, root.day, value)
     root.closeMenu()
     root.edited()
@@ -356,7 +356,8 @@ Column {
         visible: root.menuHabit !== null && root.menuHabit.mode === "goal" && !root.future && !amountField.visible
         text: strings.t("setAmount")
         onTriggered: {
-          amountField.text = root.amountText(root.menuHabit.amount)
+          // Plain digits, so Enter on the untouched field reads back.
+          amountField.text = String(root.menuHabit.amount)
           amountField.visible = true
           amountField.forceActiveFocus()
           amountField.selectAll()

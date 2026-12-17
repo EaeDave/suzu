@@ -63,16 +63,16 @@ FocusScope {
   }
 
   // The store checks everything; what it refuses shows under the form in
-  // plain words.
+  // plain words, named from the field at fault (never from the error text,
+  // which quotes what was typed).
   function save() {
     var f = root.fields()
     try {
       HabitStore.clean(f)
     } catch (e) {
-      var message = String(e.message)
-      root.error = strings.t(message.indexOf("title") !== -1 ? "habitNameNeeded"
-        : message.indexOf("days") !== -1 ? "habitDaysNeeded"
-        : message.indexOf("unit") !== -1 ? "habitUnitLong"
+      root.error = strings.t(String(f.title).trim() === "" ? "habitNameNeeded"
+        : f.days.length === 0 ? "habitDaysNeeded"
+        : f.mode === "goal" && String(f.unit).trim().length > HabitStore.MAX_UNIT ? "habitUnitLong"
         : "habitGoalNeeded")
       return false
     }

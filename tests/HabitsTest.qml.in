@@ -96,6 +96,15 @@ ShellRoot {
     expect(now.goal === 10 && now.done, "today follows the new goal of 10: " + JSON.stringify(now))
     expect(HabitStore.forDay(db, "2026-12-20").filter(function(h) { return h.id === waterId })[0].goal === 10, "a day not logged yet shows the current goal")
 
+    // A goal habit made "once" can be done on a day logged while it was a goal.
+    var switchId = HabitStore.create(db, water({ title: "Troca" }), made)
+    HabitStore.setAmount(db, switchId, "2026-12-11", 5)
+    HabitStore.update(db, switchId, { title: "Troca", mode: "once", days: [0, 1, 2, 3, 4, 5, 6] }, today)
+    HabitStore.setAmount(db, switchId, "2026-12-11", 1)
+    var switched = HabitStore.forDay(db, "2026-12-11").filter(function(h) { return h.id === switchId })[0]
+    expect(switched.goal === 1 && switched.done, "a once habit is done with 1 on an old goal day: " + JSON.stringify(switched))
+    HabitStore.remove(db, switchId)
+
     // Decimal steps add up cleanly.
     var juiceId = HabitStore.create(db, { title: "Suco", icon: "fruit", mode: "goal", goal: 1, unit: "l", step: 0.1, days: [2] }, made)
     for (var j = 0; j < 3; j++) HabitStore.add(db, juiceId, today, 0.1)
