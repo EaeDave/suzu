@@ -6,15 +6,20 @@
 // up), minus what each computer keeps for itself: a task's notified_at, and
 // the habit_notified and prefs tables. A synced column lives in three places
 // that change together: a TaskStore migration, TABLES in sync/SyncClient.js
-// and Tables here.
+// and tables here.
 package syncing
+
+import "slices"
 
 // Kind is how a column's values are typed in JSON and stored in Postgres.
 type Kind int
 
 const (
+	// Text is a JSON string, stored as TEXT.
 	Text Kind = iota
+	// Int is a JSON whole number within Postgres INTEGER, stored as INTEGER.
 	Int
+	// Real is any finite JSON number, stored as DOUBLE PRECISION.
 	Real
 )
 
@@ -56,8 +61,8 @@ func table(name string, own ...Column) Table {
 	return Table{Name: name, Columns: columns}
 }
 
-// Tables are every synced table, in a fixed order.
-var Tables = []Table{
+// tables are every synced table, in a fixed order; Tables hands out a copy.
+var tables = []Table{
 	table("tasks",
 		Column{"title", Text, true}, Column{"day", Text, true}, Column{"important", Int, true},
 		Column{"done_at", Text, false}, Column{"time", Text, false}, Column{"repeat", Text, false},
@@ -78,9 +83,12 @@ var Tables = []Table{
 		Column{"habit_id", Text, true}, Column{"time", Text, true}),
 }
 
+// Tables returns every synced table, in a fixed order.
+func Tables() []Table { return slices.Clone(tables) }
+
 // TableNamed finds a synced table by name.
 func TableNamed(name string) (Table, bool) {
-	for _, t := range Tables {
+	for _, t := range tables {
 		if t.Name == name {
 			return t, true
 		}

@@ -39,7 +39,7 @@ func TestParseRequestAcceptsAPluginRow(t *testing.T) {
 }
 
 func TestParseRequestEmptyBodies(t *testing.T) {
-	for _, body := range []string{"", "  ", "{}", `{"since":null}`, `{"since":0,"changes":[]}`, `{"since":5,"extra":true}`} {
+	for _, body := range []string{"", "{}", `{"since":null}`, `{"since":0,"changes":[]}`, `{"since":5,"extra":true}`} {
 		req, err := ParseRequest([]byte(body))
 		if err != nil {
 			t.Errorf("%q is refused: %v", body, err)
@@ -52,6 +52,9 @@ func TestParseRequestEmptyBodies(t *testing.T) {
 	if req, _ := ParseRequest([]byte(`{"since":1e3}`)); req.Since != 1000 {
 		t.Errorf("since 1e3 is %d, want 1000 (JSON numbers may use exponents)", req.Since)
 	}
+	if req, err := ParseRequest([]byte(`{"Since":5,"CHANGES":[{"table":"tasks"}]}`)); err != nil || req.Since != 0 || len(req.Rows) != 0 {
+		t.Errorf("keys in another case are other keys, ignored: got %+v, %v", req, err)
+	}
 }
 
 func TestParseRequestRefusesBadInput(t *testing.T) {
@@ -60,8 +63,14 @@ func TestParseRequestRefusesBadInput(t *testing.T) {
 		name, body, fragment string
 	}{
 		{"not JSON", "{", "not JSON"},
-		{"trailing data", `{} {}`, "more after"},
-		{"not an object", `[]`, "expected an object"},
+		{"only spaces", "  ", "not JSON"},
+		{"trailing data", `{} {}`, "not JSON"},
+		{"not an object", `[]`, "body is a list, expected an object"},
+		{"null body", `null`, "body is null"},
+		{"null changes", `{"changes":null}`, "changes is null, expected a list"},
+		{"change not an object", `{"changes":[5]}`, "changes[0] is a number"},
+		{"table not text", `{"changes":[{"table":5,"row":{}}]}`, "changes[0].table is 5"},
+		{"row not an object", `{"changes":[{"table":"tasks","row":[]}]}`, "changes[0].row is []"},
 		{"negative since", `{"since":-1}`, "since"},
 		{"fraction since", `{"since":1.5}`, "since"},
 		{"quoted since", `{"since":"3"}`, "since"},
@@ -100,7 +109,7 @@ func TestParseRequestRefusesBadInput(t *testing.T) {
 }
 
 func TestEveryTableHasIDAndStampsInOrder(t *testing.T) {
-	for _, table := range Tables {
+	for _, table := range Tables() {
 		names := table.ColumnNames()
 		if names[0] != ColumnID || names[len(names)-2] != ColumnUpdatedAt || names[len(names)-1] != ColumnDeletedAt {
 			t.Errorf("%s columns are %v, want id first and updated_at, deleted_at last", table.Name, names)

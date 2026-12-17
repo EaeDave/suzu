@@ -28,11 +28,11 @@ Omarchy shell plugin (`eaedave.suzu`): the bar clock's calendar plus the clicked
 - Root QML is a copy of Omarchy's clock (`$OMARCHY_PATH/shell/plugins/panels/clock`). `omarchy.clonedFrom` makes enabling Suzu replace the built-in clock and routes the `omarchy.clock` IPC target here; keep it.
 - Storage is SQLite through `QtQuick.LocalStorage`, always; syncing with the server is optional and never replaces it (the panel and reminders keep working offline).
 - The owner's server runs on his Coolify (project EaeDave, production) as the app `suzu-server` at `https://suzu.eaedave.xyz` (deploys `main`) with its own database `Postgres Suzu` (not public). Manage it through the executor MCP (`coolify_mcp_eaedave`). Its token is the app's `SUZU_TOKEN` env var, also in 1Password (vault EaeDave, "Suzu (servidor de sync)"); never in the repo or chat.
-- A synced table or column lives in three places that must change together: a TaskStore migration, `TABLES` in `sync/SyncClient.js` and `TABLES` in `server/src/schema.js`. Store writes never touch syncing: `sync_state` tells what is left to send.
+- A synced table or column lives in three places that must change together: a TaskStore migration, `TABLES` in `sync/SyncClient.js` and `tables` in `server/internal/syncing/schema.go`. Store writes never touch syncing: `sync_state` tells what is left to send.
 - Reminders fire from the plugin by checking the database, never via `omarchy-reminder` (relative minutes only, lost on reboot, cannot cancel one).
 - Plugin's own strings go in `i18n/<lang>.json` via `Commons.Translations`; the cloned code still reads Omarchy's `Commons.I18n` keys, which an Omarchy update can rename.
 
 ### Known failure points (defensive code required here, nowhere else)
 - Task titles are user text: every `Text` showing them sets `textFormat: Text.PlainText`, and commands get them as array args to `Quickshell.execDetached`, never inside a shell string.
-- Rows arriving from the sync server are outside input: only the columns in `SyncClient.TABLES` are written, always as SQL parameters; the server checks every row against `server/src/schema.js` before storing it.
+- Rows arriving from the sync server are outside input: only the columns in `SyncClient.TABLES` are written, always as SQL parameters; the server checks every row against `server/internal/syncing/schema.go` before storing it.
 <!-- clean-code-agents:end -->

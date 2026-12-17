@@ -57,7 +57,7 @@ func (s *Store) Ping(ctx context.Context) error { return s.pool.Ping(ctx) }
 // ones the first server (Node) made, so its data carries over.
 func (s *Store) Migrate(ctx context.Context) error {
 	statements := []string{"CREATE SEQUENCE IF NOT EXISTS suzu_rev"}
-	for _, t := range syncing.Tables {
+	for _, t := range syncing.Tables() {
 		defs := make([]string, 0, len(t.Columns)+1)
 		for _, c := range t.Columns {
 			def := c.Name + " " + sqlTypes[c.Kind]
@@ -92,8 +92,8 @@ func rowJSON(t syncing.Table) string {
 // buildQueries writes each table's SQL once. Table and column names come only
 // from syncing.Tables; every value goes as a parameter.
 func buildQueries() map[string]tableQueries {
-	out := make(map[string]tableQueries, len(syncing.Tables))
-	for _, t := range syncing.Tables {
+	out := make(map[string]tableQueries, len(syncing.Tables()))
+	for _, t := range syncing.Tables() {
 		names := t.ColumnNames()
 		marks := make([]string, len(names))
 		updates := make([]string, 0, len(names))
@@ -216,8 +216,8 @@ type page struct {
 // changesSince reads the rows past `since`, oldest change first, a page at a
 // time, leaving out the versions this request wrote (the sender has them).
 func (s *Store) changesSince(ctx context.Context, tx pgx.Tx, since int64, written map[rowKey]bool) (page, error) {
-	parts := make([]string, len(syncing.Tables))
-	for i, t := range syncing.Tables {
+	parts := make([]string, len(syncing.Tables()))
+	for i, t := range syncing.Tables() {
 		parts[i] = s.queries[t.Name].since
 	}
 	sql := fmt.Sprintf("%s ORDER BY rev LIMIT %d", strings.Join(parts, " UNION ALL "), syncing.Page+1)
@@ -262,7 +262,7 @@ func (s *Store) addWinners(ctx context.Context, tx pgx.Tx, refused []syncing.Row
 	for _, row := range refused {
 		byTable[row.Table.Name] = append(byTable[row.Table.Name], row.ID())
 	}
-	for _, t := range syncing.Tables {
+	for _, t := range syncing.Tables() {
 		ids := byTable[t.Name]
 		if len(ids) == 0 {
 			continue

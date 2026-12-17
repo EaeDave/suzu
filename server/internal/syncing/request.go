@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"math"
 	"regexp"
 	"strings"
@@ -82,65 +81,105 @@ func IsInvalid(err error) bool {
 	return errors.As(err, &target)
 }
 
-type wireRequest struct {
-	Since   json.RawMessage `json:"since"`
-	Changes *[]struct {
-		Table *string                    `json:"table"`
-		Row   map[string]json.RawMessage `json:"row"`
-	} `json:"changes"`
-}
-
 // ParseRequest reads and checks a sync request body. An empty body is an
-// empty request. Fields other than since and changes are ignored, as the
-// plugin may add some later.
+// empty request. Keys are matched exactly; keys other than since and changes
+// are ignored, as the plugin may add some later.
 func ParseRequest(body []byte) (Request, error) {
-	if len(bytes.TrimSpace(body)) == 0 {
+	if len(body) == 0 {
 		return Request{}, nil
 	}
-	var wire wireRequest
-	decoder := json.NewDecoder(bytes.NewReader(body))
-	decoder.UseNumber()
-	if err := decoder.Decode(&wire); err != nil {
-		var typeErr *json.UnmarshalTypeError
-		if errors.As(err, &typeErr) {
-			return Request{}, invalid("%s is %s, expected %s", fieldOf(typeErr), typeErr.Value, expectedOf(typeErr.Field))
-		}
+	if !json.Valid(body) {
 		return Request{}, invalid("body is not JSON, expected { since, changes }")
 	}
-	if err := decoder.Decode(&struct{}{}); err != io.EOF {
-		return Request{}, invalid("body has more after the JSON object, expected one object")
-	}
-	since, ok := parseSince(wire.Since)
+	top, ok := object(body)
 	if !ok {
-		return Request{}, invalid("since is %s, expected a rev (whole number from 0)", wire.Since)
+		return Request{}, invalid("body is %s, expected an object { since, changes }", kindOf(body))
+	}
+	since, ok := parseSince(top["since"])
+	if !ok {
+		return Request{}, invalid("since is %s, expected a rev (whole number from 0)", top["since"])
 	}
 	req := Request{Since: since}
-	if wire.Changes == nil {
+	raw, present := top["changes"]
+	if !present {
 		return req, nil
 	}
-	changes := *wire.Changes
+	var changes []json.RawMessage
+	if bytes.TrimSpace(raw)[0] != '[' || json.Unmarshal(raw, &changes) != nil {
+		return Request{}, invalid("changes is %s, expected a list [{ table, row }]", kindOf(raw))
+	}
 	if len(changes) > MaxChanges {
 		return Request{}, invalid("changes has %d rows, expected at most %d per sync", len(changes), MaxChanges)
 	}
 	req.Rows = make([]Row, 0, len(changes))
-	for i, change := range changes {
-		if change.Table == nil {
-			return Request{}, invalid("changes[%d].table is missing, expected one of %s", i, tableNames())
-		}
-		t, ok := TableNamed(*change.Table)
-		if !ok {
-			return Request{}, invalid("changes[%d].table is %q, expected one of %s", i, *change.Table, tableNames())
-		}
-		if change.Row == nil {
-			return Request{}, invalid("changes[%d].row is missing, expected an object", i)
-		}
-		row, err := parseRow(t, change.Row, fmt.Sprintf("changes[%d].%s", i, t.Name))
+	for i, rawChange := range changes {
+		row, err := parseChange(rawChange, i)
 		if err != nil {
 			return Request{}, err
 		}
 		req.Rows = append(req.Rows, row)
 	}
 	return req, nil
+}
+
+func parseChange(raw json.RawMessage, i int) (Row, error) {
+	change, ok := object(raw)
+	if !ok {
+		return Row{}, invalid("changes[%d] is %s, expected an object { table, row }", i, kindOf(raw))
+	}
+	var name string
+	if rawName, present := change["table"]; !present || json.Unmarshal(rawName, &name) != nil {
+		return Row{}, invalid("changes[%d].table is %s, expected one of %s", i, orMissing(rawName, present), tableNames())
+	}
+	t, ok := TableNamed(name)
+	if !ok {
+		return Row{}, invalid("changes[%d].table is %q, expected one of %s", i, name, tableNames())
+	}
+	rawRow, present := change["row"]
+	row, ok := object(rawRow)
+	if !present || !ok {
+		return Row{}, invalid("changes[%d].row is %s, expected an object", i, orMissing(rawRow, present))
+	}
+	return parseRow(t, row, fmt.Sprintf("changes[%d].%s", i, t.Name))
+}
+
+// object decodes a JSON object; null and anything else is not one.
+func object(raw json.RawMessage) (map[string]json.RawMessage, bool) {
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 || trimmed[0] != '{' {
+		return nil, false
+	}
+	var out map[string]json.RawMessage
+	return out, json.Unmarshal(trimmed, &out) == nil
+}
+
+// kindOf names what a JSON value is, for error messages.
+func kindOf(raw json.RawMessage) string {
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 {
+		return "missing"
+	}
+	switch trimmed[0] {
+	case '{':
+		return "an object"
+	case '[':
+		return "a list"
+	case '"':
+		return "text"
+	case 'n':
+		return "null"
+	case 't', 'f':
+		return "a boolean"
+	default:
+		return "a number"
+	}
+}
+
+func orMissing(raw json.RawMessage, present bool) string {
+	if !present {
+		return "missing"
+	}
+	return string(raw)
 }
 
 // parseSince reads the cursor: missing or null is 0; a quoted number is not
@@ -156,31 +195,9 @@ func parseSince(raw json.RawMessage) (int64, bool) {
 	return wholeNumber(number, 0, maxSince)
 }
 
-func fieldOf(err *json.UnmarshalTypeError) string {
-	if err.Field == "" {
-		return "body"
-	}
-	return err.Field
-}
-
-func expectedOf(field string) string {
-	switch {
-	case field == "":
-		return "an object { since, changes }"
-	case field == "changes":
-		return "a list [{ table, row }]"
-	case strings.HasSuffix(field, ".row"):
-		return "an object"
-	case strings.HasSuffix(field, ".table"):
-		return "a table name"
-	default:
-		return "the shape { since, changes: [{ table, row }] }"
-	}
-}
-
 func tableNames() string {
-	names := make([]string, len(Tables))
-	for i, t := range Tables {
+	names := make([]string, len(tables))
+	for i, t := range tables {
 		names[i] = t.Name
 	}
 	return strings.Join(names, ", ")

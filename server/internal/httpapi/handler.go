@@ -82,8 +82,13 @@ func (h *handler) sync(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req, err := syncing.ParseRequest(body)
-	if err != nil {
+	if syncing.IsInvalid(err) {
 		writeJSON(w, http.StatusBadRequest, errorBody{err.Error()})
+		return
+	}
+	if err != nil {
+		h.log.Error("sync request unreadable", "err", err)
+		writeJSON(w, http.StatusInternalServerError, errorBody{"internal error"})
 		return
 	}
 	resp, err := h.backend.Sync(r.Context(), req)

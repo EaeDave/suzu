@@ -14,7 +14,7 @@
 // seen by every bar's Sync, so only one syncs at a time and all of them see
 // its result.
 
-// The synced columns, as the server takes them (server/src/schema.js). A
+// The synced columns, as the server takes them (server/internal/syncing/schema.go). A
 // task's notified_at and the habit_notified and prefs tables stay here.
 var TABLES = {
   lists: ["id", "name", "color", "position", "created_at", "updated_at", "deleted_at"],

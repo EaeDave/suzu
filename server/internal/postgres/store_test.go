@@ -39,6 +39,9 @@ type change struct {
 // HTTP side would.
 func doSync(t *testing.T, store *postgres.Store, since int64, changes ...change) syncing.Response {
 	t.Helper()
+	if changes == nil {
+		changes = []change{}
+	}
 	body, err := json.Marshal(map[string]any{"since": since, "changes": changes})
 	if err != nil {
 		t.Fatal(err)

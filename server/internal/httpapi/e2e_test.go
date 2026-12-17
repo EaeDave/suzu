@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/EaeDave/suzu/server/internal/httpapi"
@@ -42,5 +43,22 @@ func TestSyncOverHTTP(t *testing.T) {
 	want := `{"rev":1,"more":false,"changes":[{"table":"habit_logs","row":` + row + `}]}`
 	if got := post(`{"since":0}`); got != want {
 		t.Fatalf("another computer gets\n %s\nwant\n %s", got, want)
+	}
+
+	// A batch with one bad row stores none of it.
+	good := strings.Replace(row, "h-1:2026-12-17", "h-1:2026-12-18", 1)
+	bad := strings.Replace(row, `"amount":2.5`, `"amount":"muito"`, 1)
+	req, _ := http.NewRequest("POST", server.URL+"/sync", bytes.NewBufferString(`{"changes":[{"table":"habit_logs","row":`+good+`},{"table":"habit_logs","row":`+bad+`}]}`))
+	req.Header.Set("Authorization", "Bearer tok")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != 400 {
+		t.Fatalf("a batch with a bad row got %d, want 400", resp.StatusCode)
+	}
+	if got := post(`{"since":1}`); got != `{"rev":1,"more":false,"changes":[]}` {
+		t.Fatalf("the good row of a refused batch was stored: %s", got)
 	}
 }
