@@ -290,6 +290,17 @@ ShellRoot {
       expect(edited.mode === "once" && edited.goal === 1, "editing changes the stored habit")
       // Esc steps back: form to list, list out.
       page.openNew()
+    },
+    function() {
+      // In the form, a click on the header's target goes back to the list.
+      var icon = findChild(page, "habitsIcon")
+      expect(icon.text === "\u{F08C9}" && icon.visible, "the header shows the target, in the form too")
+      var p = icon.mapToItem(host, icon.width / 2, icon.height / 2)
+      var hit = mouseAreaAt(host, p.x, p.y)
+      expect(hit && hit.parent === findChild(page, "habitsBack"), "a click on the target reaches the back button")
+      page.back()
+      expect(page.formHabit === null && root.backs === 0, "from the form it goes back to the list")
+      page.openNew()
       page.handleKey({ key: Qt.Key_Escape, accepted: false })
     },
     function() {

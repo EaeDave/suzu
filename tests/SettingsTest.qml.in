@@ -128,9 +128,13 @@ ShellRoot {
     expect(!page.remindersOn && JSON.stringify(last()) === JSON.stringify(["reminders.on", false]), "Enter turns reminders off")
     expect(!reminderBar.active, "and dims their volume")
 
-    // Esc and ‹ go back.
+    // Esc and ‹ go back; the gear beside ‹ is the same button.
     key(Qt.Key_Escape)
     var back = findChild(page, "settingsBack")
+    var icon = findChild(page, "settingsIcon")
+    expect(icon.text === "\u{F0493}", "the header shows the gear: " + icon.text)
+    var p = icon.mapToItem(back.children[0], icon.width / 2, icon.height / 2)
+    expect(back.children[0].contains(p), "the back button covers the gear")
     back.children[0].clicked(null)
     expect(root.backs === 2, "Esc and ‹ ask to go back: " + root.backs)
 
