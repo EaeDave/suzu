@@ -2,6 +2,7 @@ import QtQuick
 import qs.Commons
 import qs.Ui
 import "Model.js" as Model
+import "tasks/TaskStore.js" as TaskStore
 import "reminders"
 import "sync"
 
@@ -34,6 +35,22 @@ BarWidget {
   readonly property bool showsSeconds: Model.clockNeedsSeconds(activeFormat)
   readonly property string displayText: formatted(displayDate)
   readonly property var verticalLines: displayText.split("\n")
+
+  // What is left today goes after the time, faint, and red once one is late.
+  // Recounted on the clock's tick (a new day, a task turning late) and
+  // whenever the panel's tasks change, which includes rows a sync brings.
+  // shortcut: another monitor's bar catches an edit at the next minute, share
+  // the revision across bars if that ever shows.
+  readonly property var pending: {
+    var panel = panelLoader.item
+    if (!panel) return { count: 0, late: false }
+    panel.taskRevision
+    return TaskStore.pendingCount(panel.taskDb, minuteStamp.slice(0, 10))
+  }
+  // The minute, so a format with seconds does not recount every second.
+  readonly property string minuteStamp: Qt.formatDateTime(displayDate, "yyyy-MM-dd HH:mm")
+  readonly property string pendingText: pending.count > 0 ? I18n.formatNumber(pending.count) : ""
+  readonly property var stackLines: pendingText !== "" ? verticalLines.concat([pendingText]) : verticalLines
 
   function refresh() {
     displayDate = new Date()
@@ -104,7 +121,7 @@ BarWidget {
   // dot takes the label width; vertically it is a stack of icon-sized lines,
   // so the dot takes one line — the same mark every icon widget gets, rather
   // than a rule running the height of the whole stack.
-  readonly property real openPanelIndicatorWidth: button.labelWidth
+  readonly property real openPanelIndicatorWidth: root.vertical ? 0 : timeRow.implicitWidth
   readonly property real openPanelIndicatorHeight: Math.max(Style.space(10), Math.round(Style.bar.iconSlot * 0.55))
 
   // Forwarded so this widget can stand in for the panel as the bar's popout
@@ -186,10 +203,12 @@ BarWidget {
     id: button
     anchors.fill: parent
     bar: root.bar
-    text: root.vertical ? "" : root.displayText
-    labelVisible: !root.vertical
-    hasVisualContent: root.vertical ? root.verticalLines.length > 0 : text !== ""
-    fixedHeight: root.vertical ? root.verticalLines.length * Style.bar.iconSlot : -1
+    // The button's own label takes one color, so the time and the count are
+    // drawn here, in both orientations.
+    labelVisible: false
+    hasVisualContent: root.displayText !== ""
+    fixedWidth: root.vertical ? -1 : timeRow.implicitWidth + button.scaledHorizontalMargin * 2
+    fixedHeight: root.vertical ? root.stackLines.length * Style.bar.iconSlot : -1
     horizontalMargin: 8.75
     verticalPadding: 8.75
     tooltipText: I18n.t("clock.toggleFormat")
@@ -203,15 +222,56 @@ BarWidget {
       else root.togglePanel()
     }
 
+    Row {
+      id: timeRow
+      visible: !root.vertical
+      anchors.centerIn: parent
+      // As the button's label does: center the figures, not the line box,
+      // which keeps room for descenders.
+      anchors.verticalCenterOffset: root.displayText.indexOf("\n") !== -1
+        ? 0
+        : (timeMetrics.descent - timeMetrics.ascent + timeMetrics.tightBoundingRect("0").height) / 2
+      spacing: countLabel.visible ? timeMetrics.averageCharacterWidth : 0
+
+      Text {
+        id: timeLabel
+        textFormat: Text.PlainText
+        text: root.displayText
+        color: button.foreground
+        font.family: button.fontFamily
+        font.pixelSize: button.fontSize
+        renderType: Text.NativeRendering
+        horizontalAlignment: Text.AlignHCenter
+      }
+
+      Text {
+        id: countLabel
+        visible: root.pendingText !== ""
+        textFormat: Text.PlainText
+        text: root.pendingText
+        color: root.pending.late ? button.activeColor : button.foreground
+        opacity: root.pending.late ? 1 : 0.45
+        font: timeLabel.font
+        renderType: Text.NativeRendering
+      }
+    }
+
+    FontMetrics {
+      id: timeMetrics
+      font: timeLabel.font
+    }
+
     Column {
       visible: root.vertical
       anchors.fill: parent
 
       Repeater {
-        model: root.verticalLines
+        model: root.stackLines
 
         OpticalGlyph {
           required property string modelData
+          required property int index
+          readonly property bool isCount: index === root.verticalLines.length
           width: button.width
           height: Style.bar.iconSlot
           text: modelData
@@ -219,7 +279,8 @@ BarWidget {
           fontSize: modelData.length > 3
             ? button.fontSize * 0.9
             : button.fontSize
-          color: button.foreground
+          color: isCount && root.pending.late ? button.activeColor : button.foreground
+          opacity: isCount && !root.pending.late ? 0.45 : 1
         }
       }
     }
