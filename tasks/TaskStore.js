@@ -82,8 +82,16 @@ var SCHEMA_V7 = [
   "ALTER TABLE tasks ADD COLUMN icon TEXT"
 ]
 
+// Habits (habits/HabitStore.js): a daily goal ("12 copos") on some weekdays
+// ("0,1,...,6", 0 = Sunday). habit_logs holds what was done on a day and the
+// goal that day had, so changing the goal never rewrites past days.
+var SCHEMA_V8 = [
+  "CREATE TABLE habits (id INTEGER PRIMARY KEY, title TEXT NOT NULL, icon TEXT, mode TEXT NOT NULL, goal REAL NOT NULL, unit TEXT NOT NULL DEFAULT '', step REAL NOT NULL, days TEXT NOT NULL, position INTEGER NOT NULL, archived_at TEXT, created_day TEXT NOT NULL, created_at TEXT NOT NULL)",
+  "CREATE TABLE habit_logs (habit_id INTEGER NOT NULL, day TEXT NOT NULL, amount REAL NOT NULL, goal REAL NOT NULL, PRIMARY KEY (habit_id, day))"
+]
+
 // MIGRATIONS[i] takes the database from version i to i + 1.
-var MIGRATIONS = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7]
+var MIGRATIONS = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7, SCHEMA_V8]
 
 // A list filter: null shows every task, NO_LIST the tasks in no list, a list
 // id that list's tasks.

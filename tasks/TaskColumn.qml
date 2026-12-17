@@ -40,6 +40,9 @@ Item {
   // Where the delete confirmation opens (the whole panel), and the dim behind it.
   property Item dialogHost: null
   property color dialogScrim: "transparent"
+  // Shown above the day's tasks, inside their scroll (the habits); the panel
+  // provides it.
+  property Component listHeader: null
 
   signal edited()
   signal leaveRequested()
@@ -891,6 +894,7 @@ Item {
     Column {
       objectName: "emptyDay"
       visible: root.tasks.overdue.length === 0 && root.tasks.open.length === 0 && root.completedRows.length === 0
+        && !(listHeaderLoader.item && listHeaderLoader.item.visible)
       anchors.centerIn: parent
       spacing: Style.space(10)
 
@@ -931,6 +935,12 @@ Item {
         id: listColumn
         width: listScroll.width - listScroll.bleed * 2
         spacing: Style.space(2)
+
+        Loader {
+          id: listHeaderLoader
+          width: parent.width
+          sourceComponent: root.listHeader
+        }
 
         SectionLabel {
           visible: root.tasks.overdue.length > 0

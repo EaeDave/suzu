@@ -32,6 +32,7 @@ Item {
   signal edited()
   signal leaveRequested()
   signal settingsRequested()
+  signal habitsRequested()
 
   readonly property var lists: {
     root.revision
@@ -259,6 +260,46 @@ Item {
     border.color: Qt.rgba(root.foreground.r, root.foreground.g, root.foreground.b, 0.1)
   }
 
+  // The habits, above the gear, open or collapsed.
+  Item {
+    id: habitsRow
+    objectName: "habitsButton"
+    anchors.left: parent.left
+    anchors.right: parent.right
+    anchors.bottom: gearRow.top
+    anchors.leftMargin: Style.space(6)
+    anchors.rightMargin: Style.space(6)
+    height: Style.space(28)
+
+    Rectangle {
+      anchors.fill: parent
+      radius: Style.cornerRadius
+      color: habitsMouse.containsMouse ? Style.hoverFillFor(root.foreground, Commons.Color.accent) : "transparent"
+    }
+
+    Text {
+      anchors.left: parent.left
+      anchors.leftMargin: (Style.space(28) - width) / 2
+      anchors.verticalCenter: parent.verticalCenter
+      textFormat: Text.PlainText
+      text: "\u{F08C9}"
+      color: habitsMouse.containsMouse ? root.foreground : root.dimmed
+      font.family: root.fontFamily
+      font.pixelSize: Style.font.body
+    }
+
+    MouseArea {
+      id: habitsMouse
+      anchors.fill: parent
+      hoverEnabled: true
+      cursorShape: Qt.PointingHandCursor
+      onClicked: {
+        root.closeMenu()
+        root.habitsRequested()
+      }
+    }
+  }
+
   // The settings, at the foot of the rail, open or collapsed.
   Item {
     id: gearRow
@@ -303,10 +344,10 @@ Item {
     anchors.left: parent.left
     anchors.right: parent.right
     anchors.top: parent.top
-    anchors.bottom: gearRow.top
+    anchors.bottom: habitsRow.top
     anchors.margins: Style.space(6)
     spacing: Style.space(2)
-    // Many lists stop above the gear instead of covering it.
+    // Many lists stop above the habits and the gear instead of covering them.
     clip: true
 
     // Expand or collapse.
