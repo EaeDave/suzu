@@ -187,6 +187,33 @@ ShellRoot {
     db.readTransaction(function(tx) { leftovers = tx.executeSql("SELECT (SELECT COUNT(*) FROM habit_times WHERE habit_id = ?) + (SELECT COUNT(*) FROM habit_notified WHERE habit_id = ?) AS n", [timed, timed]).rows.item(0).n })
     expect(leftovers === 0, "deleting removes its times and sent marks")
 
+    // The last 7 days and the streak.
+    var streakId = HabitStore.create(db, { title: "Sequência", mode: "goal", goal: 2, unit: "", step: 1, days: [1, 2, 3, 4, 5, 6] }, "2026-12-08")
+    HabitStore.setAmount(db, streakId, "2026-12-09", 2)
+    HabitStore.setAmount(db, streakId, "2026-12-10", 1)
+    HabitStore.setAmount(db, streakId, "2026-12-11", 2)
+    HabitStore.setAmount(db, streakId, "2026-12-12", 3)
+    HabitStore.setAmount(db, streakId, "2026-12-14", 2)
+    HabitStore.setAmount(db, streakId, today, 1)
+    var stat = HabitStore.weekAndStreak(db, today)[streakId]
+    var states = stat.week.map(function(d) { return d.off ? "off" : d.done ? "full" : d.fraction > 0 ? "half" : "empty" }).join()
+    expect(stat.week.length === 7 && stat.week[0].day === "2026-12-09" && stat.week[6].day === today, "the week is the 7 days up to today: " + JSON.stringify(stat.week.map(function(d) { return d.day })))
+    expect(states === "full,half,full,full,off,full,half", "full, partial, a Sunday off: " + states)
+    expect(stat.week[1].fraction === 0.5 && stat.week[4].weekday === 0, "a partial day says how much, and each day its weekday")
+    expect(stat.streak === 3, "the streak skips the day off and today still open, and stops at a partial day: " + stat.streak)
+    HabitStore.setAmount(db, streakId, today, 2)
+    expect(HabitStore.weekAndStreak(db, today)[streakId].streak === 4, "meeting today's goal adds today")
+    HabitStore.update(db, streakId, { title: "Sequência", mode: "goal", goal: 1, unit: "", step: 1, days: [1, 2, 3, 4, 5, 6] }, today)
+    expect(HabitStore.weekAndStreak(db, today)[streakId].week[1].fraction === 0.5, "a new goal does not rewrite an old day")
+    var fresh = HabitStore.create(db, { title: "Novo", mode: "once", days: HabitStore.ALL_DAYS }, "2026-12-14")
+    HabitStore.setAmount(db, fresh, "2026-12-14", 1)
+    var freshStat = HabitStore.weekAndStreak(db, today)[fresh]
+    expect(freshStat.week.slice(0, 5).every(function(d) { return d.off }) && freshStat.week[5].done && freshStat.streak === 1, "days before the habit was made are off and the streak stops there")
+    HabitStore.setArchived(db, fresh, true)
+    expect(HabitStore.weekAndStreak(db, today)[fresh] === undefined, "archived habits have no week")
+    HabitStore.remove(db, fresh)
+    HabitStore.remove(db, streakId)
+
     // Tasks live on beside the habits.
     var taskId = TaskStore.create(db, "Pagar luz", today, false)
     expect(TaskStore.listDay(db, today, today).open.some(function(t) { return t.id === taskId }), "tasks still work in the same database")
