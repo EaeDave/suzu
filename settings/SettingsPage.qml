@@ -3,10 +3,15 @@ import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
 import "../sounds"
+import "../lists"
 
 // Suzu's settings, icons only: the speaker is the task sounds, the bell the
 // reminders. Each has a switch and a volume; releasing a volume plays a sample
-// at it. ‹ or Esc goes back. The panel owns the values and saves them.
+// at it. The cloud syncs with a Suzu server: off keeps everything on this
+// computer; on shows whether the last sync worked, and asks the server's
+// address and token only when they are needed: before the first connect,
+// when the server refuses the token, or after the pencil. ‹ or Esc goes back.
+// The panel owns the values and saves them.
 FocusScope {
   id: root
 
@@ -14,20 +19,84 @@ FocusScope {
   property int soundVolume: 100
   property bool remindersOn: true
   property int reminderVolume: 100
+  property bool syncOn: false
+  property string syncUrl: ""
+  property string syncToken: ""
+  // The Sync agent's status ("off", "syncing", "ok", "error"), when it last
+  // worked (ISO) and what failed (SyncClient.errorOf).
+  property string syncStatus: "off"
+  property string syncLastAt: ""
+  property string syncError: ""
   property color foreground: Commons.Color.foreground
   property string fontFamily: Style.font.family
   // Tests swap the player for one that plays nothing.
   property alias samplePlayer: sample.player
 
   // Which control the keyboard is on: sound switch, sound volume, reminder
-  // switch, reminder volume.
+  // switch, reminder volume, sync switch.
   property int cursor: 0
+  // What is wrong with the address or token typed, "" when nothing.
+  property string syncFieldError: ""
+  // The pencil opened the address and token to change them.
+  property bool syncEditing: false
+  readonly property bool syncFormShown: root.syncOn
+    && (root.syncUrl === "" || root.syncEditing || root.syncFieldError !== "" || (root.syncStatus === "error" && root.syncError === "token"))
+  // Moves on so "2 min ago" keeps counting.
+  property double clock: Date.now()
 
   signal changed(string key, var value)
+  signal syncConnect(string url, string token)
   signal backRequested()
   signal samplePlayed(string name)
 
   readonly property color dimmed: Qt.darker(foreground, 1.5)
+
+  Commons.Translations { id: strings; directory: Qt.resolvedUrl("../i18n") }
+  ListColors { id: palette }
+
+  Timer {
+    interval: 30000
+    running: root.visible && root.syncOn
+    repeat: true
+    onTriggered: root.clock = Date.now()
+  }
+
+  onSyncUrlChanged: urlField.text = root.syncUrl
+  onSyncTokenChanged: tokenField.text = root.syncToken
+  onVisibleChanged: if (!visible) root.syncEditing = false
+
+  function setSync(on) {
+    root.syncFieldError = ""
+    root.syncEditing = false
+    root.changed("sync.on", on)
+  }
+
+  // Checks what was typed before handing it to the panel.
+  function connectSync() {
+    var url = urlField.text.trim().replace(/\/+$/, "")
+    var token = tokenField.text.trim()
+    if (!/^https?:\/\/[^\s/]+(\/\S*)?$/.test(url)) root.syncFieldError = strings.t("syncBadUrl")
+    else if (token === "") root.syncFieldError = strings.t("syncNeedToken")
+    else {
+      root.syncFieldError = ""
+      root.syncEditing = false
+      root.syncConnect(url, token)
+    }
+  }
+
+  function agoText(iso) {
+    var minutes = Math.floor((root.clock - new Date(iso).getTime()) / 60000)
+    if (!(minutes >= 1)) return strings.t("syncJustNow")
+    if (minutes < 60) return strings.t("syncMinutesAgo").arg(minutes)
+    return strings.t("syncHoursAgo").arg(Math.floor(minutes / 60))
+  }
+
+  readonly property string syncStatusText: {
+    root.clock
+    if (root.syncStatus === "ok") return strings.t("syncSynced").arg(root.agoText(root.syncLastAt))
+    if (root.syncStatus === "error") return strings.t(root.syncError === "token" ? "syncErrorToken" : root.syncError === "offline" ? "syncErrorOffline" : "syncErrorServer")
+    return strings.t("syncSyncing")
+  }
 
   Sfx {
     id: sample
@@ -47,12 +116,13 @@ FocusScope {
     if (event.key === Qt.Key_Escape) {
       root.backRequested()
     } else if (event.key === Qt.Key_Tab || event.key === Qt.Key_Down) {
-      root.cursor = (root.cursor + 1) % 4
+      root.cursor = (root.cursor + 1) % 5
     } else if (event.key === Qt.Key_Backtab || event.key === Qt.Key_Up) {
-      root.cursor = (root.cursor + 3) % 4
+      root.cursor = (root.cursor + 4) % 5
     } else if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
       if (root.cursor === 0) root.setSound(!root.soundOn)
       else if (root.cursor === 2) root.setReminders(!root.remindersOn)
+      else if (root.cursor === 4) root.setSync(!root.syncOn)
     } else if (event.key === Qt.Key_Left || event.key === Qt.Key_Right) {
       var direction = event.key === Qt.Key_Right ? 1 : -1
       if (root.cursor === 1 && root.soundOn) root.setVolume("sound.volume", soundBar.step(direction), "complete")
@@ -189,6 +259,140 @@ FocusScope {
       fontFamily: root.fontFamily
       onMoved: function(value) { root.changed("reminders.volume", value) }
       onReleased: function(value) { root.setVolume("reminders.volume", value, "reminder") }
+    }
+
+    Rectangle {
+      width: parent.width
+      height: Style.spacing.hairline
+      color: Qt.rgba(root.foreground.r, root.foreground.g, root.foreground.b, 0.1)
+    }
+
+    // Sync with a Suzu server.
+    Item {
+      width: parent.width
+      height: syncSwitch.height
+
+      Glyph {
+        anchors.verticalCenter: parent.verticalCenter
+        text: root.syncOn ? "\u{F0163}" : "\u{F0164}"
+        color: root.syncOn ? root.foreground : root.dimmed
+      }
+
+      Glyph {
+        objectName: "syncOffText"
+        x: Style.space(28)
+        anchors.verticalCenter: parent.verticalCenter
+        visible: !root.syncOn
+        text: strings.t("syncOff")
+        color: root.dimmed
+        font.pixelSize: Style.font.caption
+      }
+
+      // On: how the last sync went, or what is wrong with what was typed.
+      Row {
+        x: Style.space(28)
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: Style.space(8)
+        visible: root.syncOn && (root.syncFieldError !== "" || root.syncUrl !== "")
+
+        Rectangle {
+          objectName: "syncDot"
+          anchors.verticalCenter: parent.verticalCenter
+          visible: root.syncFieldError === ""
+          width: Style.space(7)
+          height: width
+          radius: width / 2
+          color: root.syncStatus === "ok" ? palette.color("green") : root.syncStatus === "error" ? Commons.Color.urgent : root.dimmed
+        }
+
+        Glyph {
+          objectName: "syncStatusText"
+          text: root.syncFieldError !== "" ? root.syncFieldError : root.syncStatusText
+          color: root.syncFieldError !== "" ? Commons.Color.urgent : root.dimmed
+          font.pixelSize: Style.font.caption
+        }
+      }
+
+      // Connected: the pencil brings the address and token back to change.
+      Glyph {
+        objectName: "syncEdit"
+        anchors.right: syncSwitch.left
+        anchors.rightMargin: Style.space(16)
+        anchors.verticalCenter: parent.verticalCenter
+        visible: root.syncOn && !root.syncFormShown
+        text: "\u{F0CB6}"
+        color: editMouse.containsMouse ? root.foreground : root.dimmed
+
+        MouseArea {
+          id: editMouse
+          anchors.fill: parent
+          anchors.margins: -Style.space(6)
+          hoverEnabled: true
+          cursorShape: Qt.PointingHandCursor
+          onClicked: {
+            root.syncEditing = true
+            urlField.forceActiveFocus()
+          }
+        }
+      }
+
+      ToggleSwitch {
+        id: syncSwitch
+        objectName: "syncSwitch"
+        anchors.right: parent.right
+        anchors.verticalCenter: parent.verticalCenter
+        checked: root.syncOn
+        hasCursor: root.activeFocus && root.cursor === 4
+        foreground: root.foreground
+        onToggled: root.setSync(!root.syncOn)
+      }
+    }
+
+    Column {
+      objectName: "syncForm"
+      x: Style.space(28)
+      width: parent.width - x
+      spacing: Style.space(8)
+      visible: root.syncFormShown
+
+      TextField {
+        id: urlField
+        objectName: "syncUrlField"
+        width: parent.width
+        text: root.syncUrl
+        placeholderText: "https://"
+        foreground: root.foreground
+        font.family: root.fontFamily
+        onAccepted: tokenField.forceActiveFocus()
+      }
+
+      Row {
+        width: parent.width
+        spacing: Style.space(8)
+
+        TextField {
+          id: tokenField
+          objectName: "syncTokenField"
+          width: parent.width - connectButton.width - parent.spacing
+          text: root.syncToken
+          password: true
+          placeholderText: strings.t("syncToken")
+          foreground: root.foreground
+          font.family: root.fontFamily
+          onAccepted: root.connectSync()
+        }
+
+        Button {
+          id: connectButton
+          objectName: "syncConnect"
+          anchors.verticalCenter: parent.verticalCenter
+          text: strings.t("syncConnect")
+          bordered: true
+          foreground: root.foreground
+          fontFamily: root.fontFamily
+          onClicked: root.connectSync()
+        }
+      }
     }
   }
 }

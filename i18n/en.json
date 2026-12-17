@@ -76,5 +76,18 @@
   "habitDone": "Done",
   "habitDoneAction": "Done",
   "habitTimesBad": "Times are HH:MM, the last after the first, up to 24",
-  "addTime": "time"
+  "addTime": "time",
+  "syncOff": "This computer",
+  "syncToken": "Token",
+  "syncConnect": "Connect",
+  "syncSynced": "Synced · %1",
+  "syncSyncing": "Syncing…",
+  "syncJustNow": "just now",
+  "syncMinutesAgo": "%1 min ago",
+  "syncHoursAgo": "%1 h ago",
+  "syncErrorToken": "Token refused",
+  "syncErrorOffline": "Server unreachable",
+  "syncErrorServer": "Server error",
+  "syncBadUrl": "Use an http(s) address",
+  "syncNeedToken": "Paste the token"
 }

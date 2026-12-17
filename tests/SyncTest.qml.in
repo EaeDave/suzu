@@ -1,0 +1,190 @@
+import QtQuick
+import Quickshell
+import "file://@ROOT@/tasks/TaskStore.js" as TaskStore
+import "file://@ROOT@/lists/ListStore.js" as ListStore
+import "file://@ROOT@/habits/HabitStore.js" as HabitStore
+import "file://@ROOT@/sync/SyncClient.js" as SyncClient
+import "file://@ROOT@/sync"
+
+// Two computers (two databases) syncing through the real server (server/,
+// started by sync-test.sh on @URL@): off sends nothing, what one makes the
+// other gets, edits and deletions travel, the most recent change wins on
+// both, and a bad token or a dead server shows as an error.
+ShellRoot {
+  id: root
+
+  readonly property var dbA: TaskStore.open("suzu-sync-test-a")
+  readonly property var dbB: TaskStore.open("suzu-sync-test-b")
+  readonly property var dbC: TaskStore.open("suzu-sync-test-c")
+  property var ids: ({})
+  property int stepIndex: 0
+  property int requestsA: 0
+  property var lastBody: null
+
+  function fail(message) {
+    console.log("sync-test: FAIL " + message)
+    Qt.quit()
+    throw new Error(message)
+  }
+
+  function expect(condition, message) {
+    if (!condition) fail(message)
+  }
+
+  function count(db, sql, args) {
+    var n = -1
+    db.readTransaction(function(tx) { n = tx.executeSql(sql, args || []).rows.item(0).n })
+    return n
+  }
+
+  function taskOf(db, id) {
+    try { return TaskStore.find(db, id) } catch (e) { return null }
+  }
+
+  Sync {
+    id: syncA
+    db: root.dbA
+    checkEvery: 600000
+    onRequested: function(body) { root.requestsA++; root.lastBody = body }
+  }
+  Sync { id: syncB; db: root.dbB; checkEvery: 600000; now: function() { return Date.parse("2026-12-17T20:00:00.000Z") } }
+  Sync { id: syncC; db: root.dbC; checkEvery: 600000; requestTimeout: 3000 }
+
+  readonly property var steps: [
+    function() {
+      // Off by default: nothing is sent.
+      expect(!syncA.syncNow(true) && root.requestsA === 0 && syncA.status === "off", "sync is off by default and sends nothing")
+      var list = ListStore.create(root.dbA, "Contas", null, "2026-12-17T10:00:00.000Z")
+      var task = TaskStore.create(root.dbA, "Pagar luz", "2026-12-20", true, "", "09:00", [0], list, "home", "2026-12-17T10:00:00.000Z")
+      var habit = HabitStore.create(root.dbA, { title: "Água", icon: "water", mode: "goal", goal: 8, unit: "copos", step: 1, days: HabitStore.ALL_DAYS, times: ["09:00", "15:00"] }, "2026-12-17", "2026-12-17T10:00:00.000Z")
+      HabitStore.setAmount(root.dbA, habit, "2026-12-17", 3, "2026-12-17T11:00:00.000Z")
+      root.ids = { list: list, task: task, habit: habit }
+      expect(SyncClient.dirtyCount(root.dbA) === 6, "every new row is a change to send: " + SyncClient.dirtyCount(root.dbA))
+      expectThrows(function() { SyncClient.connect(root.dbA, "suzu.example.com", "x") }, "http(s)", "an address without http(s) is refused")
+      SyncClient.connect(root.dbA, "@URL@/", "@TOKEN@")
+      expect(syncA.syncNow(true), "connected, a sync starts")
+    },
+    "wait",
+    function() {
+      expect(syncA.status === "ok" && syncA.lastAt !== "", "the sync worked: " + syncA.status + " " + syncA.error)
+      expect(root.lastBody.changes.length === 6 && root.lastBody.changes.every(function(c) { return !("notified_at" in c.row) }), "it sent the six rows, without the reminder bookkeeping")
+      expect(SyncClient.dirtyCount(root.dbA) === 0, "nothing is left to send")
+      expect(SyncClient.settings(root.dbA).url === "@URL@", "the address is kept without the trailing slash")
+      SyncClient.connect(root.dbB, "@URL@", "@TOKEN@")
+      syncB.syncNow(true)
+    },
+    "wait",
+    function() {
+      var task = root.taskOf(root.dbB, root.ids.task)
+      expect(task && task.title === "Pagar luz" && task.important && task.listId === root.ids.list && task.icon === "home" && task.reminders.join() === "0", "the other computer gets the task with its list: " + JSON.stringify(task))
+      expect(ListStore.lists(root.dbB).map(function(l) { return l.name }).join() === "Contas", "and the list")
+      var habit = HabitStore.habit(root.dbB, root.ids.habit)
+      expect(habit && habit.times.join() === "09:00,15:00" && HabitStore.forDay(root.dbB, "2026-12-17")[0].amount === 3, "and the habit with its times and log")
+      var pending = TaskStore.pendingReminders(root.dbB).filter(function(r) { return r.id === root.ids.task })[0]
+      expect(pending.since === "2026-12-17T20:00:00.000Z", "a task from elsewhere counts its reminders from when it arrived: " + pending.since)
+      expect(SyncClient.dirtyCount(root.dbB) === 0, "what arrived is not sent back")
+      // B edits and deletes; A gets both.
+      TaskStore.update(root.dbB, root.ids.task, { title: "Pagar luz (dez)" }, "2026-12-17T12:00:00.000Z")
+      ListStore.remove(root.dbB, root.ids.list, "2026-12-17T12:00:00.000Z")
+      syncB.syncNow(true)
+    },
+    "wait",
+    function() {
+      syncA.syncNow(true)
+    },
+    "wait",
+    function() {
+      var task = root.taskOf(root.dbA, root.ids.task)
+      expect(task.title === "Pagar luz (dez)" && task.listId === null, "an edit and a deleted list reach the first computer: " + JSON.stringify(task))
+      expect(ListStore.lists(root.dbA).length === 0, "the deleted list is gone there too")
+      // Both edit the same task offline; the later edit wins, whoever syncs first.
+      TaskStore.update(root.dbA, root.ids.task, { title: "Versão A" }, "2026-12-17T13:00:00.000Z")
+      TaskStore.update(root.dbB, root.ids.task, { title: "Versão B" }, "2026-12-17T13:05:00.000Z")
+      syncB.syncNow(true)
+    },
+    "wait",
+    function() {
+      syncA.syncNow(true)
+    },
+    "wait",
+    function() {
+      expect(root.taskOf(root.dbA, root.ids.task).title === "Versão B", "the older edit loses and takes the winner")
+      expect(SyncClient.dirtyCount(root.dbA) === 0, "the loser has nothing left to send")
+      TaskStore.update(root.dbA, root.ids.task, { title: "Versão A2" }, "2026-12-17T14:05:00.000Z")
+      TaskStore.update(root.dbB, root.ids.task, { title: "Versão B2" }, "2026-12-17T14:00:00.000Z")
+      syncA.syncNow(true)
+    },
+    "wait",
+    function() {
+      syncB.syncNow(true)
+    },
+    "wait",
+    function() {
+      expect(root.taskOf(root.dbB, root.ids.task).title === "Versão A2" && root.taskOf(root.dbA, root.ids.task).title === "Versão A2", "the later edit wins the other way round too")
+      // A row from the server older than an edit made here meanwhile (while a
+      // request was out) leaves the edit alone.
+      TaskStore.update(root.dbB, root.ids.task, { title: "Editada agora" }, "2026-12-17T14:30:00.000Z")
+      var stale = { table: "tasks", row: { id: root.ids.task, title: "Velha", day: "2026-12-20", important: 1, done_at: null, time: "09:00", repeat: null,
+        created_at: "2026-12-17T10:00:00.000Z", series_id: null, wont_do: 0, reminders: "0", list_id: null, icon: "home", updated_at: "2026-12-17T14:10:00.000Z", deleted_at: null } }
+      expect(SyncClient.apply(root.dbB, [stale]) === 0 && root.taskOf(root.dbB, root.ids.task).title === "Editada agora", "an older row from the server does not undo a newer edit here")
+      expect(SyncClient.dirtyCount(root.dbB) === 1, "and the newer edit is still to send")
+      // A deletion travels.
+      TaskStore.remove(root.dbA, root.ids.task, "2026-12-17T15:00:00.000Z")
+      syncA.syncNow(true)
+    },
+    "wait",
+    function() {
+      syncB.syncNow(true)
+    },
+    "wait",
+    function() {
+      expect(root.taskOf(root.dbB, root.ids.task) === null, "a deleted task leaves the other computer")
+      SyncClient.connect(root.dbC, "@URL@", "wrong-token")
+      syncC.syncNow(true)
+    },
+    "wait",
+    function() {
+      expect(syncC.status === "error" && syncC.error === "token", "a refused token shows as an error: " + syncC.status + " " + syncC.error)
+      SyncClient.connect(root.dbC, "http://127.0.0.1:1", "@TOKEN@")
+      syncC.syncNow(true)
+      // Pointing a synced computer at another server starts over there.
+      expect(SyncClient.settings(root.dbA).rev > 0 && SyncClient.dirtyCount(root.dbA) === 0, "the first computer is in step with the server")
+      SyncClient.connect(root.dbA, "http://127.0.0.1:1", "@TOKEN@")
+      expect(SyncClient.settings(root.dbA).rev === 0 && SyncClient.dirtyCount(root.dbA) > 0, "another server starts from the beginning: everything is to send again")
+      SyncClient.setOn(root.dbA, false)
+    },
+    "wait",
+    function() {
+      expect(syncC.status === "error" && syncC.error === "offline", "a server out of reach shows as an error: " + syncC.status + " " + syncC.error)
+      SyncClient.setOn(root.dbC, false)
+      expect(!syncC.syncNow(true) && syncC.status === "off", "turned off, nothing is sent")
+      console.log("sync-test: ok")
+      Qt.quit()
+    }
+  ]
+
+  function expectThrows(fn, fragment, message) {
+    try { fn() } catch (e) {
+      expect(String(e.message).indexOf(fragment) !== -1, message + ": wrong error " + e.message)
+      return
+    }
+    fail(message + ": did not throw")
+  }
+
+  Timer {
+    interval: 50
+    running: true
+    repeat: true
+    onTriggered: {
+      if (root.stepIndex >= root.steps.length) return
+      var step = root.steps[root.stepIndex]
+      if (step === "wait") {
+        if (SyncClient.shared.busy) return
+        root.stepIndex++
+        return
+      }
+      root.stepIndex++
+      try { step() } catch (e) { if (String(e.message).indexOf("sync-test") === -1) root.fail("step " + (root.stepIndex - 1) + " threw: " + e) }
+    }
+  }
+}

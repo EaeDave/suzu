@@ -7,6 +7,7 @@ import "tasks"
 import "tasks/TaskStore.js" as TaskStore
 import "lists"
 import "lists/ListStore.js" as ListStore
+import "sync/SyncClient.js" as SyncClient
 import "settings"
 import "habits"
 import "brand"
@@ -68,6 +69,12 @@ Panel {
   property int soundVolume: 100
   property bool remindersOn: true
   property int reminderVolume: 100
+  // Syncing with a Suzu server (sync/): off, or on with its address and token.
+  property bool syncOn: false
+  property string syncUrl: ""
+  property string syncToken: ""
+  // The bar's Sync agent, for its status line in the settings.
+  readonly property var syncAgent: root.hostWidget && root.hostWidget.sync ? root.hostWidget.sync : null
   // The Habits page, over the calendar and tasks like the settings, and
   // whether the column folds the day's habits into one line (kept in prefs).
   property bool habitsOpen: false
@@ -99,6 +106,10 @@ Panel {
     root.soundVolume = ListStore.pref(root.taskDb, "sound.volume", 100)
     root.remindersOn = ListStore.pref(root.taskDb, "reminders.on", true) !== false
     root.reminderVolume = ListStore.pref(root.taskDb, "reminders.volume", 100)
+    var sync = SyncClient.settings(root.taskDb)
+    root.syncOn = sync.on
+    root.syncUrl = sync.url
+    root.syncToken = sync.token
     root.habitsCollapsed = ListStore.pref(root.taskDb, "habits.collapsed", false) === true
   }
 
@@ -218,6 +229,22 @@ Panel {
     root.settingsOpen = false
     root.habitsOpen = false
     root.reopened()
+    if (root.syncAgent) root.syncAgent.syncNow(true)
+  }
+
+  function setSyncOn(on) {
+    SyncClient.setOn(root.taskDb, on)
+    root.syncOn = on
+    if (on && root.syncAgent) root.syncAgent.syncNow(true)
+  }
+
+  function connectSync(url, token) {
+    SyncClient.connect(root.taskDb, url, token)
+    var sync = SyncClient.settings(root.taskDb)
+    root.syncOn = sync.on
+    root.syncUrl = sync.url
+    root.syncToken = sync.token
+    if (root.syncAgent) root.syncAgent.syncNow(true)
   }
 
   // The panel reopened; the list rail (inside content, out of reach here)
@@ -437,9 +464,16 @@ Panel {
         soundVolume: root.soundVolume
         remindersOn: root.remindersOn
         reminderVolume: root.reminderVolume
+        syncOn: root.syncOn
+        syncUrl: root.syncUrl
+        syncToken: root.syncToken
+        syncStatus: root.syncAgent ? root.syncAgent.status : "off"
+        syncLastAt: root.syncAgent ? root.syncAgent.lastAt : ""
+        syncError: root.syncAgent ? root.syncAgent.error : ""
         foreground: root.contentForeground
         fontFamily: root.contentFontFamily
-        onChanged: function(key, value) { root.setSetting(key, value) }
+        onChanged: function(key, value) { key === "sync.on" ? root.setSyncOn(value) : root.setSetting(key, value) }
+        onSyncConnect: function(url, token) { root.connectSync(url, token) }
         onBackRequested: root.settingsOpen = false
         Behavior on x { NumberAnimation { duration: Style.duration(260); easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut } }
         Behavior on opacity { NumberAnimation { duration: Style.duration(200) } }

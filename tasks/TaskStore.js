@@ -179,8 +179,16 @@ var SCHEMA_V10 = [
   "DROP TABLE map_habits"
 ]
 
+// What the sync server holds of each row (sync/SyncClient.js): the updated_at
+// it last has. A row whose own updated_at differs, or that has none here, is
+// a change still to send. Kept apart so no write elsewhere has to know about
+// syncing.
+var SCHEMA_V11 = [
+  "CREATE TABLE sync_state (tbl TEXT NOT NULL, id TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY (tbl, id))"
+]
+
 // MIGRATIONS[i] takes the database from version i to i + 1.
-var MIGRATIONS = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7, SCHEMA_V8, SCHEMA_V9, SCHEMA_V10]
+var MIGRATIONS = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7, SCHEMA_V8, SCHEMA_V9, SCHEMA_V10, SCHEMA_V11]
 
 // A list filter: null shows every task, NO_LIST the tasks in no list, a list
 // id that list's tasks.
