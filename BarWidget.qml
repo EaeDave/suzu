@@ -246,6 +246,8 @@ BarWidget {
 
       Text {
         id: countLabel
+        // Beside the middle of a time format that takes more than one line.
+        anchors.verticalCenter: parent.verticalCenter
         visible: root.pendingText !== ""
         textFormat: Text.PlainText
         text: root.pendingText
