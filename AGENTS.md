@@ -9,6 +9,7 @@ Omarchy shell plugin (`eaedave.suzu`): the bar clock's calendar plus the clicked
 - Validate manifest: `omarchy plugin validate .`
 - Render the widget and list QML errors: `omarchy agent look plugin .` (add `--set prop=value` per state)
 - Test: `tests/tasks-test.sh` (task store), `tests/repeat-test.sh` (repeat rules and repeating tasks), `tests/task-column-test.sh` (task column UI), `tests/reminders-test.sh` (task and habit reminder notices, through a fake `omarchy-notification-send`), `tests/lists-test.sh` (lists and the list filter in the store), `tests/list-rail-test.sh` (list rail UI), `tests/settings-test.sh` (settings page), `tests/habits-test.sh` (habit store) and `tests/habits-ui-test.sh` (habit section in the task column and the Habits page), ~1 s each. Each drives a `tests/*.qml.in` harness headless with `quickshell --no-color --path`; root is `ShellRoot` and checks run from a `Timer`, or `Qt.quit()` is ignored and quickshell never exits.
+- Server (`server/`, Node 22 + Postgres, the optional sync backend): `server/test/run.sh` runs its tests against a throwaway Postgres container (~20 s, needs Docker). No npm on this machine: dependencies install through `docker run node:22-alpine npm ...` (the runner does it).
 
 ### Architecture
 - Omarchy plugin layout: manifest and entry QML stay at the root; each new feature (tasks, reminders, storage) gets its own folder with its QML, JS and tests, and the root panel only composes them.
@@ -25,7 +26,8 @@ Omarchy shell plugin (`eaedave.suzu`): the bar clock's calendar plus the clicked
 - This repo is the live plugin folder, but the shell keeps edited QML cached: after a change run `omarchy-restart-shell` before looking, or the bar shows the old code.
 - Work is tracked in Trail (project SUZU). Every change is tried live here first so the owner tests it on screen; commit, push and open the PR only after the owner approves it in chat.
 - Root QML is a copy of Omarchy's clock (`$OMARCHY_PATH/shell/plugins/panels/clock`). `omarchy.clonedFrom` makes enabling Suzu replace the built-in clock and routes the `omarchy.clock` IPC target here; keep it.
-- Storage is SQLite through `QtQuick.LocalStorage`; a later move to a remote Postgres server must only change the storage folder.
+- Storage is SQLite through `QtQuick.LocalStorage`, always; syncing with the server is optional and never replaces it (the panel and reminders keep working offline).
+- The owner's server runs on his Coolify (project EaeDave, production) as the app `suzu-server` at `https://suzu.eaedave.xyz` with its own database `Postgres Suzu` (not public). Manage it through the executor MCP (`coolify_mcp_eaedave`); its token is the app's `SUZU_TOKEN` env var, never in the repo or chat.
 - Reminders fire from the plugin by checking the database, never via `omarchy-reminder` (relative minutes only, lost on reboot, cannot cancel one).
 - Plugin's own strings go in `i18n/<lang>.json` via `Commons.Translations`; the cloned code still reads Omarchy's `Commons.I18n` keys, which an Omarchy update can rename.
 
