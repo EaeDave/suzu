@@ -74,5 +74,9 @@
   "habitNameNeeded": "Type a name",
   "habitDaysNeeded": "Pick at least one day",
   "habitUnitLong": "The unit is too long",
-  "habitGoalNeeded": "Goal and step must be numbers, step up to the goal"
+  "habitGoalNeeded": "Goal and step must be numbers, step up to the goal",
+  "habitDone": "Done",
+  "habitDoneAction": "Done",
+  "habitTimesBad": "Times are HH:MM, the last after the first, up to 24",
+  "addTime": "time"
 }

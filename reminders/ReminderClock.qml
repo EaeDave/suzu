@@ -1,9 +1,11 @@
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import qs.Commons as Commons
 import "../tasks/TaskStore.js" as TaskStore
 import "../tasks/Icons.js" as Icons
 import "../lists/ListStore.js" as ListStore
+import "../habits/HabitStore.js" as HabitStore
 import "Reminders.js" as Reminders
 import "../sounds"
 
@@ -13,6 +15,10 @@ import "../sounds"
 // first check after the shell starts gathers what came due while it was off
 // into one notice. A bar per monitor each runs one: checks run one at a time
 // on the shell's thread and mark what they send, so the next finds it handled.
+//
+// Habits warn at their times while the day's goal is not met: the notice shows
+// the progress and a button that adds a step on that day (through the clock's
+// IPC, habitStep). Each notice replaces the habit's last one that day.
 Item {
   id: root
 
@@ -64,16 +70,105 @@ Item {
     root.send(Reminders.safeHeadline(entry.task.title), entry.task.time + (rel ? " · " + rel : ""), Icons.glyph(entry.task.icon))
   }
 
+  function pad2(n) {
+    return (n < 10 ? "0" : "") + n
+  }
+
+  // The local day of a moment, as YYYY-MM-DD.
+  function dayKeyOf(ms) {
+    var d = new Date(ms)
+    return d.getFullYear() + "-" + root.pad2(d.getMonth() + 1) + "-" + root.pad2(d.getDate())
+  }
+
+  // "5/12 copos", escaped (the body is markup); a "once" habit says done or
+  // nothing.
+  function habitProgress(habit) {
+    if (habit.mode === "once") return habit.done ? strings.t("habitDone") : ""
+    return Reminders.escapeBody(String(habit.amount) + "/" + String(habit.goal) + (habit.unit !== "" ? " " + habit.unit : ""))
+  }
+
+  // A notice for a habit, new or replacing `replaceId`; -p prints its id
+  // (a replaced notice that already closed comes back under a new one).
+  // While the goal is not met, a button adds a step through the clock's IPC;
+  // its words are fixed, the habit's text never reaches a command.
+  function habitArgs(habit, body, replaceId, day) {
+    var args = [root.omarchyPath + "/bin/omarchy-notification-send", "-p"]
+    if (replaceId > 0) args.push("-r", String(replaceId))
+    args.push("-g", Icons.glyph(habit.icon) || "\u{F08C9}", "-u", "normal", "--app-name", "Suzu", Reminders.safeHeadline(habit.title), body)
+    if (!habit.done) {
+      var label = habit.mode === "once" ? strings.t("habitDoneAction")
+        : "+" + String(habit.step) + (habit.unit !== "" ? " " + habit.unit : "")
+      args.push("--action", label, root.omarchyPath + "/bin/omarchy-shell", "omarchy.clock", "habitStep", String(habit.id), day)
+    }
+    return args
+  }
+
+  // Every notice keeps the id Omarchy prints, so the next one replaces it.
+  Component {
+    id: idReader
+
+    Process {
+      id: reader
+      property int habitId: 0
+      property string day: ""
+      property string time: ""
+      running: true
+      stdout: StdioCollector {
+        onStreamFinished: {
+          HabitStore.setNotificationId(root.db, reader.habitId, reader.day, reader.time, text.trim(), Reminders.SESSION)
+          reader.destroy()
+        }
+      }
+
+      // A notifier that never starts ends neither stream nor process.
+      property Timer giveUp: Timer {
+        running: true
+        interval: 30000
+        onTriggered: reader.destroy()
+      }
+    }
+  }
+
+  // `time` is the reminder the notice is for; "" is the habit's latest one
+  // that day (an update from its button).
+  function sendHabit(args, habitId, day, time) {
+    root.sent(args)
+    idReader.createObject(root, { command: args, habitId: habitId, day: day, time: time })
+  }
+
+  // The notice's button: one step on the notice's day (a 23:50 notice clicked
+  // after midnight counts for its own day), and the notice shows the new
+  // progress in place (or anew, when its id is from before a restart).
+  // Returns false when the habit is not on that day.
+  function stepHabit(id, day) {
+    var dayKey = /^\d{4}-\d{2}-\d{2}$/.test(String(day)) ? String(day) : root.dayKeyOf(root.now())
+    var habit = HabitStore.step(root.db, id, dayKey)
+    if (!habit) return false
+    var notice = HabitStore.lastNotificationId(root.db, habit.id, dayKey, Reminders.SESSION)
+    root.sendHabit(root.habitArgs(habit, root.habitProgress(habit), notice, dayKey), habit.id, dayKey, "")
+    return true
+  }
+
   function check() {
     var nowMs = root.now()
     var due = Reminders.due(TaskStore.pendingReminders(root.db), nowMs)
     due.forEach(function(entry) { TaskStore.markNotified(root.db, entry.task.id, new Date(entry.fireAt).toISOString()) })
+    var today = root.dayKeyOf(nowMs)
+    var habitsDue = Reminders.habitsDue(HabitStore.remindersForDay(root.db, today), today, nowMs)
+    habitsDue.forEach(function(entry) { HabitStore.markNotified(root.db, entry.habit.id, today, entry.times) })
+    // A habit whose goal is met stays quiet; its times are handled all the same.
+    var habitNotices = habitsDue.filter(function(entry) { return !entry.habit.done })
     var missed = !root.started && due.length > 1
     root.started = true
     // Reminders off in the settings: marked as handled, so turning them back
     // on does not bring a pile of old ones, and nothing is shown or played.
     if (ListStore.pref(root.db, "reminders.on", true) === false) return
-    if (due.length > 0) root.chime()
+    if (due.length > 0 || habitNotices.length > 0) root.chime()
+    habitNotices.forEach(function(entry) {
+      var progress = root.habitProgress(entry.habit)
+      var last = HabitStore.lastNotificationId(root.db, entry.habit.id, today, Reminders.SESSION)
+      root.sendHabit(root.habitArgs(entry.habit, entry.latest + (progress !== "" ? " · " + progress : ""), last, today), entry.habit.id, today, entry.latest)
+    })
     if (!missed) {
       due.forEach(function(entry) { root.notice(entry, nowMs) })
       return

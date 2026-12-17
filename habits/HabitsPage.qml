@@ -89,9 +89,10 @@ FocusScope {
   }
 
   function goalText(habit) {
-    if (habit.mode === "once") return root.daysText(habit.days)
+    var reminders = habit.times && habit.times.length > 0 ? " · \u{F009C} " + Commons.I18n.formatNumber(habit.times.length) : ""
+    if (habit.mode === "once") return root.daysText(habit.days) + reminders
     var goal = Commons.I18n.formatNumber(habit.goal) + (habit.unit !== "" ? " " + habit.unit : "")
-    return goal + " · " + root.daysText(habit.days)
+    return goal + " · " + root.daysText(habit.days) + reminders
   }
 
   function openMenu(habit, anchor, px, py) {

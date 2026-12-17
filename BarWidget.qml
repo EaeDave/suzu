@@ -131,7 +131,13 @@ BarWidget {
   onSettingsChanged: injectPanel()
 
   // Here and not in the panel, so reminders fire with the panel never opened.
-  ReminderClock {}
+  ReminderClock { id: reminderClock }
+
+  // Something changed the tasks or habits from outside the panel (a
+  // notice's button): every bar's panel reloads, keeping what it shows.
+  function reload() {
+    if (panelLoader.item && panelLoader.item.reload) panelLoader.item.reload()
+  }
 
   WallClock {
     id: clock
@@ -162,6 +168,10 @@ BarWidget {
     function show(): void { root.open() }
     function hide(): void { root.close() }
     function toggle(): void { root.togglePanel() }
+    // A habit notice's button: one step on the notice's day.
+    function habitStep(id: int, day: string): void {
+      if (reminderClock.stepHabit(id, day)) root.broadcast("reload")
+    }
   }
 
   WidgetButton {

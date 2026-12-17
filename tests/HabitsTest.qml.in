@@ -131,6 +131,62 @@ ShellRoot {
     db.readTransaction(function(tx) { logs = tx.executeSql("SELECT COUNT(*) AS n FROM habit_logs WHERE habit_id = ?", [waterId]).rows.item(0).n })
     expect(HabitStore.habit(db, waterId) === null && logs === 0, "deleting removes the habit and its logs")
 
+    // Reminder times: spread evenly on 5-minute marks, both ends included.
+    var spread = HabitStore.spreadTimes("08:00", "22:00", 12)
+    expect(spread.length === 12 && spread[0] === "08:00" && spread[11] === "22:00", "twelve from 08:00 to 22:00, both ends: " + spread)
+    expect(spread.every(function(t, i) { return Number(t.slice(3)) % 5 === 0 && (i === 0 || t > spread[i - 1]) }), "on 5-minute marks, in order: " + spread)
+    expect(spread[1] === "09:15" && spread[6] === "15:40", "about every 76 minutes: " + spread)
+    expect(HabitStore.spreadTimes("09:00", "08:00", 1).join() === "09:00", "one time is the first alone")
+    var odd = HabitStore.spreadTimes("08:03", "22:00", 12)
+    expect(odd[0] === "08:03" && odd[11] === "22:00" && odd[1] === "09:20", "the ends stay as typed, the rest on 5-minute marks: " + odd)
+    expect(HabitStore.spreadTimes("08:00", "08:10", 5).join() === "08:00,08:05,08:10", "times that round together are kept once")
+    expectThrows(function() { HabitStore.spreadTimes("22:00", "08:00", 3) }, "not after", "the last time must come after the first")
+    expectThrows(function() { HabitStore.spreadTimes("08:00", "22:00", 25) }, "count", "at most 24")
+    expectThrows(function() { HabitStore.spreadTimes("08:00", "22:00", 1.5) }, "count", "a whole count")
+    expectThrows(function() { HabitStore.spreadTimes("8h", "22:00", 2) }, "HH:MM", "a time is HH:MM")
+
+    // A habit keeps its times, sorted and once each; they count from when set.
+    var timed = HabitStore.create(db, water({ title: "Com hora", times: ["12:00", "09:00", "12:00"] }), made, "2026-12-10T10:00:00.000Z")
+    expect(HabitStore.habit(db, timed).times.join() === "09:00,12:00", "times are sorted and kept once")
+    expect(HabitStore.habit(db, timed).timesSince === "2026-12-10T10:00:00.000Z", "times count from when the habit was made")
+    expectThrows(function() { HabitStore.create(db, water({ times: ["25:00"] }), made) }, "HH:MM", "a bad reminder time")
+    expectThrows(function() { HabitStore.create(db, water({ times: HabitStore.spreadTimes("00:00", "23:00", 24).concat(["23:55"]) }), made) }, "at most 24", "more than 24 times")
+    HabitStore.update(db, timed, water({ title: "Com hora 2", times: ["09:00", "12:00"] }), today, "2026-12-15T10:00:00.000Z")
+    expect(HabitStore.habit(db, timed).timesSince === "2026-12-10T10:00:00.000Z", "editing without touching the times keeps when they began")
+    HabitStore.update(db, timed, water({ title: "Com hora 2", times: ["09:00"] }), today, "2026-12-15T11:00:00.000Z")
+    expect(HabitStore.habit(db, timed).timesSince === "2026-12-15T11:00:00.000Z" && HabitStore.habit(db, timed).times.join() === "09:00", "changing the times restarts them")
+    HabitStore.update(db, timed, water({ title: "Com hora 2", times: ["09:00"], days: [1, 2] }), today, "2026-12-15T11:30:00.000Z")
+    expect(HabitStore.habit(db, timed).timesSince === "2026-12-15T11:30:00.000Z", "changing the days restarts them too (a day may now hold a time already past)")
+    HabitStore.update(db, timed, water({ title: "Com hora 2", times: ["09:00"] }), today, "2026-12-15T11:40:00.000Z")
+    HabitStore.setArchived(db, timed, true, "2026-12-15T11:50:00.000Z")
+    HabitStore.setArchived(db, timed, false, "2026-12-15T12:00:00.000Z")
+    expect(HabitStore.habit(db, timed).timesSince === "2026-12-15T12:00:00.000Z" && !HabitStore.habit(db, timed).archived, "restoring restarts the reminders: times past while archived stay quiet")
+
+    // What reminders a day has, which were sent, and the notice id kept.
+    var rem = HabitStore.remindersForDay(db, today).filter(function(r) { return r.habit.id === timed })[0]
+    expect(rem && rem.times.join() === "09:00" && rem.notified.length === 0, "a day lists the habit's times, none sent yet")
+    expect(HabitStore.remindersForDay(db, today).every(function(r) { return r.times.length > 0 }), "habits without times have no reminders")
+    HabitStore.markNotified(db, timed, today, ["09:00"])
+    HabitStore.markNotified(db, timed, today, ["09:00"])
+    expect(HabitStore.remindersForDay(db, today).filter(function(r) { return r.habit.id === timed })[0].notified.join() === "09:00", "a sent time is marked once")
+    expect(HabitStore.lastNotificationId(db, timed, today, "s1") === 0, "no notice id until Omarchy gives one")
+    HabitStore.setNotificationId(db, timed, today, "09:00", "77\n".trim(), "s1")
+    HabitStore.setNotificationId(db, timed, today, "09:00", "", "s1")
+    expect(HabitStore.lastNotificationId(db, timed, today, "s1") === 77, "the notice id is kept, an empty answer ignored")
+    expect(HabitStore.lastNotificationId(db, timed, today, "s2") === 0, "an id from another shell session is not used")
+    HabitStore.markNotified(db, timed, today, ["08:00"])
+    HabitStore.setNotificationId(db, timed, today, "", 78, "s1")
+    expect(HabitStore.lastNotificationId(db, timed, today, "s1") === 78, "an update's id goes on the latest reminder of the day")
+
+    // A step from the notice: today only, once habits done.
+    expect(HabitStore.step(db, timed, today).amount === 1, "a step adds one")
+    expect(HabitStore.step(db, gymId, today) === null, "a habit not on the day takes no step")
+    expect(HabitStore.step(db, gymId, "2026-12-16").done, "a once habit is done in one step")
+    HabitStore.remove(db, timed)
+    var leftovers = -1
+    db.readTransaction(function(tx) { leftovers = tx.executeSql("SELECT (SELECT COUNT(*) FROM habit_times WHERE habit_id = ?) + (SELECT COUNT(*) FROM habit_notified WHERE habit_id = ?) AS n", [timed, timed]).rows.item(0).n })
+    expect(leftovers === 0, "deleting removes its times and sent marks")
+
     // Tasks live on beside the habits.
     var taskId = TaskStore.create(db, "Pagar luz", today, false)
     expect(TaskStore.listDay(db, today, today).open.some(function(t) { return t.id === taskId }), "tasks still work in the same database")

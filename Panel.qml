@@ -224,6 +224,11 @@ Panel {
   // drops a menu or a name left open.
   signal reopened()
 
+  // A change from outside (a habit notice's button): reload what is shown.
+  function reload() {
+    root.taskRevision++
+  }
+
   // The same catch-up for the calendar's own clock, which is how today moves
   // after a sleep that crossed midnight. Its onDateChanged keeps a browsed
   // month, where refresh() would send it back to today.
