@@ -118,14 +118,14 @@ ShellRoot {
       section().press(rowOf("Beber água").habit)
     },
     function() {
-      expect(habitOn(root.waterId, root.day).amount === 1 && root.sounds.length === 0, "+ adds one step, quietly while not done")
+      expect(habitOn(root.waterId, root.day).amount === 1 && root.sounds.join() === "complete", "+ adds one step and plays the sound: " + root.sounds)
       section().press(rowOf("Beber água").habit)
     },
     function() {
       section().press(rowOf("Beber água").habit)
     },
     function() {
-      expect(habitOn(root.waterId, root.day).done && root.sounds.join() === "complete", "reaching the goal plays the complete sound once: " + root.sounds)
+      expect(habitOn(root.waterId, root.day).done && root.sounds.join() === "complete,complete,complete", "every step plays the sound, the last one too: " + root.sounds)
       expect(rows()[1].habit.title === "Beber água", "the done habit goes last")
       var row = rowOf("Beber água")
       expect(findChild(row, "habitTitle").color !== findChild(rowOf("Vitamina D"), "habitTitle").color, "a done habit fades")
@@ -139,6 +139,7 @@ ShellRoot {
     },
     function() {
       expect(!menu().visible && habitOn(root.waterId, root.day).amount === 2, "step back takes one off and closes the menu")
+      expect(root.sounds.join() === "complete,complete,complete,wont-do", "a step back plays Won't do's sound: " + root.sounds)
       var row = rowOf("Beber água")
       section().openMenu(row.habit, row, 10, 10)
       findChild(menu(), "habitSetAmount").triggered()
@@ -152,17 +153,31 @@ ShellRoot {
     },
     function() {
       expect(habitOn(root.waterId, root.day).amount === 2.5 && !menu().visible, "set amount stores it and closes the menu")
+      expect(root.sounds.length === 5 && root.sounds[4] === "complete", "setting a larger amount plays the complete sound: " + root.sounds)
+      var row = rowOf("Beber água")
+      section().openMenu(row.habit, row, 10, 10)
+      findChild(menu(), "habitSetAmount").triggered()
+    },
+    function() {
+      expect(section().applyAmount("1") && root.sounds.length === 6 && root.sounds[5] === "wont-do", "setting a smaller amount plays Won't do's sound: " + root.sounds)
+      HabitStore.setAmount(root.db, root.waterId, root.day, 2.5)
+      root.revision++
+    },
+    function() {
+      var row = rowOf("Beber água")
+      section().openMenu(row.habit, row, 10, 10)
+      expect(section().applyAmount("2.5") && root.sounds.length === 6, "setting the same amount is quiet: " + root.sounds)
       // A once habit: + marks it done, ✓ undoes it.
       section().press(rowOf("Vitamina D").habit)
     },
     function() {
-      expect(habitOn(root.vitaminId, root.day).done && root.sounds.join() === "complete,complete", "a once habit is done with one click")
+      expect(habitOn(root.vitaminId, root.day).done && root.sounds.length === 7 && root.sounds[6] === "complete", "a once habit is done with one click, with the sound: " + root.sounds)
       var check = findChild(rowOf("Vitamina D"), "habitButton")
       expectClickable(check, "its ✓ is clickable")
       section().press(rowOf("Vitamina D").habit)
     },
     function() {
-      expect(!habitOn(root.vitaminId, root.day).done, "clicking ✓ undoes a once habit")
+      expect(!habitOn(root.vitaminId, root.day).done && root.sounds.length === 8 && root.sounds[7] === "wont-do", "clicking ✓ undoes a once habit, with Won't do's sound: " + root.sounds)
       // A past day can be logged; a future one has no button.
       root.day = "2026-12-12"
     },

@@ -156,6 +156,7 @@ ShellRoot {
     TaskStore.create(db, "Escovar os dentes", day, false, "", "23:55", [0], null, "tooth", made)
     notes = tick(clock, day, "23:55")
     expect(notes.length === 1 && root.sent[0][1] === "-g" && root.sent[0][2] === Icons.glyph("tooth"), "a task's icon leads its notice: " + JSON.stringify(root.sent.map(function(a) { return a.slice(1, 3) })))
+    expect(root.sent[0].indexOf("--sticky") === -1, "a task reminder leaves on its own as before")
 
     // An overdue daily task checked late moves to a day already past: its
     // reminders there stay quiet.
@@ -172,14 +173,14 @@ ShellRoot {
     HabitStore.create(db, { title: "Academia", icon: "gym", mode: "once", days: [3], times: ["10:30"] }, hday, iso(hday, "08:00"))
     var habitNotes = habitTick(clock, hday, "10:30")
     var shell = Quickshell.env("FAKE_OMARCHY") + "/bin/omarchy-shell"
-    var expected = [Quickshell.env("FAKE_OMARCHY") + "/bin/omarchy-notification-send", "-p", "-g", Icons.glyph("water"), "-u", "normal", "--app-name", "Suzu",
+    var expected = [Quickshell.env("FAKE_OMARCHY") + "/bin/omarchy-notification-send", "-p", "--sticky", "-g", Icons.glyph("water"), "-u", "normal", "--app-name", "Suzu",
       "Beber água", "10:30 · 0/3 copos", "--action", "+1 copos", shell, "omarchy.clock", "habitStep", String(water), hday]
     expect(habitNotes.length === 1 && JSON.stringify(habitNotes[0]) === JSON.stringify(expected),
       "a habit warns at its time with progress and +1, not one made after its time nor one off its weekday: " + JSON.stringify(habitNotes))
     expect(root.chimes === 1, "a habit notice chimes: " + root.chimes)
     expect(habitTick(clock, hday, "10:30").length === 0 && habitTick(otherClock, hday, "10:30").length === 0, "a habit time warns once, across bars")
     habitNotes = habitTick(clock, hday, "13:40")
-    expect(habitNotes.length === 1 && habitNotes[0][9] === "13:30 · 0/3 copos", "times passed in sleep warn once, with the latest: " + JSON.stringify(habitNotes))
+    expect(habitNotes.length === 1 && habitNotes[0][10] === "13:30 · 0/3 copos", "times passed in sleep warn once, with the latest: " + JSON.stringify(habitNotes))
 
     // Goal met before its time: quiet, and still handled after an undo.
     var read = HabitStore.create(db, { title: "Ler", mode: "goal", goal: 2, unit: "", step: 1, days: everyDay, times: ["15:00"] }, hday, iso(hday, "08:00"))
@@ -205,25 +206,34 @@ ShellRoot {
     expect(clock.stepHabit(stepper, hday) && HabitStore.forDay(db, hday).filter(function(h) { return h.id === stepper })[0].amount === 1, "the button adds a step today")
     expect(root.sent.length === 1 && JSON.stringify(root.sent[0].slice(1, 5)) === JSON.stringify(["-p", "-r", "42", "-g"]), "the update replaces the last notice: " + JSON.stringify(root.sent))
     expect(root.sent[0][10] === "<b>Passo</b>" && root.sent[0][11] === "1/2 x" && root.sent[0].indexOf("--action") !== -1, "it shows the new progress and keeps the button: " + JSON.stringify(root.sent[0]))
+    expect(root.sent[0].indexOf("--sticky") === -1, "the update after a step is not sticky: it confirms and leaves")
     root.sent = []
     clock.stepHabit(stepper, hday)
     expect(root.sent.length === 1 && root.sent[0][11] === "2/2 x" && root.sent[0].indexOf("--action") === -1, "at the goal the button goes: " + JSON.stringify(root.sent[0]))
+    expect(root.totalStepSounds === 2, "each step from a notice plays the sound: " + root.totalStepSounds)
     root.sent = []
     var gym = HabitStore.habits(db, false).filter(function(h) { return h.title === "Academia" })[0]
-    expect(!clock.stepHabit(gym.id, hday) && root.sent.length === 0, "a habit not on the day takes no step")
+    expect(!clock.stepHabit(gym.id, hday) && root.sent.length === 0 && root.totalStepSounds === 2, "a habit not on the day takes no step and plays nothing")
 
     // After a shell restart the stored id may name another app's notice: the
     // update comes as a new notice instead.
     var restarted = HabitStore.create(db, { title: "Reiniciou", mode: "goal", goal: 3, unit: "", step: 1, days: everyDay }, hday, iso(hday, "08:00"))
     HabitStore.markNotified(db, restarted, hday, ["16:20"])
     HabitStore.setNotificationId(db, restarted, hday, "16:20", 7, "an-older-shell")
+    // Its sound at the settings' volume (the runner checks one at 0.50).
+    ListStore.setPref(db, "sound.volume", 50)
     clock.stepHabit(restarted, hday)
+    ListStore.setPref(db, "sound.volume", 100)
     expect(root.sent.length === 1 && root.sent[0].indexOf("-r") === -1, "an id from before a restart is not replaced: " + JSON.stringify(root.sent))
     root.sent = []
 
-    // A notice clicked after midnight counts for the day it was for.
+    // A notice clicked after midnight counts for the day it was for. Sounds
+    // off in the settings: the step is quiet.
     clock.now = function() { return root.at("2026-12-22", "00:10") }
+    ListStore.setPref(db, "sound.on", false)
     clock.stepHabit(restarted, hday)
+    ListStore.setPref(db, "sound.on", true)
+    expect(root.totalStepSounds === 3, "with sounds off a step plays nothing: " + root.totalStepSounds)
     var stepped = HabitStore.forDay(db, hday).filter(function(h) { return h.id === restarted })[0]
     expect(stepped.amount === 2 && HabitStore.forDay(db, "2026-12-22").filter(function(h) { return h.id === restarted })[0].amount === 0, "a step after midnight goes to the notice's day")
     root.sent = []
@@ -235,7 +245,7 @@ ShellRoot {
     clock.now = function() { return root.at(hday, "17:30") }
     clock.check()
     var swapped = root.sent.filter(function(a) { return a.indexOf("Troca aviso") !== -1 })
-    expect(swapped.length === 1 && JSON.stringify(swapped[0].slice(1, 4)) === JSON.stringify(["-p", "-r", "55"]), "the next reminder replaces the last notice: " + JSON.stringify(swapped))
+    expect(swapped.length === 1 && JSON.stringify(swapped[0].slice(1, 5)) === JSON.stringify(["-p", "-r", "55", "--sticky"]), "the next reminder replaces the last notice and waits too: " + JSON.stringify(swapped))
     root.sent = []
 
     root.waterId = water
@@ -257,7 +267,7 @@ ShellRoot {
     onTriggered: {
       root.expect(HabitStore.lastNotificationId(root.db, root.waterId, root.habitDay, Reminders.SESSION) > 100, "the notice's id is kept for replacing it: " + HabitStore.lastNotificationId(root.db, root.waterId, root.habitDay, Reminders.SESSION))
       root.expect(HabitStore.lastNotificationId(root.db, root.stepperId, root.habitDay, Reminders.SESSION) > 100, "an update keeps the id it got: " + HabitStore.lastNotificationId(root.db, root.stepperId, root.habitDay, Reminders.SESSION))
-      console.log("reminders-test: ok sent=" + root.totalSent + " chimes=" + root.totalChimes)
+      console.log("reminders-test: ok sent=" + root.totalSent + " chimes=" + root.totalChimes + " steps=" + root.totalStepSounds)
       Qt.quit()
     }
   }
@@ -265,6 +275,7 @@ ShellRoot {
   property int totalSent: 0
   property int chimes: 0
   property int totalChimes: 0
+  property int totalStepSounds: 0
 
   ReminderClock {
     id: clock
@@ -274,6 +285,7 @@ ShellRoot {
     player: Quickshell.env("FAKE_OMARCHY") + "/bin/fake-player"
     onSent: function(args) { root.record(args); root.totalSent++ }
     onChimed: { root.chimes++; root.totalChimes++ }
+    onStepSounded: root.totalStepSounds++
   }
 
   ReminderClock {

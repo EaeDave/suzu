@@ -68,8 +68,9 @@ run_case() {
   fi
   sent="$(sed -n 's/.*reminders-test: ok sent=\([0-9]*\).*/\1/p' <<<"$output")"
   chimes="$(sed -n 's/.*reminders-test: ok sent=[0-9]* chimes=\([0-9]*\).*/\1/p' <<<"$output")"
+  steps="$(sed -n 's/.*reminders-test: ok sent=[0-9]* chimes=[0-9]* steps=\([0-9]*\).*/\1/p' <<<"$output")"
   settle -c "$tmp/calls" "$sent"
-  [[ "$1" == off ]] && settle -l "$tmp/played" "$chimes"
+  if [[ "$1" == off ]]; then settle -l "$tmp/played" "$((chimes + steps))"; else settle -l "$tmp/played" "$steps"; fi
   return 0
 }
 
@@ -80,15 +81,21 @@ run_case off
 [[ "$(<"$tmp/sent.log")" == *$'\x1f2 missed reminders\x1f09:00  &lt;b&gt;x&lt;/b&gt; &amp; y\n09:30  -u\x1f'* ]] ||
   fail "the missed notice did not reach the notifier as headline and one body argument"
 # Each chime played the plugin's own sound once, a file that is there, at the
-# settings' volume: full, but one at 50.
-[[ "$(grep -cx -- "--volume [01]\.[0-9][0-9] $tmp/config/sounds/reminder.wav" "$tmp/played")" -eq "$chimes" && "$(wc -l <"$tmp/played")" -eq "$chimes" ]] ||
-  fail "the player ran $(wc -l <"$tmp/played") times, expected $chimes with the plugin's sound: $(sort -u "$tmp/played")"
-[[ "$(grep -c -- "--volume 0.50 " "$tmp/played")" -eq 1 ]] || fail "the volume setting did not reach the player: $(sort | uniq -c <"$tmp/played")"
+# settings' volume: full, but one at 50. Each step from a notice's button
+# played the complete sound.
+[[ "$(grep -cx -- "--volume [01]\.[0-9][0-9] $tmp/config/sounds/reminder.wav" "$tmp/played")" -eq "$chimes" ]] ||
+  fail "the reminder sound played $(grep -c reminder.wav "$tmp/played") times, expected $chimes: $(sort -u "$tmp/played")"
+[[ "$(grep -cx -- "--volume [01]\.[0-9][0-9] $tmp/config/sounds/complete.wav" "$tmp/played")" -eq "$steps" && "$(wc -l <"$tmp/played")" -eq "$((chimes + steps))" ]] ||
+  fail "the player ran $(wc -l <"$tmp/played") times, expected $chimes chimes and $steps steps: $(sort | uniq -c <"$tmp/played")"
+[[ "$(grep -c -- "--volume 0.50 .*reminder.wav" "$tmp/played")" -eq 1 ]] || fail "the reminders volume did not reach the player: $(sort | uniq -c <"$tmp/played")"
+[[ "$(grep -c -- "--volume 0.50 .*complete.wav" "$tmp/played")" -eq 1 ]] || fail "the sounds volume did not reach a step's sound: $(sort | uniq -c <"$tmp/played")"
 [[ -s "$tmp/config/sounds/reminder.wav" ]] || fail "the reminder sound is missing from the plugin"
 
-# Do Not Disturb: the notices still go (Omarchy hides them), the sound does not.
+# Do Not Disturb: the notices still go (Omarchy hides them), their sound does
+# not; a step clicked on a notice still answers with its sound.
 run_case on
 [[ "$(wc -c <"$tmp/calls")" -eq "$sent" ]] || fail "with Do Not Disturb the notifier ran $(wc -c <"$tmp/calls") times, expected $sent"
-[[ ! -s "$tmp/played" ]] || fail "the sound played with Do Not Disturb on"
+! grep -q reminder.wav "$tmp/played" || fail "the reminder sound played with Do Not Disturb on"
+[[ "$(wc -l <"$tmp/played")" -eq "$steps" ]] || fail "with Do Not Disturb the steps played $(wc -l <"$tmp/played") sounds, expected $steps"
 
 printf '%s\n' 'reminders-test: ok'
