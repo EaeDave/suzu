@@ -31,7 +31,7 @@ Column {
 
   signal edited()
   signal collapseRequested(bool collapsed)
-  signal editRequested(int habitId)
+  signal editRequested(string habitId)
   signal soundPlayed(string name)
 
   readonly property var habits: {

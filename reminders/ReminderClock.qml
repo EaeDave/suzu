@@ -115,7 +115,7 @@ Item {
 
     Process {
       id: reader
-      property int habitId: 0
+      property string habitId: ""
       property string day: ""
       property string time: ""
       running: true
@@ -148,7 +148,7 @@ Item {
   // Returns false when the habit is not on that day.
   function stepHabit(id, day) {
     var dayKey = /^\d{4}-\d{2}-\d{2}$/.test(String(day)) ? String(day) : root.dayKeyOf(root.now())
-    var before = HabitStore.forDay(root.db, dayKey).filter(function(h) { return h.id === Number(id) })[0]
+    var before = HabitStore.forDay(root.db, dayKey).filter(function(h) { return h.id === String(id) })[0]
     if (!before) return false
     // shortcut: a sticky notice is not told when the panel meets the goal, so
     // its button can be stale; clicking it then only shows the true progress

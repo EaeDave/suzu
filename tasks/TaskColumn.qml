@@ -111,7 +111,7 @@ Item {
   property Item editRow: null
   // An edited task moved out of the filtered list stays in view until the
   // edit ends (and a moment after, as a click away reloads late).
-  property int keepTaskId: 0
+  property string keepTaskId: ""
   // A click away saves the title at once but reloads the list a moment
   // later: reloading rebuilds the rows, and the row the click pressed would
   // lose its click.
@@ -119,7 +119,7 @@ Item {
     id: refreshLater
     interval: 400
     onTriggered: {
-      root.keepTaskId = 0
+      root.keepTaskId = ""
       root.ownChange = true
       root.edited()
     }

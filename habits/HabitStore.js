@@ -1,6 +1,7 @@
 .pragma library
 .import "../tasks/Repeat.js" as Repeat
 .import "../tasks/Icons.js" as Icons
+.import "../tasks/Ids.js" as Ids
 
 // Habits ("Beber água, 12 copos a day") and what was done on each day, in the
 // same database as the tasks (tasks/TaskStore.js opens it and holds the
@@ -21,9 +22,11 @@ var DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 var TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/
 
 function checkId(id) {
-  var value = Number(id)
-  if (!(value > 0) || Math.floor(value) !== value) throw new Error("habit id is " + JSON.stringify(id) + ", expected a positive integer")
-  return value
+  return Ids.check(id, "habit")
+}
+
+function stampOf(now) {
+  return now || new Date().toISOString()
 }
 
 function checkDay(day) {
@@ -118,15 +121,22 @@ function weekdayOf(day) {
 }
 
 function timesIn(tx, id) {
-  var result = tx.executeSql("SELECT time FROM habit_times WHERE habit_id = ? ORDER BY time", [id])
+  var result = tx.executeSql("SELECT time FROM habit_times WHERE habit_id = ? AND deleted_at IS NULL ORDER BY time", [id])
   var out = []
   for (var i = 0; i < result.rows.length; i++) out.push(result.rows.item(i).time)
   return out
 }
 
-function writeTimes(tx, id, times) {
-  tx.executeSql("DELETE FROM habit_times WHERE habit_id = ?", [id])
-  for (var i = 0; i < times.length; i++) tx.executeSql("INSERT INTO habit_times (habit_id, time) VALUES (?, ?)", [id, times[i]])
+// A time keeps the id "<habit id>:<time>", so dropping it marks the row and
+// adding it back brings the same row back.
+function writeTimes(tx, id, times, stamp) {
+  var marks = times.map(function() { return "?" }).join(", ")
+  tx.executeSql("UPDATE habit_times SET deleted_at = ?, updated_at = ? WHERE habit_id = ? AND deleted_at IS NULL" + (times.length > 0 ? " AND time NOT IN (" + marks + ")" : ""),
+    [stamp, stamp, id].concat(times))
+  for (var i = 0; i < times.length; i++)
+    tx.executeSql("INSERT INTO habit_times (id, habit_id, time, updated_at) VALUES (?, ?, ?, ?) "
+      + "ON CONFLICT (id) DO UPDATE SET deleted_at = NULL, updated_at = excluded.updated_at WHERE habit_times.deleted_at IS NOT NULL",
+      [id + ":" + times[i], id, times[i], stamp])
 }
 
 function rowOf(item) {
@@ -150,13 +160,13 @@ function rowOf(item) {
 function create(db, fields, today, now) {
   var row = clean(fields)
   var start = checkDay(today)
-  var moment = now || new Date().toISOString()
-  var id = 0
+  var moment = stampOf(now)
+  var id = Ids.newId()
   db.transaction(function(tx) {
     var position = Number(tx.executeSql("SELECT COALESCE(MAX(position), 0) + 1 AS p FROM habits").rows.item(0).p)
-    id = Number(tx.executeSql("INSERT INTO habits (title, icon, mode, goal, unit, step, days, position, created_day, created_at, times_since) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-      [row.title, row.icon || null, row.mode, row.goal, row.unit, row.step, row.days, position, start, moment, moment]).insertId)
-    writeTimes(tx, id, row.times)
+    tx.executeSql("INSERT INTO habits (id, title, icon, mode, goal, unit, step, days, position, created_day, created_at, times_since, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      [id, row.title, row.icon || null, row.mode, row.goal, row.unit, row.step, row.days, position, start, moment, moment, moment])
+    writeTimes(tx, id, row.times, moment)
   })
   return id
 }
@@ -168,15 +178,18 @@ function update(db, id, fields, today, now) {
   var key = checkId(id)
   var row = clean(fields)
   var from = checkDay(today)
+  var stamp = stampOf(now)
   db.transaction(function(tx) {
-    var before = tx.executeSql("SELECT days FROM habits WHERE id = ?", [key])
-    var daysChanged = before.rows.length > 0 && before.rows.item(0).days !== row.days
-    tx.executeSql("UPDATE habits SET title = ?, icon = ?, mode = ?, goal = ?, unit = ?, step = ?, days = ? WHERE id = ?",
-      [row.title, row.icon || null, row.mode, row.goal, row.unit, row.step, row.days, key])
-    tx.executeSql("UPDATE habit_logs SET goal = ? WHERE habit_id = ? AND day >= ?", [row.goal, key, from])
+    var before = tx.executeSql("SELECT days FROM habits WHERE id = ? AND deleted_at IS NULL", [key])
+    // Deleted meanwhile (on another computer, once synced): nothing to edit.
+    if (before.rows.length === 0) return
+    var daysChanged = before.rows.item(0).days !== row.days
+    tx.executeSql("UPDATE habits SET title = ?, icon = ?, mode = ?, goal = ?, unit = ?, step = ?, days = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL",
+      [row.title, row.icon || null, row.mode, row.goal, row.unit, row.step, row.days, stamp, key])
+    tx.executeSql("UPDATE habit_logs SET goal = ?, updated_at = ? WHERE habit_id = ? AND day >= ? AND deleted_at IS NULL", [row.goal, stamp, key, from])
     var timesChanged = timesIn(tx, key).join() !== row.times.join()
-    if (timesChanged) writeTimes(tx, key, row.times)
-    if (timesChanged || daysChanged) tx.executeSql("UPDATE habits SET times_since = ? WHERE id = ?", [now || new Date().toISOString(), key])
+    if (timesChanged) writeTimes(tx, key, row.times, stamp)
+    if (timesChanged || daysChanged) tx.executeSql("UPDATE habits SET times_since = ? WHERE id = ?", [stamp, key])
   })
 }
 
@@ -184,7 +197,7 @@ function update(db, id, fields, today, now) {
 function habits(db, archived) {
   var out = []
   db.readTransaction(function(tx) {
-    var result = tx.executeSql("SELECT * FROM habits WHERE archived_at IS " + (archived ? "NOT NULL" : "NULL") + " ORDER BY position, id")
+    var result = tx.executeSql("SELECT * FROM habits WHERE deleted_at IS NULL AND archived_at IS " + (archived ? "NOT NULL" : "NULL") + " ORDER BY position, rowid")
     for (var i = 0; i < result.rows.length; i++) {
       var row = rowOf(result.rows.item(i))
       row.times = timesIn(tx, row.id)
@@ -198,7 +211,7 @@ function habit(db, id) {
   var key = checkId(id)
   var found = null
   db.readTransaction(function(tx) {
-    var result = tx.executeSql("SELECT * FROM habits WHERE id = ?", [key])
+    var result = tx.executeSql("SELECT * FROM habits WHERE id = ? AND deleted_at IS NULL", [key])
     if (result.rows.length > 0) {
       found = rowOf(result.rows.item(0))
       found.times = timesIn(tx, key)
@@ -216,8 +229,8 @@ function forDay(db, day) {
   var out = []
   db.readTransaction(function(tx) {
     var result = tx.executeSql("SELECT h.*, l.amount AS log_amount, l.goal AS log_goal FROM habits h "
-      + "LEFT JOIN habit_logs l ON l.habit_id = h.id AND l.day = ? "
-      + "WHERE h.archived_at IS NULL AND h.created_day <= ? ORDER BY h.position, h.id", [key, key])
+      + "LEFT JOIN habit_logs l ON l.habit_id = h.id AND l.day = ? AND l.deleted_at IS NULL "
+      + "WHERE h.deleted_at IS NULL AND h.archived_at IS NULL AND h.created_day <= ? ORDER BY h.position, h.rowid", [key, key])
     for (var i = 0; i < result.rows.length; i++) {
       var item = result.rows.item(i)
       var row = rowOf(item)
@@ -233,32 +246,35 @@ function forDay(db, day) {
 }
 
 // Sets the amount done on `day`, never below 0. The first log of a day takes
-// the habit's goal as that day's goal. Returns the amount stored.
-function setAmount(db, id, day, amount) {
+// the habit's goal as that day's goal. Returns the amount stored. A day's log
+// has the id "<habit id>:<day>", so two computers write the same row.
+function setAmount(db, id, day, amount, now) {
   var key = checkId(id)
   var dayKey = checkDay(day)
   var value = Number(amount)
   if (!isFinite(value)) throw new Error("habit amount is " + JSON.stringify(amount) + ", expected a number")
   value = round(Math.max(0, value))
+  var stamp = stampOf(now)
   db.transaction(function(tx) {
-    var current = tx.executeSql("SELECT goal FROM habits WHERE id = ?", [key])
+    var current = tx.executeSql("SELECT goal FROM habits WHERE id = ? AND deleted_at IS NULL", [key])
     if (current.rows.length === 0) throw new Error("habit " + key + " does not exist")
     var goal = current.rows.item(0).goal
-    tx.executeSql("INSERT INTO habit_logs (habit_id, day, amount, goal) VALUES (?, ?, ?, ?) ON CONFLICT (habit_id, day) DO UPDATE SET amount = excluded.amount", [key, dayKey, value, goal])
+    tx.executeSql("INSERT INTO habit_logs (id, habit_id, day, amount, goal, updated_at) VALUES (?, ?, ?, ?, ?, ?) "
+      + "ON CONFLICT (id) DO UPDATE SET amount = excluded.amount, updated_at = excluded.updated_at", [key + ":" + dayKey, key, dayKey, value, goal, stamp])
   })
   return value
 }
 
 // Adds `delta` (the step, or minus it) to `day`'s amount.
-function add(db, id, day, delta) {
+function add(db, id, day, delta, now) {
   var key = checkId(id)
   var dayKey = checkDay(day)
   var amount = 0
   db.readTransaction(function(tx) {
-    var result = tx.executeSql("SELECT amount FROM habit_logs WHERE habit_id = ? AND day = ?", [key, dayKey])
+    var result = tx.executeSql("SELECT amount FROM habit_logs WHERE id = ? AND deleted_at IS NULL", [key + ":" + dayKey])
     if (result.rows.length > 0) amount = result.rows.item(0).amount
   })
-  return setAmount(db, key, dayKey, amount + Number(delta))
+  return setAmount(db, key, dayKey, amount + Number(delta), now)
 }
 
 // Archived habits leave the days and the reminders but keep their history.
@@ -266,21 +282,24 @@ function add(db, id, day, delta) {
 // quiet.
 function setArchived(db, id, archived, now) {
   var key = checkId(id)
-  var moment = now || new Date().toISOString()
+  var moment = stampOf(now)
   db.transaction(function(tx) {
-    if (archived) tx.executeSql("UPDATE habits SET archived_at = ? WHERE id = ?", [moment, key])
-    else tx.executeSql("UPDATE habits SET archived_at = NULL, times_since = ? WHERE id = ?", [moment, key])
+    if (archived) tx.executeSql("UPDATE habits SET archived_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL", [moment, moment, key])
+    else tx.executeSql("UPDATE habits SET archived_at = NULL, times_since = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL", [moment, moment, key])
   })
 }
 
-// Deleting takes the history and the reminders with it.
-function remove(db, id) {
+// Deleting takes the history and the reminders with it: the habit, its logs
+// and its times are marked, so the deletion can sync; which notices this
+// computer sent goes for good.
+function remove(db, id, now) {
   var key = checkId(id)
+  var stamp = stampOf(now)
   db.transaction(function(tx) {
-    tx.executeSql("DELETE FROM habit_logs WHERE habit_id = ?", [key])
-    tx.executeSql("DELETE FROM habit_times WHERE habit_id = ?", [key])
+    tx.executeSql("UPDATE habit_logs SET deleted_at = ?, updated_at = ? WHERE habit_id = ? AND deleted_at IS NULL", [stamp, stamp, key])
+    tx.executeSql("UPDATE habit_times SET deleted_at = ?, updated_at = ? WHERE habit_id = ? AND deleted_at IS NULL", [stamp, stamp, key])
     tx.executeSql("DELETE FROM habit_notified WHERE habit_id = ?", [key])
-    tx.executeSql("DELETE FROM habits WHERE id = ?", [key])
+    tx.executeSql("UPDATE habits SET deleted_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL", [stamp, stamp, key])
   })
 }
 
@@ -350,8 +369,9 @@ function weekAndStreak(db, today) {
   var end = checkDay(today)
   var out = {}
   db.readTransaction(function(tx) {
-    var habitRows = tx.executeSql("SELECT * FROM habits WHERE archived_at IS NULL")
-    var logs = tx.executeSql("SELECT l.habit_id, l.day, l.amount, l.goal FROM habit_logs l JOIN habits h ON h.id = l.habit_id WHERE h.archived_at IS NULL AND l.day <= ?", [end])
+    var habitRows = tx.executeSql("SELECT * FROM habits WHERE archived_at IS NULL AND deleted_at IS NULL")
+    var logs = tx.executeSql("SELECT l.habit_id, l.day, l.amount, l.goal FROM habit_logs l JOIN habits h ON h.id = l.habit_id "
+      + "WHERE h.archived_at IS NULL AND h.deleted_at IS NULL AND l.deleted_at IS NULL AND l.day <= ?", [end])
     var byHabit = {}
     for (var i = 0; i < logs.rows.length; i++) {
       var log = logs.rows.item(i)
@@ -386,9 +406,10 @@ function weekAndStreak(db, today) {
 // One step on `day` (a "once" habit: done). Returns the habit as forDay gives
 // it afterwards, or null when it does not fall on that day.
 function step(db, id, day) {
-  var habitOfDay = forDay(db, day).filter(function(h) { return h.id === Number(id) })[0]
+  var key = String(id)
+  var habitOfDay = forDay(db, day).filter(function(h) { return h.id === key })[0]
   if (!habitOfDay) return null
   if (habitOfDay.mode === "once") setAmount(db, habitOfDay.id, day, 1)
   else add(db, habitOfDay.id, day, habitOfDay.step)
-  return forDay(db, day).filter(function(h) { return h.id === Number(id) })[0]
+  return forDay(db, day).filter(function(h) { return h.id === key })[0]
 }

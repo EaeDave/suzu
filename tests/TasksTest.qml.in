@@ -145,8 +145,25 @@ ShellRoot {
     db.transaction(function(tx) { tx.executeSql("UPDATE tasks SET icon = 'retired' WHERE id = ?", [brush]) })
     expect(TaskStore.find(db, brush).icon === "", "an unknown stored key reads as no icon")
 
-    TaskStore.remove(db, low)
-    expectThrows(function() { TaskStore.remove(db, "abc") }, "positive integer", "bad id")
+    // Deleting marks the task, so the deletion can sync; it leaves every read.
+    TaskStore.remove(db, low, "2026-12-15T09:00:00.000Z")
+    var mark = null
+    db.readTransaction(function(tx) { mark = tx.executeSql("SELECT deleted_at, updated_at FROM tasks WHERE id = ?", [low]).rows.item(0) })
+    expect(mark.deleted_at === "2026-12-15T09:00:00.000Z" && mark.updated_at === mark.deleted_at, "a deleted task stays as a stamped mark")
+    expectThrows(function() { TaskStore.find(db, low) }, "does not exist", "a deleted task is not found")
+    expect(TaskStore.listDay(db, today, today).open.concat(TaskStore.listDay(db, today, today).done).every(function(t) { return t.id !== low }), "a deleted task leaves the day")
+    expectThrows(function() { TaskStore.remove(db, "abc") }, "expected a UUID", "bad id")
+    // Every write stamps the task; the reminder bookkeeping does not.
+    var stamped = TaskStore.create(db, "Carimbo", today, false, "", "09:00", [0], null, "", "2026-12-15T08:00:00.000Z")
+    var stampOf = function(id) { var s = ""; db.readTransaction(function(tx) { s = tx.executeSql("SELECT updated_at FROM tasks WHERE id = ?", [id]).rows.item(0).updated_at }); return s }
+    expect(stampOf(stamped) === "2026-12-15T08:00:00.000Z", "a new task is stamped when made")
+    TaskStore.markNotified(db, stamped, "2026-12-15T09:00:00.000Z")
+    expect(stampOf(stamped) === "2026-12-15T08:00:00.000Z", "a sent reminder is not a change")
+    TaskStore.update(db, stamped, { title: "Carimbo 2" }, "2026-12-15T10:00:00.000Z")
+    expect(stampOf(stamped) === "2026-12-15T10:00:00.000Z", "an edit stamps it")
+    TaskStore.setDone(db, stamped, true, "2026-12-15T11:00:00.000Z")
+    expect(stampOf(stamped) === "2026-12-15T11:00:00.000Z", "checking stamps it")
+    TaskStore.remove(db, stamped)
 
     // A late task checked late: on its due day, or now (the default).
     var checkedAt = "2026-12-15T15:00:00.000Z"

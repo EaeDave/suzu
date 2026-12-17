@@ -41,9 +41,9 @@ Item {
   readonly property bool editing: nameField.activeFocus || deleteConfirm.opened
   readonly property color dimmed: Qt.darker(foreground, 1.5)
 
-  // Adding a list, or renaming the one with this id (0 for none).
+  // Adding a list, or renaming the one with this id ("" for none).
   property bool adding: false
-  property int renaming: 0
+  property string renaming: ""
   property string fieldError: ""
   // The list the menu or the delete confirmation is about.
   property var menuList: null
@@ -68,7 +68,7 @@ Item {
 
   function startAdd() {
     root.closeMenu()
-    root.renaming = 0
+    root.renaming = ""
     root.fieldError = ""
     root.expandRequested(true)
     root.adding = true
@@ -108,7 +108,7 @@ Item {
 
   function stopName() {
     root.adding = false
-    root.renaming = 0
+    root.renaming = ""
     root.fieldError = ""
     nameField.text = ""
     nameField.focus = false
@@ -159,7 +159,7 @@ Item {
     root.closeMenu()
     if (!nameField.activeFocus) {
       root.adding = false
-      root.renaming = 0
+      root.renaming = ""
     }
   }
 
@@ -412,7 +412,7 @@ Item {
     TextField {
       id: nameField
       objectName: "listNameField"
-      visible: root.expanded && (root.adding || root.renaming !== 0)
+      visible: root.expanded && (root.adding || root.renaming !== "")
       width: parent.width
       maximumLength: ListStore.MAX_NAME
       placeholderText: strings.t("newList")

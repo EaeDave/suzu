@@ -58,7 +58,7 @@ ShellRoot {
     expect(ListStore.lists(db)[2].name === "CASA E FAMÍLIA", "a list can change its own name's case")
 
     // Tasks in lists, and the filter on a day and on the month's dots.
-    expectThrows(function() { TaskStore.create(db, "x", today, false, "", "", [], 999) }, "does not exist", "a task in a missing list")
+    expectThrows(function() { TaskStore.create(db, "x", today, false, "", "", [], "00000000-0000-4000-8000-000000000000") }, "does not exist", "a task in a missing list")
     var card = TaskStore.create(db, "Pagar fatura", today, true, "monthly:15", "10:00", [0], bills)
     TaskStore.create(db, "Pagar internet", today, false, "", "", [], bills)
     TaskStore.create(db, "Revisar PR", today, true, "", "", [], work)
@@ -98,12 +98,24 @@ ShellRoot {
     expect(TaskStore.find(db, card).listId === work, "editing changes the list")
     TaskStore.update(db, card, { listId: null })
     expect(TaskStore.find(db, card).listId === null, "and can clear it")
-    expectThrows(function() { TaskStore.update(db, card, { listId: 999 }) }, "does not exist", "editing into a missing list")
+    expectThrows(function() { TaskStore.update(db, card, { listId: "00000000-0000-4000-8000-000000000000" }) }, "does not exist", "editing into a missing list")
 
-    // Deleting a list keeps its tasks, in no list.
-    ListStore.remove(db, bills)
+    // Deleting a list keeps its tasks, in no list; the list stays as a mark
+    // so the deletion can sync, and its name is free again.
+    ListStore.remove(db, bills, "2026-12-15T09:00:00.000Z")
     expect(ListStore.lists(db).length === 2, "the list goes")
-    expect(TaskStore.listDay(db, today, today, TaskStore.NO_LIST).open.filter(function(t) { return t.title === "Pagar internet" }).length === 1, "its tasks stay, in no list")
+    var freed = TaskStore.listDay(db, today, today, TaskStore.NO_LIST).open.filter(function(t) { return t.title === "Pagar internet" })
+    expect(freed.length === 1, "its tasks stay, in no list")
+    var marks = null
+    db.readTransaction(function(tx) {
+      marks = { list: tx.executeSql("SELECT deleted_at FROM lists WHERE id = ?", [bills]).rows.item(0).deleted_at,
+        task: tx.executeSql("SELECT updated_at FROM tasks WHERE id = ?", [freed[0].id]).rows.item(0).updated_at }
+    })
+    expect(marks.list === "2026-12-15T09:00:00.000Z" && marks.task === "2026-12-15T09:00:00.000Z", "the list is marked and its freed tasks stamped: " + JSON.stringify(marks))
+    expectThrows(function() { TaskStore.update(db, freed[0].id, { listId: bills }) }, "does not exist", "a deleted list takes no task")
+    var again = ListStore.create(db, "Contas a pagar")
+    expect(again !== bills && ListStore.lists(db).length === 3, "a deleted list's name can be used again")
+    ListStore.remove(db, again)
 
     // Preferences survive a reopen.
     expect(ListStore.pref(db, "lists.filter", null) === null, "an unset preference reads its fallback")

@@ -260,8 +260,8 @@ ShellRoot {
     idCheck.start()
   }
 
-  property int waterId: 0
-  property int stepperId: 0
+  property string waterId: ""
+  property string stepperId: ""
   property string habitDay: ""
 
   // Each habit notice keeps the id Omarchy printed, once its process ends: a

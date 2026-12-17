@@ -16,11 +16,11 @@ ShellRoot {
 
   property bool failed: false
   property int revisionBefore: 0
-  property int bills: 0
-  property int work: 0
-  property int movedId: 0
+  property string bills: ""
+  property string work: ""
+  property string movedId: ""
   property int waitTicks: 0
-  property int lateId: 0
+  property string lateId: ""
   property var sounds: []
 
   function fail(message) {
