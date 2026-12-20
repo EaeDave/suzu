@@ -1,0 +1,120 @@
+package xyz.eaedave.suzu.widget
+
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import androidx.glance.GlanceId
+import androidx.glance.action.ActionParameters
+import androidx.glance.appwidget.action.ActionCallback
+import androidx.glance.appwidget.state.updateAppWidgetState
+import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import xyz.eaedave.suzu.data.Db
+import xyz.eaedave.suzu.data.StoreError
+import xyz.eaedave.suzu.sync.SyncWork
+
+/** How the widget opens the edit sheet (edit/EditActivity.kt). */
+object EditContract {
+  const val ACTIVITY = "xyz.eaedave.suzu.edit.EditActivity"
+  /** Edit this task. */
+  const val EXTRA_TASK_ID = "xyz.eaedave.suzu.edit.TASK_ID"
+  /** New task on this day, "yyyy-MM-dd". */
+  const val EXTRA_DAY = "xyz.eaedave.suzu.edit.DAY"
+  /** New task in this list (the widget's filter); absent is no list. */
+  const val EXTRA_LIST_ID = "xyz.eaedave.suzu.edit.LIST_ID"
+  /** With EXTRA_TASK_ID: an overdue task was checked; ask "due date or today", then setDone. */
+  const val EXTRA_COMPLETE_OVERDUE = "xyz.eaedave.suzu.edit.COMPLETE_OVERDUE"
+
+  fun editTask(context: Context, taskId: String, completeOverdue: Boolean = false): Intent =
+    Intent().setComponent(ComponentName(context, ACTIVITY))
+      .putExtra(EXTRA_TASK_ID, taskId)
+      .apply { if (completeOverdue) putExtra(EXTRA_COMPLETE_OVERDUE, true) }
+
+  fun newTask(context: Context, day: LocalDate, listId: String?): Intent =
+    Intent().setComponent(ComponentName(context, ACTIVITY))
+      .putExtra(EXTRA_DAY, day.toString())
+      .apply { if (listId != null) putExtra(EXTRA_LIST_ID, listId) }
+}
+
+/** Action parameters: what a tap does and on what. */
+object Params {
+  val OP = ActionParameters.Key<String>("op")
+  val ARG = ActionParameters.Key<String>("arg")
+}
+
+/** Taps that change only this widget's state: day, month, list filter, picker, folds. */
+class StateAction : ActionCallback {
+  companion object {
+    const val DAY = "day"
+    const val TODAY = "today"
+    const val MONTH = "month"
+    const val PICKER = "picker"
+    const val LIST = "list"
+    const val COMPLETED = "completed"
+    const val HABITS = "habits"
+  }
+
+  override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+    val arg = parameters[Params.ARG]
+    val today = LocalDate.now()
+    updateAppWidgetState(context, glanceId) { p ->
+      when (parameters[Params.OP]) {
+        DAY -> WidgetState.selectDay(p, LocalDate.parse(arg), today)
+        TODAY -> WidgetState.goToToday(p)
+        MONTH -> WidgetState.moveMonth(p, arg!!.toLong(), today)
+        PICKER -> WidgetState.togglePicker(p)
+        LIST -> WidgetState.chooseList(p, arg)
+        COMPLETED -> WidgetState.toggle(p, WidgetKeys.COMPLETED_OPEN)
+        HABITS -> WidgetState.toggle(p, WidgetKeys.HABITS_CLOSED)
+      }
+    }
+    SuzuWidget().update(context, glanceId)
+    withContext(Dispatchers.IO) { SyncWork.pull(context) }
+  }
+}
+
+/** Taps that write: a task checked or unchecked, a habit's step. The store starts the sync. */
+class WriteAction : ActionCallback {
+  companion object {
+    const val DONE = "done"
+    const val UNDONE = "undone"
+    /** A habit's + or ✓; ARG is "id day". */
+    const val HABIT = "habit"
+
+    /**
+     * ARG for DONE/UNDONE is "id day", HABIT "id day done", as the widget drew
+     * them: a second tap before the redraw, or a sync meanwhile, finds another
+     * state and does nothing, so it never skips a repeat or hits a gone row.
+     */
+    fun write(db: Db, op: String?, arg: String) {
+      val parts = arg.split(" ")
+      try {
+        when (op) {
+          DONE, UNDONE -> {
+            val done = op == DONE
+            val task = runCatching { db.tasks.find(parts[0]) }.getOrNull() ?: return
+            if (task.day != parts.getOrNull(1) || task.done == done) return
+            db.tasks.setDone(task.id, done)
+          }
+          HABIT -> {
+            val (id, day) = parts
+            val habit = db.habits.forDay(day).firstOrNull { it.id == id } ?: return
+            if (habit.done.toString() != parts.getOrNull(2)) return
+            // + adds a step; a done "once" habit's ✓ takes it back (HabitSection.qml press).
+            if (habit.mode == "once") db.habits.setAmount(id, day, if (habit.done) 0.0 else 1.0)
+            else if (!habit.done) db.habits.add(id, day, habit.step)
+          }
+        }
+      } catch (e: StoreError) {
+        // Changed elsewhere between the check and the write: the redraw shows what is there.
+      }
+    }
+  }
+
+  override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+    val arg = parameters[Params.ARG]!!
+    withContext(Dispatchers.IO) { write(Db.get(context), parameters[Params.OP], arg) }
+    SuzuWidget.refresh(context)
+  }
+}

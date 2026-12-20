@@ -1,0 +1,370 @@
+package xyz.eaedave.suzu.settings
+
+import android.Manifest
+import android.appwidget.AppWidgetManager
+import android.content.ActivityNotFoundException
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.graphics.Color as AndroidColor
+import android.os.Build
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.text.BasicText
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import java.time.Duration
+import java.time.Instant
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import xyz.eaedave.suzu.R
+import xyz.eaedave.suzu.sync.Sync
+import xyz.eaedave.suzu.sync.SyncClient
+import xyz.eaedave.suzu.sync.SyncEvents
+import xyz.eaedave.suzu.sync.SyncSettings
+import xyz.eaedave.suzu.sync.SyncWork
+import xyz.eaedave.suzu.ui.Glyphs
+import xyz.eaedave.suzu.ui.Spacing
+import xyz.eaedave.suzu.ui.SuzuColors
+import xyz.eaedave.suzu.ui.SuzuText
+import xyz.eaedave.suzu.widget.SuzuWidgetReceiver
+
+/** The app's only screen: the server to sync with, its status, the permissions and the widget. */
+class SettingsActivity : ComponentActivity() {
+  override fun onCreate(savedInstanceState: Bundle?) {
+    super.onCreate(savedInstanceState)
+    enableEdgeToEdge(SystemBarStyle.dark(AndroidColor.TRANSPARENT), SystemBarStyle.dark(AndroidColor.TRANSPARENT))
+    // Debug builds can show the Xiaomi rows on any phone, for screenshots.
+    val debuggable = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+    val forceXiaomi = debuggable && intent.getBooleanExtra("xiaomi", false)
+    setContent { SettingsScreen(forceXiaomi) }
+  }
+}
+
+private fun Context.open(vararg intents: Intent) {
+  for (intent in intents) {
+    try {
+      startActivity(intent)
+      return
+    } catch (_: ActivityNotFoundException) {
+    } catch (_: SecurityException) {
+    }
+  }
+}
+
+@Composable
+private fun SettingsScreen(forceXiaomi: Boolean) {
+  val context = LocalContext.current
+  val focus = LocalFocusManager.current
+  val scope = rememberCoroutineScope()
+  val busy by SyncEvents.busy.collectAsState()
+  val runs by SyncEvents.runs.collectAsState()
+  var settings by remember { mutableStateOf<SyncSettings?>(null) }
+  var url by remember { mutableStateOf("") }
+  var token by remember { mutableStateOf("") }
+  var fieldError by remember { mutableStateOf<Int?>(null) }
+  var permissions by remember { mutableStateOf(Permissions.read(context, forceXiaomi)) }
+  var lockHelp by remember { mutableStateOf(false) }
+  var widgetHelp by remember { mutableStateOf(false) }
+  var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+
+  LaunchedEffect(runs) {
+    val loaded = withContext(Dispatchers.IO) { Sync.client(context).settings() }
+    if (settings == null) {
+      url = loaded.url
+      token = loaded.token
+    }
+    settings = loaded
+  }
+  // "2 min ago" keeps counting.
+  LaunchedEffect(Unit) {
+    while (true) {
+      delay(30_000)
+      now = System.currentTimeMillis()
+    }
+  }
+  LifecycleResumeEffect(Unit) {
+    permissions = Permissions.read(context, forceXiaomi)
+    now = System.currentTimeMillis()
+    scope.launch(Dispatchers.IO) { SyncWork.pull(context) }
+    onPauseOrDispose {}
+  }
+  val notificationRequest = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+    if (!granted) context.open(Permissions.notificationsIntent(context))
+    permissions = Permissions.read(context, forceXiaomi)
+  }
+
+  fun connect() {
+    focus.clearFocus()
+    fieldError = when {
+      SyncClient.cleanUrl(url) == "" -> R.string.sync_bad_url
+      token.isBlank() -> R.string.sync_need_token
+      else -> null
+    }
+    if (fieldError != null) return
+    scope.launch(Dispatchers.IO) { Sync.connect(context, url, token) }
+  }
+
+  Column(
+    Modifier
+      .fillMaxSize()
+      .background(SuzuColors.background)
+      .windowInsetsPadding(WindowInsets.safeDrawing)
+      .verticalScroll(rememberScrollState())
+      .padding(horizontal = Spacing.page),
+  ) {
+    Spacer(Modifier.height(36.dp))
+    BasicText(stringResource(R.string.settings_title), style = SuzuText.title)
+    Spacer(Modifier.height(10.dp))
+    BasicText(stringResource(R.string.settings_tagline), style = SuzuText.small)
+
+    Spacer(Modifier.height(36.dp))
+    BasicText(stringResource(R.string.section_server), style = SuzuText.section)
+    Spacer(Modifier.height(Spacing.m))
+    Field(
+      value = url,
+      onChange = { url = it; fieldError = null },
+      modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Server address" },
+      hint = stringResource(R.string.server_hint),
+      keyboard = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
+    )
+    Spacer(Modifier.height(10.dp))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+      Field(
+        value = token,
+        onChange = { token = it; fieldError = null },
+        modifier = Modifier.weight(1f).semantics { contentDescription = "Token" },
+        label = stringResource(R.string.token_label),
+        secret = true,
+        keyboard = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+        onDone = { connect() },
+      )
+      Spacer(Modifier.width(10.dp))
+      Box(
+        Modifier
+          .width(104.dp)
+          .height(Spacing.field)
+          .background(SuzuColors.foreground)
+          .clickable { connect() },
+        contentAlignment = Alignment.Center,
+      ) {
+        BasicText(stringResource(R.string.connect), style = SuzuText.body.copy(color = SuzuColors.background, fontWeight = FontWeight.Bold))
+      }
+    }
+    Spacer(Modifier.height(Spacing.m))
+    StatusLine(settings, busy, fieldError, now)
+
+    Divider()
+    Row(verticalAlignment = Alignment.CenterVertically) {
+      BasicText(stringResource(R.string.section_permissions), style = SuzuText.section, modifier = Modifier.weight(1f))
+      BasicText(stringResource(R.string.permissions_count, permissions.granted, permissions.total), style = SuzuText.section)
+    }
+    Spacer(Modifier.height(Spacing.l))
+    PermissionRow(R.string.perm_notifications, permissions.notifications) {
+      // Android 12 has no runtime prompt: notifications are switched in the app's settings.
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) notificationRequest.launch(Manifest.permission.POST_NOTIFICATIONS)
+      else context.open(Permissions.notificationsIntent(context))
+    }
+    PermissionRow(R.string.perm_alarms, permissions.exactAlarms) { context.open(Permissions.exactAlarmsIntent(context)) }
+    PermissionRow(R.string.perm_battery, permissions.battery) { context.open(Permissions.batteryIntent(context)) }
+    if (permissions.xiaomi) {
+      PermissionRow(R.string.perm_autostart, permissions.autostart == true) {
+        context.open(*Permissions.autostartIntents(context).toTypedArray())
+      }
+      Row(Modifier.height(44.dp), verticalAlignment = Alignment.CenterVertically) {
+        Glyph(Glyphs.INFO, SuzuColors.light)
+        BasicText(stringResource(R.string.perm_lock), style = SuzuText.body.copy(color = SuzuColors.light), modifier = Modifier.weight(1f))
+        SmallButton(R.string.perm_how, SuzuColors.border, SuzuColors.light) { lockHelp = !lockHelp }
+      }
+      if (lockHelp) BasicText(stringResource(R.string.lock_how), style = SuzuText.small.copy(color = SuzuColors.light), modifier = Modifier.padding(start = 28.dp, bottom = Spacing.s))
+      BasicText(stringResource(R.string.xiaomi_note), style = SuzuText.note)
+    }
+
+    Divider()
+    BasicText(stringResource(R.string.section_widget), style = SuzuText.section)
+    Spacer(Modifier.height(Spacing.l))
+    Box(
+      Modifier
+        .fillMaxWidth()
+        .height(44.dp)
+        .border(1.dp, SuzuColors.border)
+        .clickable {
+          val manager = AppWidgetManager.getInstance(context)
+          val pinned = manager.isRequestPinAppWidgetSupported &&
+            manager.requestPinAppWidget(ComponentName(context, SuzuWidgetReceiver::class.java), null, null)
+          widgetHelp = !pinned
+        },
+      contentAlignment = Alignment.Center,
+    ) {
+      BasicText(stringResource(R.string.add_widget), style = SuzuText.body)
+    }
+    if (widgetHelp) {
+      Spacer(Modifier.height(Spacing.s))
+      BasicText(stringResource(R.string.add_widget_manual), style = SuzuText.small)
+    }
+    Spacer(Modifier.height(Spacing.xl))
+  }
+}
+
+@Composable
+private fun Field(
+  value: String,
+  onChange: (String) -> Unit,
+  modifier: Modifier,
+  keyboard: KeyboardOptions,
+  hint: String = "",
+  label: String = "",
+  secret: Boolean = false,
+  onDone: () -> Unit = {},
+) {
+  BasicTextField(
+    value = value,
+    onValueChange = onChange,
+    modifier = modifier,
+    singleLine = true,
+    textStyle = SuzuText.body.copy(color = if (secret) SuzuColors.light else SuzuColors.foreground),
+    cursorBrush = SolidColor(SuzuColors.foreground),
+    keyboardOptions = keyboard,
+    keyboardActions = KeyboardActions(onDone = { onDone() }),
+    visualTransformation = if (secret) PasswordVisualTransformation('•') else androidx.compose.ui.text.input.VisualTransformation.None,
+    decorationBox = { inner ->
+      Row(
+        Modifier
+          .height(Spacing.field)
+          .border(1.dp, SuzuColors.border)
+          .padding(horizontal = Spacing.m),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        if (label != "") {
+          BasicText(label, style = SuzuText.body.copy(color = SuzuColors.light))
+          Spacer(Modifier.width(Spacing.m))
+        }
+        Box(Modifier.weight(1f)) {
+          if (value == "" && hint != "") BasicText(hint, style = SuzuText.body.copy(color = SuzuColors.muted))
+          inner()
+        }
+      }
+    },
+  )
+}
+
+@Composable
+private fun StatusLine(settings: SyncSettings?, busy: Boolean, fieldError: Int?, now: Long) {
+  val (color, text) = when {
+    fieldError != null -> SuzuColors.red to stringResource(fieldError)
+    settings == null || !settings.on -> SuzuColors.muted to stringResource(R.string.sync_not_connected)
+    busy -> SuzuColors.muted to stringResource(R.string.sync_syncing)
+    settings.error == "token" -> SuzuColors.red to stringResource(R.string.sync_error_token)
+    settings.error == "offline" -> SuzuColors.red to stringResource(R.string.sync_error_offline)
+    settings.error != "" -> SuzuColors.red to stringResource(R.string.sync_error_server)
+    settings.lastAt == "" -> SuzuColors.muted to stringResource(R.string.sync_syncing)
+    else -> SuzuColors.green to stringResource(R.string.sync_synced, agoText(settings.lastAt, now))
+  }
+  Row(Modifier.fillMaxWidth().padding(start = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+    Box(Modifier.size(7.dp).background(color, CircleShape))
+    Spacer(Modifier.width(Spacing.s))
+    BasicText(text, style = SuzuText.body.copy(color = if (color == SuzuColors.red) SuzuColors.red else SuzuColors.light), modifier = Modifier.weight(1f))
+    if (settings?.on == true) {
+      BasicText(stringResource(if (settings.push != null) R.string.push_on else R.string.push_off), style = SuzuText.small)
+    }
+  }
+}
+
+@Composable
+private fun agoText(lastAt: String, now: Long): String {
+  val minutes = runCatching { Duration.between(Instant.parse(lastAt), Instant.ofEpochMilli(now)).toMinutes() }.getOrDefault(0)
+  return when {
+    minutes < 1 -> stringResource(R.string.sync_just_now)
+    minutes < 60 -> stringResource(R.string.sync_minutes_ago, minutes.toInt())
+    else -> stringResource(R.string.sync_hours_ago, (minutes / 60).toInt())
+  }
+}
+
+@Composable
+private fun Divider() {
+  Spacer(Modifier.height(36.dp))
+  Box(Modifier.fillMaxWidth().height(1.dp).background(SuzuColors.divider))
+  Spacer(Modifier.height(36.dp))
+}
+
+@Composable
+private fun Glyph(glyph: String, color: Color) {
+  BasicText(glyph, style = SuzuText.icon.copy(color = color), modifier = Modifier.width(28.dp))
+}
+
+@Composable
+private fun PermissionRow(label: Int, granted: Boolean, onOpen: () -> Unit) {
+  Row(
+    Modifier.fillMaxWidth().height(44.dp).then(if (granted) Modifier else Modifier.clickable(onClick = onOpen)),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Glyph(if (granted) Glyphs.CHECK else Glyphs.ALERT, if (granted) SuzuColors.green else SuzuColors.red)
+    BasicText(stringResource(label), style = SuzuText.body, modifier = Modifier.weight(1f))
+    if (granted) BasicText(stringResource(R.string.perm_on), style = SuzuText.small)
+    else SmallButton(R.string.perm_open, SuzuColors.red, SuzuColors.red, onOpen)
+  }
+}
+
+@Composable
+private fun SmallButton(text: Int, border: Color, color: Color, onClick: () -> Unit) {
+  Box(
+    Modifier.width(64.dp).height(28.dp).border(1.dp, border).clickable(onClick = onClick),
+    contentAlignment = Alignment.Center,
+  ) {
+    BasicText(stringResource(text), style = TextStyle(fontFamily = SuzuText.small.fontFamily, fontSize = SuzuText.small.fontSize, color = color, textAlign = TextAlign.Center))
+  }
+}
