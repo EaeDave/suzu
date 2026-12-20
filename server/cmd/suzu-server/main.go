@@ -16,6 +16,7 @@ import (
 	"github.com/EaeDave/suzu/server/internal/config"
 	"github.com/EaeDave/suzu/server/internal/httpapi"
 	"github.com/EaeDave/suzu/server/internal/postgres"
+	"github.com/EaeDave/suzu/server/internal/push"
 )
 
 // shutdownGrace is how long requests in flight get to finish on stop.
@@ -45,14 +46,30 @@ func run(ctx context.Context, log *slog.Logger) error {
 		return err
 	}
 
+	opts := httpapi.Options{Token: cfg.Token, Log: log}
+	if f := cfg.Firebase; f != nil {
+		client, err := push.Client(f.ServiceAccount)
+		if err != nil {
+			return err
+		}
+		opts.Push = push.New(client, push.Endpoint(f.ProjectID), store, log)
+		opts.PushClient = &httpapi.PushClient{ProjectID: f.ProjectID, AppID: f.AppID, APIKey: f.APIKey, SenderID: f.SenderID}
+		log.Info("push on", "project", f.ProjectID)
+	} else {
+		log.Info("push off: no FIREBASE_* variables")
+	}
+	handler := httpapi.New(store, opts)
+
 	server := &http.Server{
 		Addr:              cfg.Addr,
-		Handler:           httpapi.New(store, cfg.Token, log),
+		Handler:           handler,
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       30 * time.Second,
-		WriteTimeout:      30 * time.Second,
-		IdleTimeout:       2 * time.Minute,
+		// GET /sync/wait moves its own deadline past this.
+		WriteTimeout: 30 * time.Second,
+		IdleTimeout:  2 * time.Minute,
 	}
+	server.RegisterOnShutdown(handler.Close)
 	served := make(chan error, 1)
 	go func() {
 		log.Info("suzu-server listening", "addr", cfg.Addr)
