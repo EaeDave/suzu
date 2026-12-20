@@ -11,6 +11,8 @@
 
 A calendar with tasks and reminders for the [Omarchy](https://omarchy.org) bar, in the spirit of TickTick. Suzu takes the place of Omarchy's clock: the bar still shows the time, and a click opens the calendar with the selected day's tasks next to it.
 
+Two extras are optional and Suzu works fully without them: a [sync server](#sync-optional) of your own, and an [Android widget](#android-widget-optional) that shows the same calendar and tasks on your phone's home screen.
+
 ## Install
 
 ```sh
@@ -68,7 +70,7 @@ Out of the box everything stays on your computer and needs no setup. If you run 
 
 The line beside the cloud then shows when it last synced, or what went wrong (token refused, server unreachable). Once connected, the address and token hide behind the ✎, which brings them back to change them.
 
-Suzu syncs a few seconds after any change, when the panel opens, and every 5 minutes. Without a connection it keeps working as before and sends the changes when the server is back. When two computers change the same thing, the most recent change wins. Each computer warns for its own reminders.
+Suzu sends a change a few seconds after you make it, and the server tells every other computer (and phone) right away, so they update within seconds. It also syncs when the panel opens and every 5 minutes, in case a notice was missed. Without a connection it keeps working as before and sends the changes when the server is back. When two devices change the same thing, the most recent change wins. Each device warns for its own reminders.
 
 ### Run your own server
 
@@ -81,7 +83,37 @@ export POSTGRES_PASSWORD="$(openssl rand -hex 24)"
 docker compose up -d
 ```
 
-It listens on port 3000 over plain HTTP: put it behind HTTPS (a reverse proxy, Coolify, Caddy…) before pointing Suzu at it. Keep both values somewhere safe; the token is the only key to your data.
+It listens on port 3000 over plain HTTP: put it behind HTTPS (a reverse proxy, Coolify, Caddy…) before pointing Suzu at it. Keep both values somewhere safe; the token is the only key to your data. The reverse proxy must let a request stay open for about 30 seconds: that is how computers hear about changes at once.
+
+## Android widget (optional)
+
+An Android app (Android 12 or newer) that is only a home-screen widget: one widget filling a page, with the same calendar, dots, list filter, habits and the selected day's tasks as the panel, in Suzu's colors. You tick tasks, add habit steps, pick a day or a list right on the widget; tapping a task or **Add task** opens a small sheet over the home screen to create or edit it (time, reminders, repeat, list, star, icon, Won't do, Delete). Reminders ring on the phone too, even with the screen off.
+
+It needs a [sync server](#run-your-own-server): the phone and your computers share data through it. Nothing else in Suzu changes if you skip it.
+
+1. Download `suzu-<version>.apk` from the [releases](https://github.com/EaeDave/suzu/releases) and install it (allow installs from your browser or file manager when Android asks).
+2. Open **Suzu**, type your server's address and token, then **Connect**.
+3. Turn on what the permissions list asks for: notifications, alarms at the exact minute, and battery without restrictions.
+4. **Add the widget to the home screen** and stretch it to a whole page.
+
+**Instant updates (optional).** Without more setup the phone sends its changes at once and fetches the others when you use the widget or open the app, and every 15 minutes. For changes from your computers to reach the phone within seconds, give your server a [Firebase](https://firebase.google.com) project of your own (free) for Google's push service; nothing from your tasks goes through it, only a "something changed" signal:
+
+1. In the [Firebase console](https://console.firebase.google.com), create a project (Google Analytics is not needed).
+2. Add an **Android app** to it with the package name `xyz.eaedave.suzu`. You can skip the download and SDK steps.
+3. Under *Project settings → General → Your apps*, note the app's **App ID**, the **Web API key** (or the API key shown in its `google-services.json`) and, under *Cloud Messaging*, the **Sender ID**.
+4. Under *Project settings → Service accounts*, **Generate new private key**: a JSON file. It is a secret, like the server token.
+5. Give the server these four variables (all of them, or none) and restart it:
+
+| Variable | Value |
+| --- | --- |
+| `FIREBASE_SERVICE_ACCOUNT` | the whole content of the JSON key |
+| `FIREBASE_APP_ID` | the App ID, `1:…:android:…` |
+| `FIREBASE_API_KEY` | the API key |
+| `FIREBASE_SENDER_ID` | the Sender ID (the project number) |
+
+With `docker compose`, export them before `docker compose up -d`, e.g. `export FIREBASE_SERVICE_ACCOUNT="$(cat key.json)"`. The server logs `push on` when they are right. The phone picks them up the next time you tap **Connect**; the line under it then reads *push on*.
+
+**Phones that stop apps in the background.** Xiaomi (HyperOS, MIUI), Samsung, OnePlus and others kill background apps by default, which delays updates and reminders. On a Xiaomi phone the app lists two more steps: allow **Autostart**, and lock Suzu in the recent apps (drag it down until the padlock shows). For other brands see [dontkillmyapp.com](https://dontkillmyapp.com).
 
 ## Sounds
 
@@ -96,7 +128,7 @@ The mark is 鈴 (*suzu*, "bell"), outlined from [Noto Sans CJK JP](https://githu
 
 ## Data
 
-Tasks, lists and habits live in a local SQLite database at `~/.local/share/quickshell/QML/OfflineStorage/Databases/`, which the panel always uses. Without [sync](#sync-optional) nothing backs it up, so copy that folder if you reinstall your system. With sync on, the server holds a copy; the sync settings, including the token, stay in that local database.
+Tasks, lists and habits live in a local SQLite database at `~/.local/share/quickshell/QML/OfflineStorage/Databases/`, which the panel always uses. Without [sync](#sync-optional) nothing backs it up, so copy that folder if you reinstall your system. With sync on, the server holds a copy; the sync settings, including the token, stay in that local database. The Android app keeps its own copy on the phone, with the token stored encrypted.
 
 ## Development
 
@@ -113,3 +145,11 @@ omarchy plugin validate .
 for t in tests/*-test.sh; do "$t"; done
 server/test/run.sh
 ```
+
+The Android app lives in [`android/`](android/) (Kotlin, Jetpack Glance for the widget, Room). Java comes from [mise](https://mise.jdx.dev) (`android/mise.toml`) and the Android SDK from the [Android CLI](https://developer.android.com/tools/agents/android-cli) (`android sdk install platforms/android-36 build-tools/36.0.0 platform-tools`). Its tests run against a real server and Postgres in Docker:
+
+```sh
+android/test/run.sh test lint assembleDebug
+```
+
+The debug APK lands in `android/app/build/outputs/apk/debug/`. A release build is signed with the key described by a properties file (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`) at `$SUZU_KEYSTORE` or `android/keystore.properties`, both kept out of the repository, and works with any Suzu server: the Firebase settings come from the server, so one APK serves everyone.
