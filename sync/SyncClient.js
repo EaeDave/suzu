@@ -27,7 +27,10 @@ var TABLES = {
 // Rows per request: well under the server's 1000 and its 5 MB.
 var BATCH = 200
 
-var shared = { busy: false, busySince: 0, revision: 0, lastOk: 0, lastAt: "", error: "", failures: 0, lastAttempt: 0 }
+// wait is the shell's one open GET /sync/wait (Sync.qml), not opened again
+// before waitAfter.
+var shared = { busy: false, busySince: 0, revision: 0, lastOk: 0, lastAt: "", error: "", failures: 0, lastAttempt: 0,
+  wait: null, waitFailures: 0, waitAfter: 0 }
 
 // The sync choices kept in prefs: on or off, the server's address and token,
 // and the server the stamps in sync_state belong to.

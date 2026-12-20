@@ -3,11 +3,12 @@ import "../tasks/TaskStore.js" as TaskStore
 import "SyncClient.js" as SyncClient
 
 // Runs the sync with the Suzu server, with the panel open or closed: a few
-// seconds after anything changes here, when the panel opens (syncNow), and
-// every 5 minutes to bring what other computers changed. Off by default; the
-// settings turn it on. A failed sync waits longer each time (SyncClient
-// backoff). A bar per monitor each runs one; SyncClient lets one sync at a
-// time and the rest only show its result.
+// seconds after anything changes here, when the panel opens (syncNow), as
+// soon as the server says another device changed something (a GET /sync/wait
+// held open), and every 5 minutes in case that wait is not possible. Off by
+// default; the settings turn it on. A failed sync waits longer each time
+// (SyncClient backoff). A bar per monitor each runs one; SyncClient lets one
+// sync and one wait run at a time and the rest only show its result.
 Item {
   id: root
 
@@ -18,6 +19,12 @@ Item {
   property int pullEvery: 300000
   // Give up on a request that hangs (Cloudflare holds a dead origin for long).
   property int requestTimeout: 20000
+  // Hold the wait for changes from elsewhere; tests turn it off.
+  property bool listen: true
+  // The server answers a wait within 25 s; past this it is lost.
+  property int waitTimeout: 40000
+  // After a 404 to the wait, ask again this much later.
+  property int waitRetry: 600000
 
   // "off", "syncing", "ok" or "error"; error is SyncClient.errorOf's word.
   property string status: "off"
@@ -80,6 +87,64 @@ Item {
       shared.lastAt = new Date(shared.lastOk).toISOString()
     }
     root.refreshStatus()
+    root.listenNow()
+  }
+
+  // Opens the shell's wait for changes from elsewhere unless one is open, a
+  // sync is out (its rev is about to move), or it failed or found no wait
+  // (404) recently.
+  function listenNow() {
+    var shared = SyncClient.shared
+    if (!root.listen || shared.wait || shared.busy || root.now() < shared.waitAfter) return false
+    var settings = SyncClient.settings(root.db)
+    if (!settings.on || settings.url === "" || settings.token === "") return false
+    var wait = { owner: root, url: settings.url, token: settings.token, done: false, xhr: new XMLHttpRequest(), watchdog: null }
+    shared.wait = wait
+    wait.watchdog = timeoutTimer.createObject(root, { interval: root.waitTimeout })
+    wait.watchdog.triggered.connect(function() { root.endWait(wait, 0) })
+    wait.xhr.onreadystatechange = function() {
+      if (wait.xhr.readyState === XMLHttpRequest.DONE) root.endWait(wait, wait.xhr.status)
+    }
+    wait.xhr.open("GET", settings.url + "/sync/wait?rev=" + settings.rev)
+    wait.xhr.setRequestHeader("Authorization", "Bearer " + settings.token)
+    wait.xhr.send()
+    return true
+  }
+
+  // Ends `wait` with its HTTP status: 0 when no answer came, -1 when dropped
+  // here (sync off, another server, the bar gone).
+  function endWait(wait, status) {
+    if (wait.done) return
+    wait.done = true
+    var shared = SyncClient.shared
+    if (shared.wait === wait) shared.wait = null
+    wait.watchdog.destroy()
+    if (wait.xhr.readyState !== XMLHttpRequest.DONE) wait.xhr.abort()
+    if (status < 0) return
+    // An older server, or a proxy mid-redeploy: the 5-minute pull stays and
+    // the wait is tried again later.
+    if (status === 404) {
+      shared.waitAfter = root.now() + root.waitRetry
+      return
+    }
+    if (status !== 200 && status !== 204) {
+      shared.waitFailures++
+      shared.waitAfter = root.now() + SyncClient.backoff(shared.waitFailures)
+      return
+    }
+    shared.waitFailures = 0
+    var rev = -1
+    try { rev = Number(JSON.parse(wait.xhr.responseText).rev) } catch (e) {}
+    // A rev this computer already has came from its own sync: wait again.
+    if (status === 204 || rev === SyncClient.settings(root.db).rev) return root.listenNow()
+    // The sync's finish() opens the next wait. A sync held back by its
+    // backoff holds the wait too, or the wait would answer at once again.
+    if (!root.syncNow(false) && !shared.busy) shared.waitAfter = shared.lastAttempt + SyncClient.backoff(shared.failures)
+  }
+
+  Component.onDestruction: {
+    var wait = SyncClient.shared.wait
+    if (wait && wait.owner === root) root.endWait(wait, -1)
   }
 
   // One request: what is still to send and the cursor; then again while the
@@ -139,9 +204,12 @@ Item {
     repeat: true
     onTriggered: {
       var settings = root.refreshStatus()
+      var wait = SyncClient.shared.wait
+      if (wait && wait.owner === root && (!settings.on || settings.url !== wait.url || settings.token !== wait.token)) root.endWait(wait, -1)
       if (!settings.on || SyncClient.shared.busy) return
       var pullDue = root.now() - SyncClient.shared.lastOk >= root.pullEvery
       if (pullDue || SyncClient.dirtyCount(root.db) > 0) root.syncNow(false)
+      else root.listenNow()
     }
   }
 }

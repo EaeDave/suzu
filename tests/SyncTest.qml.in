@@ -9,14 +9,18 @@ import "file://@ROOT@/sync"
 // Two computers (two databases) syncing through the real server (server/,
 // started by sync-test.sh on @URL@): off sends nothing, what one makes the
 // other gets, edits and deletions travel, the most recent change wins on
-// both, and a bad token or a dead server shows as an error.
+// both, and a bad token or a dead server shows as an error. Last, a computer
+// holding the wait gets another's change at once, and stops waiting when sync
+// is off or the server has no wait.
 ShellRoot {
   id: root
 
   readonly property var dbA: TaskStore.open("suzu-sync-test-a")
   readonly property var dbB: TaskStore.open("suzu-sync-test-b")
   readonly property var dbC: TaskStore.open("suzu-sync-test-c")
+  readonly property var dbD: TaskStore.open("suzu-sync-test-d")
   property var ids: ({})
+  property double until: 0
   property int stepIndex: 0
   property int requestsA: 0
   property var lastBody: null
@@ -42,14 +46,30 @@ ShellRoot {
     try { return TaskStore.find(db, id) } catch (e) { return null }
   }
 
+  // Runs a step again until `condition` holds, failing after 5 s.
+  function retryUntil(condition, message) {
+    if (root.until === 0) root.until = Date.now() + 5000
+    if (condition) {
+      root.until = 0
+      return true
+    }
+    if (Date.now() > root.until) fail(message)
+    root.stepIndex--
+    return false
+  }
+
   Sync {
     id: syncA
     db: root.dbA
     checkEvery: 600000
+    listen: false
     onRequested: function(body) { root.requestsA++; root.lastBody = body; root.sentA += body.changes.length }
   }
-  Sync { id: syncB; db: root.dbB; checkEvery: 600000; now: function() { return Date.parse("2026-12-17T20:00:00.000Z") } }
-  Sync { id: syncC; db: root.dbC; checkEvery: 600000; requestTimeout: 3000 }
+  Sync { id: syncB; db: root.dbB; checkEvery: 600000; listen: false; now: function() { return Date.parse("2026-12-17T20:00:00.000Z") } }
+  Sync { id: syncC; db: root.dbC; checkEvery: 600000; listen: false; requestTimeout: 3000 }
+  // The computer that holds the wait; its pull is far off, so only the wait
+  // brings another's change in time.
+  Sync { id: syncD; db: root.dbD; checkEvery: 200 }
 
   readonly property var steps: [
     function() {
@@ -203,6 +223,44 @@ ShellRoot {
       syncC.db = real
       SyncClient.setOn(root.dbC, false)
       expect(!syncC.syncNow(true) && syncC.status === "off", "turned off, nothing is sent")
+      SyncClient.connect(root.dbD, "@URL@", "@TOKEN@")
+      syncD.syncNow(true)
+    },
+    "wait",
+    function() {
+      if (!root.retryUntil(SyncClient.shared.wait !== null, "after its sync the computer waits for changes")) return
+      expect(SyncClient.shared.wait.owner === syncD, "the computer with listen on holds the wait")
+      syncA.listen = true
+      expect(!syncA.listenNow(), "a second bar opens no second wait")
+      syncA.listen = false
+      SyncClient.setOn(root.dbC, true)
+      root.ids.live = TaskStore.create(root.dbC, "Feita no celular", "2026-12-23", false)
+      syncC.syncNow(true)
+    },
+    function() {
+      root.retryUntil(root.taskOf(root.dbD, root.ids.live) !== null, "another computer's change arrives through the wait, without the 5-minute pull")
+    },
+    function() {
+      if (!root.retryUntil(SyncClient.shared.wait !== null && !SyncClient.shared.busy, "the wait opens again after the sync")) return
+      SyncClient.setOn(root.dbD, false)
+    },
+    function() {
+      if (!root.retryUntil(SyncClient.shared.wait === null, "sync off drops the wait")) return
+      // A server without the wait (an older one, or a proxy mid-redeploy)
+      // answers 404: the wait is asked again 10 minutes later, the pull stays.
+      SyncClient.connect(root.dbD, "@URL@/old", "@TOKEN@")
+    },
+    function() {
+      if (!root.retryUntil(SyncClient.shared.wait === null && SyncClient.shared.waitAfter > Date.now() + 590000 && SyncClient.shared.waitFailures === 0,
+        "a 404 to the wait holds it for 10 minutes: " + (SyncClient.shared.waitAfter - Date.now()))) return
+      root.ids.waitAfter = SyncClient.shared.waitAfter
+      // 11 minutes later the wait is asked again (and answers 404 again).
+      syncD.now = function() { return Date.now() + 660000 }
+    },
+    function() {
+      if (!root.retryUntil(SyncClient.shared.waitAfter > root.ids.waitAfter + 60000 && SyncClient.shared.wait === null,
+        "after the 10 minutes the wait is tried again")) return
+      SyncClient.setOn(root.dbD, false)
       console.log("sync-test: ok")
       Qt.quit()
     }
