@@ -1,0 +1,108 @@
+<resources>
+    <string name="app_name">Suzu</string>
+    <string name="widget_description">Calendar and the day\'s tasks and habits</string>
+
+    <!-- The widget's strings follow i18n/en.json. -->
+    <string name="widget_add_task">Add task</string>
+    <string name="widget_overdue">Overdue</string>
+    <string name="widget_today">Today</string>
+    <string name="widget_completed">Completed</string>
+    <string name="widget_habits">Habits</string>
+    <string name="widget_lists">Lists</string>
+    <string name="widget_all_tasks">All tasks</string>
+    <string name="widget_nothing_today">Nothing for today</string>
+    <string name="widget_nothing_day">Nothing on this day</string>
+    <string name="widget_due_on">due %1$s</string>
+    <string name="widget_done_on">done %1$s</string>
+    <string name="widget_task_done">Complete %1$s</string>
+    <string name="widget_task_reopen">Reopen %1$s</string>
+    <string name="widget_habit_add">Add to %1$s</string>
+    <string name="widget_habit_done">%1$s done</string>
+
+    <!-- The edit sheet's strings follow i18n/en.json. -->
+    <string name="edit_title_hint">Add task</string>
+    <string name="edit_time">Time</string>
+    <string name="edit_time_hint">HH:MM</string>
+    <string name="edit_reminder">Reminder</string>
+    <string name="edit_repeat">Repeat</string>
+    <string name="edit_list">List</string>
+    <string name="edit_important">Important</string>
+    <string name="edit_icon">Icon</string>
+    <string name="edit_none">None</string>
+    <string name="edit_no_list">No list</string>
+    <string name="edit_on">on</string>
+    <string name="edit_off">off</string>
+    <string name="repeat_daily">Daily</string>
+    <string name="repeat_weekdays">Weekdays</string>
+    <string name="repeat_weekly">Weekly</string>
+    <string name="repeat_monthly">Monthly</string>
+    <string name="repeat_yearly">Yearly</string>
+    <string name="remind_at_time">At time</string>
+    <string name="remind_minutes">%1$d min before</string>
+    <string name="remind_hour">1 hour before</string>
+    <string name="remind_day">1 day before</string>
+    <string name="remind_short_minutes">%1$dm</string>
+    <string name="remind_short_hour">1h</string>
+    <string name="remind_short_day">1d</string>
+    <string name="edit_wont_do">Won\'t do</string>
+    <string name="edit_reopen">Reopen</string>
+    <string name="edit_delete">Delete</string>
+    <string name="edit_cancel">Cancel</string>
+    <string name="edit_save">Save</string>
+    <string name="delete_confirm">Delete \"%1$s\"?</string>
+    <string name="delete_repeating">It repeats. Every date goes.</string>
+    <string name="done_when">When did you do \"%1$s\"?</string>
+    <string name="done_was_due">It was due %1$s.</string>
+    <string name="done_on_due">On %1$s</string>
+    <string name="done_today">Today</string>
+
+    <!-- Reminder notices follow i18n/en.json (remind*). -->
+    <string name="reminders_channel">Reminders</string>
+    <string name="remind_tomorrow_day">Tomorrow</string>
+    <string name="remind_in">in %1$d min</string>
+    <string name="remind_in_hour">in 1 hour</string>
+    <plurals name="remind_missed">
+        <item quantity="one">%1$d missed reminder</item>
+        <item quantity="other">%1$d missed reminders</item>
+    </plurals>
+    <string name="remind_done">Done</string>
+
+    <string name="settings_title">鈴 Suzu</string>
+    <string name="settings_tagline">Widget on the home screen, synced with your server</string>
+
+    <string name="section_server">SERVER</string>
+    <string name="server_hint">https://suzu.example.com</string>
+    <string name="token_label">Token</string>
+    <string name="connect">Connect</string>
+    <!-- The sync strings follow i18n/en.json (sync*). -->
+    <string name="sync_synced">Synced · %1$s</string>
+    <string name="sync_syncing">Syncing…</string>
+    <string name="sync_just_now">just now</string>
+    <string name="sync_minutes_ago">%1$d min ago</string>
+    <string name="sync_hours_ago">%1$d h ago</string>
+    <string name="sync_error_token">Token refused</string>
+    <string name="sync_error_offline">Server unreachable</string>
+    <string name="sync_error_server">Server error</string>
+    <string name="sync_bad_url">Use an http(s) address</string>
+    <string name="sync_need_token">Paste the token</string>
+    <string name="sync_not_connected">Not connected</string>
+    <string name="push_on">push on</string>
+    <string name="push_off">push off</string>
+
+    <string name="section_permissions">PERMISSIONS</string>
+    <string name="permissions_count">%1$d/%2$d</string>
+    <string name="perm_notifications">Notifications</string>
+    <string name="perm_alarms">Alarms at the exact minute</string>
+    <string name="perm_battery">Battery: no restrictions</string>
+    <string name="perm_autostart">Autostart (Xiaomi)</string>
+    <string name="perm_lock">Lock Suzu in recent apps</string>
+    <string name="perm_on">on</string>
+    <string name="perm_open">Open</string>
+    <string name="perm_how">How</string>
+    <string name="lock_how">Open recent apps, long-press the Suzu card and tap the lock.</string>
+    <string name="xiaomi_note">Xiaomi stops apps in the background unless these are set.</string>
+
+    <string name="section_widget">WIDGET</string>
+    <string name="add_widget">+  Add the widget to the home screen</string>
+    <string name="add_widget_manual">Long-press the home screen, then Widgets, then Suzu.</string>
+</resources>
