@@ -56,7 +56,11 @@ func (s *Store) Ping(ctx context.Context) error { return s.pool.Ping(ctx) }
 // Migrate creates what is missing; it runs on every start. The tables are the
 // ones the first server (Node) made, so its data carries over.
 func (s *Store) Migrate(ctx context.Context) error {
-	statements := []string{"CREATE SEQUENCE IF NOT EXISTS suzu_rev"}
+	statements := []string{
+		"CREATE SEQUENCE IF NOT EXISTS suzu_rev",
+		// The phones push reaches; the server's own, never synced.
+		"CREATE TABLE IF NOT EXISTS devices (token TEXT PRIMARY KEY, updated_at TIMESTAMPTZ NOT NULL DEFAULT now())",
+	}
 	for _, t := range syncing.Tables() {
 		defs := make([]string, 0, len(t.Columns)+1)
 		for _, c := range t.Columns {
@@ -153,7 +157,7 @@ func (s *Store) Sync(ctx context.Context, req syncing.Request) (resp syncing.Res
 	if err = s.addWinners(ctx, tx, refused, &page); err != nil {
 		return syncing.Response{}, err
 	}
-	resp = syncing.Response{Rev: page.last, More: page.more, Changes: page.changes}
+	resp = syncing.Response{Rev: page.last, More: page.more, Changes: page.changes, Wrote: len(written) > 0}
 	if !page.more {
 		latest, err := currentRev(ctx, tx)
 		if err != nil {
@@ -167,11 +171,46 @@ func (s *Store) Sync(ctx context.Context, req syncing.Request) (resp syncing.Res
 	return resp, nil
 }
 
+// Rev is the last rev handed out, 0 before the first. A sync still running
+// may hold it uncommitted; a sync started after this waits for that one.
+func (s *Store) Rev(ctx context.Context) (int64, error) { return currentRev(ctx, s.pool) }
+
+// AddDevice keeps a phone's push token (again: it refreshes the date).
+func (s *Store) AddDevice(ctx context.Context, token string) error {
+	if _, err := s.pool.Exec(ctx, "INSERT INTO devices (token) VALUES ($1) ON CONFLICT (token) DO UPDATE SET updated_at = now()", token); err != nil {
+		return fmt.Errorf("add device: %w", err)
+	}
+	return nil
+}
+
+// RemoveDevice forgets a push token; an unknown one is no error.
+func (s *Store) RemoveDevice(ctx context.Context, token string) error {
+	if _, err := s.pool.Exec(ctx, "DELETE FROM devices WHERE token = $1", token); err != nil {
+		return fmt.Errorf("remove device: %w", err)
+	}
+	return nil
+}
+
+// Devices lists every push token.
+func (s *Store) Devices(ctx context.Context) ([]string, error) {
+	rows, err := s.pool.Query(ctx, "SELECT token FROM devices")
+	if err != nil {
+		return nil, fmt.Errorf("list devices: %w", err)
+	}
+	tokens, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return nil, fmt.Errorf("list devices: %w", err)
+	}
+	return tokens, nil
+}
+
 // currentRev is the last rev handed out, 0 before the first.
-func currentRev(ctx context.Context, tx pgx.Tx) (int64, error) {
+func currentRev(ctx context.Context, q interface {
+	QueryRow(context.Context, string, ...any) pgx.Row
+}) (int64, error) {
 	var last int64
 	var called bool
-	if err := tx.QueryRow(ctx, "SELECT last_value, is_called FROM suzu_rev").Scan(&last, &called); err != nil {
+	if err := q.QueryRow(ctx, "SELECT last_value, is_called FROM suzu_rev").Scan(&last, &called); err != nil {
 		return 0, fmt.Errorf("read rev: %w", err)
 	}
 	if !called {

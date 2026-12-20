@@ -29,4 +29,42 @@ func TestFromEnv(t *testing.T) {
 			t.Errorf("%s: got %v, want an error naming %s", c.name, err, c.fragment)
 		}
 	}
+	if cfg.Firebase != nil {
+		t.Fatalf("no FIREBASE_* variables must leave push off, got %+v", cfg.Firebase)
+	}
+}
+
+func TestFirebaseFromEnv(t *testing.T) {
+	full := func() map[string]string {
+		return map[string]string{
+			"DATABASE_URL": "postgres://x", "SUZU_TOKEN": "t",
+			"FIREBASE_SERVICE_ACCOUNT": `{"type":"service_account","project_id":"suzu-1","private_key":"secret-key"}`,
+			"FIREBASE_APP_ID":          "1:2:android:3", "FIREBASE_API_KEY": "AIza", "FIREBASE_SENDER_ID": "2",
+		}
+	}
+	cfg, err := FromEnv(env(full()))
+	if err != nil || cfg.Firebase == nil {
+		t.Fatalf("all variables set: got %+v, %v", cfg.Firebase, err)
+	}
+	if f := cfg.Firebase; f.ProjectID != "suzu-1" || f.AppID != "1:2:android:3" || f.APIKey != "AIza" || f.SenderID != "2" || !strings.Contains(string(f.ServiceAccount), "secret-key") {
+		t.Fatalf("got %+v", f)
+	}
+
+	partial := full()
+	delete(partial, "FIREBASE_API_KEY")
+	delete(partial, "FIREBASE_SENDER_ID")
+	if _, err := FromEnv(env(partial)); err == nil || !strings.Contains(err.Error(), "FIREBASE_API_KEY, FIREBASE_SENDER_ID") {
+		t.Errorf("a partial set: got %v, want an error naming the missing ones", err)
+	}
+	for _, account := range []string{"not json secret-key", `{"private_key":"secret-key"}`} {
+		bad := full()
+		bad["FIREBASE_SERVICE_ACCOUNT"] = account
+		_, err := FromEnv(env(bad))
+		if err == nil || !strings.Contains(err.Error(), "FIREBASE_SERVICE_ACCOUNT") {
+			t.Errorf("account %q: got %v, want an error naming FIREBASE_SERVICE_ACCOUNT", account, err)
+		}
+		if err != nil && strings.Contains(err.Error(), "secret-key") {
+			t.Errorf("the error leaks the key: %v", err)
+		}
+	}
 }

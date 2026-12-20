@@ -61,6 +61,8 @@ type Response struct {
 	Rev     int64    `json:"rev"`
 	More    bool     `json:"more"`
 	Changes []Change `json:"changes"`
+	// Wrote says the request stored at least one row (server side only).
+	Wrote bool `json:"-"`
 }
 
 // InvalidError is a request the server refuses, naming the bad value and what
