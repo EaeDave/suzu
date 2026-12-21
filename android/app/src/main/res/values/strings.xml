@@ -49,6 +49,10 @@
     <string name="edit_delete">Delete</string>
     <string name="edit_cancel">Cancel</string>
     <string name="edit_save">Save</string>
+    <string name="habit_undo">Undo</string>
+    <string name="habit_set_amount">Set amount</string>
+    <string name="habit_bad_amount">Type a number from 0 to %1$s</string>
+    <string name="habit_future">Nothing to change on a day still to come.</string>
     <string name="delete_confirm">Delete \"%1$s\"?</string>
     <string name="delete_repeating">It repeats. Every date goes.</string>
     <string name="done_when">When did you do \"%1$s\"?</string>
@@ -101,6 +105,12 @@
     <string name="perm_how">How</string>
     <string name="lock_how">Open recent apps, long-press the Suzu card and tap the lock.</string>
     <string name="xiaomi_note">Xiaomi stops apps in the background unless these are set.</string>
+
+    <string name="section_sounds">SOUNDS</string>
+    <string name="sounds_label">Task sounds</string>
+    <string name="sounds_on">On</string>
+    <string name="sounds_off">Off</string>
+    <string name="sounds_note">The panel\'s sounds, at the phone\'s system volume; silent mode mutes them.</string>
 
     <string name="section_widget">WIDGET</string>
     <string name="add_widget">+  Add the widget to the home screen</string>

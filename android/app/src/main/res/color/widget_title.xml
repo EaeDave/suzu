@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SuzuColors.accent while pressed, SuzuColors.foreground otherwise. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:color="#B59790" android:state_pressed="true" />
+    <item android:color="#FAFCFB" />
+</selector>

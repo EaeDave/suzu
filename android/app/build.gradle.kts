@@ -22,8 +22,8 @@ android {
     applicationId = "xyz.eaedave.suzu"
     minSdk = 31
     targetSdk = 36
-    versionCode = 2
-    versionName = "0.1.1"
+    versionCode = 3
+    versionName = "0.1.2"
   }
 
   signingConfigs {
@@ -68,6 +68,28 @@ kotlin {
 // against the exact old one.
 room {
   schemaDirectory("$projectDir/schemas")
+}
+
+// The plugin's sounds (sounds/*.wav) are the app's too: copied in at build,
+// never kept twice, so a sound changed there changes on the phone as well.
+// Resource names take no dash: wont-do.wav becomes R.raw.wont_do.
+abstract class CopySounds : DefaultTask() {
+  @get:InputDirectory abstract val sounds: DirectoryProperty
+  @get:OutputDirectory abstract val res: DirectoryProperty
+
+  @TaskAction
+  fun copy() {
+    val raw = res.get().dir("raw").asFile.apply { deleteRecursively(); mkdirs() }
+    sounds.get().asFile.listFiles { f -> f.extension == "wav" }!!.forEach { it.copyTo(raw.resolve(it.name.replace('-', '_'))) }
+  }
+}
+
+val copySounds = tasks.register<CopySounds>("copySounds") {
+  sounds.set(rootProject.layout.projectDirectory.dir("../sounds"))
+}
+
+androidComponents {
+  onVariants { variant -> variant.sources.res?.addGeneratedSourceDirectory(copySounds, CopySounds::res) }
 }
 
 tasks.withType<Test>().configureEach {

@@ -3,6 +3,9 @@ package xyz.eaedave.suzu.widget
 import android.content.Context
 import android.widget.CheckBox
 import android.widget.FrameLayout
+import android.widget.RadioButton
+import android.widget.RadioGroup
+import android.widget.RemoteViews
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.MutablePreferences
@@ -13,7 +16,6 @@ import androidx.glance.appwidget.testing.unit.runGlanceAppWidgetUnitTest
 import androidx.glance.appwidget.testing.unit.GlanceAppWidgetUnitTest
 import androidx.glance.testing.GlanceNodeMatcher
 import androidx.glance.testing.unit.MappedNode
-import androidx.glance.testing.unit.hasContentDescription
 import androidx.glance.testing.unit.hasText
 import androidx.glance.text.EmittableText
 import androidx.glance.text.TextDecoration
@@ -22,9 +24,11 @@ import java.time.LocalDate
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import xyz.eaedave.suzu.data.HabitFields
 import xyz.eaedave.suzu.data.StoreTest
 import xyz.eaedave.suzu.data.Task
+import xyz.eaedave.suzu.ui.Sounds
 
 /** The widget drawn from a real (in-memory) database, as the phone would show it. */
 @RunWith(RobolectricTestRunner::class)
@@ -164,13 +168,29 @@ class WidgetTest : StoreTest() {
   fun tappingADayShowsItBelow() {
     db.tasks.create("Escovar os dentes", "2026-12-20")
     render(load()) {
-      onNode(hasRunCallbackClickAction<StateAction>(actionParametersOf(Params.OP to StateAction.DAY, Params.ARG to "2026-12-20"))).assertExists()
-      onNode(hasContentDescription("鈴 December 19")).assertExists()
+      // The selected day's own button ignores taps (already checked), so its cell takes them.
+      onNode(hasRunCallbackClickAction<StateAction>(actionParametersOf(Params.OP to StateAction.DAY, Params.ARG to "2026-12-19"))).assertExists()
+      onNode(hasRunCallbackClickAction<StateAction>(actionParametersOf(Params.OP to StateAction.DAY, Params.ARG to "2026-12-20"))).assertDoesNotExist()
     }
+    // A week's days are radio buttons: only the selected one is checked, so the launcher
+    // outlines a tapped day itself; the tap then picks that day, and the uncheck of the old one picks nothing.
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val week = load().weeks.first { today in it.days }
+    val picker = weekPicker(context, 7, week, today).apply(context, FrameLayout(context)) as RadioGroup
+    val checked = (0 until picker.childCount).filter { (picker.getChildAt(it) as RadioButton).isChecked }
+    expect(checked == listOf(week.days.indexOf(today)), "only the selected day's button is checked: $checked")
+    val sunday = LocalDate.parse("2026-12-20")
+    fun tap(checked: Boolean) = shadowOf(DayReceiver.intent(context, 7, sunday)).savedIntent.putExtra(RemoteViews.EXTRA_CHECKED, checked)
+    expect(DayReceiver.picked(tap(true)) == (7 to sunday), "a checked day is picked for its widget")
+    expect(DayReceiver.picked(tap(false)) == null, "the day the group lets go of is not")
+    // The title is today, as the panel's hero, and its tap goes back to today (a null day).
+    val title = titleViews(context, 7, today).apply(context, FrameLayout(context))
+    expect(title.contentDescription == "鈴 December 19", "the title names today: ${title.contentDescription}")
+    expect(DayReceiver.picked(shadowOf(DayReceiver.today(context, 7)).savedIntent) == (7 to null), "the title asks for today")
     val p = mutablePreferencesOf()
     WidgetState.selectDay(p, LocalDate.parse("2026-12-20"), today)
     render(load(p)) {
-      onNode(hasContentDescription("鈴 December 20")).assertExists()
+      // The list's header names the selected day; the title stays on today (load(p).today).
       onNode(hasText("Sun, Dec 20")).assertExists()
       onNode(hasText("Escovar os dentes")).assertExists()
     }
@@ -194,19 +214,21 @@ class WidgetTest : StoreTest() {
   fun aSecondTapBeforeTheRedrawDoesNothing() {
     val day = today.toString()
     val daily = db.tasks.create("Escovar", day, repeat = "daily")
-    WriteAction.write(db, WriteAction.DONE, "$daily $day")
-    WriteAction.write(db, WriteAction.DONE, "$daily $day")
+    // Each write says the panel's sound for it; a stale one plays none.
+    expect(WriteAction.write(db, WriteAction.DONE, "$daily $day") == Sounds.COMPLETE, "checking plays complete")
+    expect(WriteAction.write(db, WriteAction.DONE, "$daily $day") == null, "a stale check plays nothing")
     expect(db.tasks.find(daily).day == today.plusDays(1).toString(), "one tap advances one day: ${db.tasks.find(daily).day}")
 
     val copy = db.tasks.listDay(day, day).done.single { it.title == "Escovar" }.id
-    WriteAction.write(db, WriteAction.UNDONE, "$copy $day")
+    expect(WriteAction.write(db, WriteAction.UNDONE, "$copy $day") == null, "unchecking plays nothing, as in the panel")
     // The copy is gone now: the old code threw StoreError here, which kills the widget's receiver.
     WriteAction.write(db, WriteAction.UNDONE, "$copy $day")
     expect(db.tasks.find(daily).day == day, "reopened once")
 
     val water = db.habits.create(HabitFields("Vitamina", "once", (0..6).toList()), day)
-    WriteAction.write(db, WriteAction.HABIT, "$water $day false")
+    expect(WriteAction.write(db, WriteAction.HABIT, "$water $day false") == Sounds.COMPLETE, "a habit's ✓ plays complete")
     WriteAction.write(db, WriteAction.HABIT, "$water $day false")
     expect(db.habits.forDay(day).single { it.id == water }.done, "a double ✓ stays done")
+    expect(WriteAction.write(db, WriteAction.HABIT, "$water $day true") == Sounds.WONT_DO, "taking it back plays wont-do")
   }
 }

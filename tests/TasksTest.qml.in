@@ -69,6 +69,15 @@ ShellRoot {
 
     TaskStore.update(db, plain, { important: true })
     expect(titles(TaskStore.listDay(db, today, today).open) === "Revisar PR|<img src=x>|Academia", "starring reorders")
+
+    // A day reads as a timeline: by time, the ones without one last; starred still first.
+    TaskStore.create(db, "Jantar", "2026-12-27", false, "", "21:00")
+    TaskStore.create(db, "Sem hora", "2026-12-27", false)
+    TaskStore.create(db, "Café da tarde", "2026-12-27", false, "", "17:00")
+    TaskStore.create(db, "Remédio", "2026-12-27", true, "", "21:30")
+    TaskStore.create(db, "Almoçar", "2026-12-27", false, "", "12:00")
+    expect(titles(TaskStore.listDay(db, "2026-12-27", today).open) === "Remédio|Almoçar|Café da tarde|Jantar|Sem hora",
+           "a day goes by time: " + titles(TaskStore.listDay(db, "2026-12-27", today).open))
     expectThrows(function() { TaskStore.update(db, plain, { important: 1 }) }, "important", "bad star on update")
 
     var marks = TaskStore.monthMarks(db, "2026-11-29", "2027-01-09", today)

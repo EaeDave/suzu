@@ -58,6 +58,16 @@ internal object Bitmaps {
     }
   }
 
+  /** A notice's large icon: the glyph in the foreground on a background-colored disc, readable on a light or dark shade. */
+  fun badge(context: Context, glyph: String, px: Int, disc: Int, ink: Int): Bitmap = cached("n$glyph@$px:$disc:$ink") {
+    blank(px, px).also { bitmap ->
+      val canvas = Canvas(bitmap)
+      canvas.drawCircle(px / 2f, px / 2f, px / 2f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = disc })
+      val inset = px * 0.22f
+      canvas.glyph(context, glyph, RectF(inset, inset, px - inset, px - inset), 0.9f, ink)
+    }
+  }
+
   /** A square box (a checkbox, the habit button): optional fill, outline and glyph. */
   fun box(context: Context, px: Int, fill: Int, stroke: Int, glyph: String?, glyphColor: Int): Bitmap =
     cached("b$px:$fill:$stroke:$glyph:$glyphColor") {
