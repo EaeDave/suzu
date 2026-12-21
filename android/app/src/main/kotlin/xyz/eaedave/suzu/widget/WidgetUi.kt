@@ -14,10 +14,12 @@ import androidx.glance.GlanceModifier
 import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
+import androidx.glance.LocalGlanceId
 import androidx.glance.action.Action
 import androidx.glance.action.actionParametersOf
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.AndroidRemoteViews
+import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.cornerRadius
@@ -184,6 +186,7 @@ private fun Calendar(data: WidgetData) {
       Text(day.dayOfWeek.getDisplayName(DateStyle.SHORT, LOCALE).uppercase(LOCALE), GlanceModifier.defaultWeight(), style = style(Shade.dimmed, 10.sp, align = TextAlign.Center))
     }
   }
+  val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(LocalGlanceId.current)
   Column(GlanceModifier.fillMaxWidth()) {
     for (week in data.weeks) {
       Row(GlanceModifier.fillMaxWidth().height(38.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -193,8 +196,12 @@ private fun Calendar(data: WidgetData) {
           Box(GlanceModifier.width(1.dp).fillMaxHeight().background(SuzuColors.divider)) {}
           Spacer(GlanceModifier.width(4.dp))
         }
-        Row(GlanceModifier.defaultWeight().fillMaxHeight()) {
-          for (day in week.days) DayCell(data, day, GlanceModifier.defaultWeight())
+        // The week's tap targets under the drawn days, which take no taps.
+        Box(GlanceModifier.defaultWeight().fillMaxHeight()) {
+          AndroidRemoteViews(weekPicker(context, appWidgetId, week, data.day), GlanceModifier.fillMaxSize())
+          Row(GlanceModifier.fillMaxSize()) {
+            for (day in week.days) DayCell(data, day, GlanceModifier.defaultWeight())
+          }
         }
       }
     }
@@ -212,17 +219,38 @@ private fun Calendar(data: WidgetData) {
   }
 }
 
+/**
+ * A calendar week's radio buttons, the selected day checked: the launcher
+ * outlines a tapped day on the tap itself, then [DayReceiver] shows it below.
+ */
+internal fun weekPicker(context: Context, appWidgetId: Int, week: Week, selected: LocalDate) =
+  RemoteViews(context.packageName, R.layout.widget_week).apply {
+    week.days.forEachIndexed { i, day ->
+      setCompoundButtonChecked(DAY_PICKS[i], day == selected)
+      setContentDescription(DAY_PICKS[i], day.format(DAY_TITLE))
+      setOnCheckedChangeResponse(DAY_PICKS[i], RemoteViews.RemoteResponse.fromPendingIntent(DayReceiver.intent(context, appWidgetId, day)))
+    }
+  }
+
+private val DAY_PICKS = intArrayOf(R.id.day0, R.id.day1, R.id.day2, R.id.day3, R.id.day4, R.id.day5, R.id.day6)
+
+/**
+ * A day as drawn over its radio button: today filled with the accent (Panel.qml's
+ * day cell). Only the selected day takes taps itself, since its checked button
+ * ignores them: tapped from the month around, it still brings its month.
+ */
 @Composable
 private fun DayCell(data: WidgetData, day: LocalDate, modifier: GlanceModifier) {
   val inMonth = day.month == data.month.month && day.year == data.month.year
-  val selected = day == data.day
+  // Today is the one filled day; its number and dots take the background color to read on it.
+  val lit = day == data.today && inMonth
   val mark = data.marks[day.toString()]
   // Up to three dots: open tasks first (filled), then the done ones a list filter brings (rings).
   val dots = mark?.let { m -> (m.lists.map { it to false } + m.doneLists.map { it to true }).take(3) }.orEmpty()
-  val cell = if (selected) SuzuColors.accent else SuzuColors.background
+  val cell = if (lit) SuzuColors.accent else SuzuColors.background
   val weekend = day.dayOfWeek.value >= 6
   val number = when {
-    selected -> SuzuColors.background
+    lit -> SuzuColors.background
     !inMonth -> Shade.outside
     weekend -> Shade.weekend
     else -> SuzuColors.foreground
@@ -230,8 +258,8 @@ private fun DayCell(data: WidgetData, day: LocalDate, modifier: GlanceModifier) 
   Box(modifier.fillMaxHeight().padding(2.dp), contentAlignment = Alignment.Center) {
     Column(
       GlanceModifier.fillMaxSize()
-        .then(if (selected) GlanceModifier.background(ImageProvider(R.drawable.widget_day_selected)) else GlanceModifier)
-        .clickable(stateTap(StateAction.DAY, day.toString())),
+        .then(if (lit) GlanceModifier.background(ImageProvider(R.drawable.widget_day_today)) else GlanceModifier)
+        .then(if (day == data.day) GlanceModifier.clickable(stateTap(StateAction.DAY, day.toString())) else GlanceModifier),
       verticalAlignment = Alignment.CenterVertically,
       horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -240,7 +268,7 @@ private fun DayCell(data: WidgetData, day: LocalDate, modifier: GlanceModifier) 
         dots.forEachIndexed { i, (list, done) ->
           if (i > 0) Spacer(GlanceModifier.width(3.dp))
           var tint = when {
-            selected -> SuzuColors.background
+            lit -> SuzuColors.background
             !done && mark!!.overdue -> SuzuColors.red
             else -> listColor(data.lists, list)
           }
