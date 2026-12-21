@@ -1,6 +1,7 @@
 import QtQuick
 import qs.Commons
 import qs.Commons as Commons
+import "../i18n"
 import qs.Ui
 import "ListStore.js" as ListStore
 
@@ -55,7 +56,7 @@ Item {
 
   width: expanded ? Style.space(170) : Style.space(40)
 
-  Commons.Translations { id: strings; directory: Qt.resolvedUrl("../i18n") }
+  readonly property QtObject strings: Lang
 
   function colorOf(list) {
     return root.colors ? root.colors.color(list.color) : Commons.Color.accent
@@ -222,7 +223,7 @@ Item {
       anchors.rightMargin: Style.space(8)
       anchors.verticalCenter: parent.verticalCenter
       textFormat: Text.PlainText
-      text: Commons.I18n.formatNumber(railRow.count)
+      text: Lang.formatNumber(railRow.count)
       color: root.dimmed
       font.family: root.fontFamily
       font.pixelSize: Style.font.caption
@@ -482,7 +483,7 @@ Item {
       anchors.centerIn: parent
       textFormat: Text.PlainText
       text: !root.hoverList ? ""
-        : root.hoverList.count > 0 ? root.hoverList.label + " · " + Commons.I18n.formatNumber(root.hoverList.count) : root.hoverList.label
+        : root.hoverList.count > 0 ? root.hoverList.label + " · " + Lang.formatNumber(root.hoverList.count) : root.hoverList.label
       color: Commons.Color.tooltip.text
       font.family: root.fontFamily
       font.pixelSize: Style.font.bodySmall

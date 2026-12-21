@@ -1,6 +1,7 @@
 import QtQuick
 import qs.Commons
 import qs.Commons as Commons
+import "../i18n"
 import qs.Ui
 import "HabitStore.js" as HabitStore
 import "../tasks/Icons.js" as Icons
@@ -43,7 +44,7 @@ FocusScope {
   readonly property color dimmed: Qt.darker(foreground, 1.5)
   readonly property bool busy: deleteConfirm.opened
 
-  Commons.Translations { id: strings; directory: Qt.resolvedUrl("../i18n") }
+  readonly property QtObject strings: Lang
 
   // Back to the list, every time the page opens.
   function reset() {
@@ -95,9 +96,9 @@ FocusScope {
   }
 
   function goalText(habit) {
-    var reminders = habit.times && habit.times.length > 0 ? " · \u{F009C} " + Commons.I18n.formatNumber(habit.times.length) : ""
+    var reminders = habit.times && habit.times.length > 0 ? " · \u{F009C} " + Lang.formatNumber(habit.times.length) : ""
     if (habit.mode === "once") return root.daysText(habit.days) + reminders
-    var goal = Commons.I18n.formatNumber(habit.goal) + (habit.unit !== "" ? " " + habit.unit : "")
+    var goal = Lang.formatNumber(habit.goal) + (habit.unit !== "" ? " " + habit.unit : "")
     return goal + " · " + root.daysText(habit.days) + reminders
   }
 
@@ -408,7 +409,7 @@ FocusScope {
             width: root.streakWidth
             horizontalAlignment: Text.AlignRight
             textFormat: Text.PlainText
-            text: week.stat ? "\u{F0238} " + Commons.I18n.formatNumber(week.stat.streak) : ""
+            text: week.stat ? "\u{F0238} " + Lang.formatNumber(week.stat.streak) : ""
             color: week.stat && week.stat.streak > 0 ? Commons.Color.accent : root.dimmed
             font.family: root.fontFamily
             font.pixelSize: Style.font.bodySmall
@@ -433,7 +434,7 @@ FocusScope {
           }
 
           Glyph {
-            text: strings.t("archived") + "  " + Commons.I18n.formatNumber(root.archived.length)
+            text: strings.t("archived") + "  " + Lang.formatNumber(root.archived.length)
             color: root.dimmed
             font.pixelSize: Style.font.bodySmall
           }

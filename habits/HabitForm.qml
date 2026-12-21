@@ -1,6 +1,7 @@
 import QtQuick
 import qs.Commons
 import qs.Commons as Commons
+import "../i18n"
 import qs.Ui
 import "HabitStore.js" as HabitStore
 import "../tasks"
@@ -32,7 +33,7 @@ FocusScope {
 
   readonly property color dimmed: Qt.darker(foreground, 1.5)
 
-  Commons.Translations { id: strings; directory: Qt.resolvedUrl("../i18n") }
+  readonly property QtObject strings: Lang
 
   function numberText(value) {
     return String(value)

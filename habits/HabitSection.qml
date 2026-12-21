@@ -1,6 +1,7 @@
 import QtQuick
 import qs.Commons
 import qs.Commons as Commons
+import "../i18n"
 import qs.Ui
 import "HabitStore.js" as HabitStore
 import "../tasks/Icons.js" as Icons
@@ -49,7 +50,7 @@ Column {
   height: visible ? implicitHeight : 0
   spacing: Style.space(2)
 
-  Commons.Translations { id: strings; directory: Qt.resolvedUrl("../i18n") }
+  readonly property QtObject strings: Lang
 
   Sfx {
     id: sfx
@@ -57,7 +58,7 @@ Column {
   }
 
   function amountText(value) {
-    return Commons.I18n.formatNumber(value)
+    return Lang.formatNumber(value)
   }
 
   function progressText(habit) {
@@ -163,7 +164,7 @@ Column {
       anchors.right: parent.right
       anchors.verticalCenter: parent.verticalCenter
       textFormat: Text.PlainText
-      text: Commons.I18n.formatNumber(root.doneCount) + "/" + Commons.I18n.formatNumber(root.habits.length)
+      text: Lang.formatNumber(root.doneCount) + "/" + Lang.formatNumber(root.habits.length)
       color: root.dimmed
       font.family: root.fontFamily
       font.pixelSize: Style.font.caption

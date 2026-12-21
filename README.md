@@ -78,7 +78,7 @@ This brings Omarchy's own clock back.
 - The rail left of the calendar holds your lists; » expands it, + adds one. A task's box takes its list's color.
 - Click a list to show only its tasks and calendar dots; the choice stays after closing the panel. Right click a list to rename it, change its color, or delete it (its tasks stay, in no list).
 
-**Settings**: the gear at the foot of the rail opens them. The speaker turns the task sounds on or off and sets their volume; the bell does the same for reminders (off means no notice at all). Releasing a volume plays a sample. The cloud turns syncing with your own server on or off (see [Sync](#sync-optional)). ‹ or Esc goes back.
+**Settings**: the gear at the foot of the rail opens them. The speaker turns the task sounds on or off and sets their volume; the bell does the same for reminders (off means no notice at all). Releasing a volume plays a sample. The cloud turns syncing with your own server on or off (see [Sync](#sync-optional)). The language row picks English or Português for Suzu alone; Auto follows Omarchy's language. ‹ or Esc goes back.
 
 **Reminders** arrive as Omarchy notifications with a sound, even when the panel is closed. Do Not Disturb keeps them silent. Reminders that came due while the computer was off show up as one notice the next time you log in.
 
@@ -117,7 +117,7 @@ The data is `suzu.db` in the `suzu-data` volume (`/data` in the container, or wh
   <img src="docs/media/phone.png" width="300" alt="The Suzu widget filling a page of the Android home screen">
 </p>
 
-An Android app (Android 12 or newer) that is only a home-screen widget: one widget filling a page, with the same calendar, dots, list filter, habits and the selected day's tasks as the panel, in Suzu's colors. You tick tasks, add habit steps, pick a day or a list right on the widget; tapping a task or **Add task** opens a small sheet over the home screen to create or edit it (time, reminders, repeat, list, star, icon, Won't do, Delete). Reminders ring on the phone too, even with the screen off, with the task's icon. The phone plays the panel's own sounds (the files in `sounds/`, built into the app) for the same actions, at the phone's system volume; **Sounds** in the app's settings turns them off.
+An Android app (Android 12 or newer) that is only a home-screen widget: one widget filling a page, with the same calendar, dots, list filter, habits and the selected day's tasks as the panel, in Suzu's colors. You tick tasks, add habit steps, pick a day or a list right on the widget; tapping a task or **Add task** opens a small sheet over the home screen to create or edit it (time, reminders, repeat, list, star, icon, Won't do, Delete). Reminders ring on the phone too, even with the screen off, with the task's icon. The phone plays the panel's own sounds (the files in `sounds/`, built into the app) for the same actions, at the phone's system volume; **Sounds** in the app's settings turns them off. It speaks English and Portuguese, following the phone's language; on Android 13 and newer, **Language** in its settings picks one for Suzu alone.
 
 It needs a [sync server](#run-your-own-server): the phone and your computers share data through it. Nothing else in Suzu changes if you skip it.
 

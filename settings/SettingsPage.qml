@@ -1,6 +1,7 @@
 import QtQuick
 import qs.Commons
 import qs.Commons as Commons
+import "../i18n"
 import qs.Ui
 import "../sounds"
 import "../lists"
@@ -10,7 +11,8 @@ import "../lists"
 // at it. The cloud syncs with a Suzu server: off keeps everything on this
 // computer; on shows whether the last sync worked, and asks the server's
 // address and token only when they are needed: before the first connect,
-// when the server refuses the token, or after the pencil. ‹ or Esc goes back.
+// when the server refuses the token, or after the pencil. The globe picks
+// Suzu's language: Auto follows Omarchy's. ‹ or Esc goes back.
 // The panel owns the values and saves them.
 FocusScope {
   id: root
@@ -33,8 +35,10 @@ FocusScope {
   property alias samplePlayer: sample.player
 
   // Which control the keyboard is on: sound switch, sound volume, reminder
-  // switch, reminder volume, sync switch.
+  // switch, reminder volume, sync switch, language.
   property int cursor: 0
+  readonly property int controls: 6
+  readonly property int languageIndex: Math.max(0, Lang.choices.findIndex(function(c) { return c.value === Lang.choice }))
   // What is wrong with the address or token typed, "" when nothing.
   property string syncFieldError: ""
   // The pencil opened the address and token to change them.
@@ -51,7 +55,7 @@ FocusScope {
 
   readonly property color dimmed: Qt.darker(foreground, 1.5)
 
-  Commons.Translations { id: strings; directory: Qt.resolvedUrl("../i18n") }
+  readonly property QtObject strings: Lang
   ListColors { id: palette }
 
   Timer {
@@ -103,6 +107,11 @@ FocusScope {
     onPlayed: name => root.samplePlayed(name)
   }
 
+  function setLanguage(index) {
+    var count = Lang.choices.length
+    root.changed("language", Lang.choices[(index + count) % count].value)
+  }
+
   function setSound(on) { root.changed("sound.on", on) }
   function setReminders(on) { root.changed("reminders.on", on) }
 
@@ -116,17 +125,19 @@ FocusScope {
     if (event.key === Qt.Key_Escape) {
       root.backRequested()
     } else if (event.key === Qt.Key_Tab || event.key === Qt.Key_Down) {
-      root.cursor = (root.cursor + 1) % 5
+      root.cursor = (root.cursor + 1) % root.controls
     } else if (event.key === Qt.Key_Backtab || event.key === Qt.Key_Up) {
-      root.cursor = (root.cursor + 4) % 5
+      root.cursor = (root.cursor + root.controls - 1) % root.controls
     } else if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
       if (root.cursor === 0) root.setSound(!root.soundOn)
       else if (root.cursor === 2) root.setReminders(!root.remindersOn)
       else if (root.cursor === 4) root.setSync(!root.syncOn)
+      else if (root.cursor === 5) root.setLanguage(root.languageIndex + 1)
     } else if (event.key === Qt.Key_Left || event.key === Qt.Key_Right) {
       var direction = event.key === Qt.Key_Right ? 1 : -1
       if (root.cursor === 1 && root.soundOn) root.setVolume("sound.volume", soundBar.step(direction), "complete")
       else if (root.cursor === 3 && root.remindersOn) root.setVolume("reminders.volume", reminderBar.step(direction), "reminder")
+      else if (root.cursor === 5) root.setLanguage(root.languageIndex + direction)
     } else {
       return
     }
@@ -392,6 +403,39 @@ FocusScope {
           fontFamily: root.fontFamily
           onClicked: root.connectSync()
         }
+      }
+    }
+
+    Rectangle {
+      width: parent.width
+      height: Style.spacing.hairline
+      color: Qt.rgba(root.foreground.r, root.foreground.g, root.foreground.b, 0.1)
+    }
+
+    // Suzu's language.
+    Item {
+      width: parent.width
+      height: languageGroup.height
+
+      Glyph {
+        anchors.verticalCenter: parent.verticalCenter
+        text: "\u{F05CA}"
+        color: Lang.pinned ? root.foreground : root.dimmed
+      }
+
+      ButtonGroup {
+        id: languageGroup
+        objectName: "languageGroup"
+        anchors.right: parent.right
+        anchors.verticalCenter: parent.verticalCenter
+        options: Lang.choices
+        value: Lang.choice
+        focusable: false
+        cursorIndex: root.activeFocus && root.cursor === 5 ? root.languageIndex : -1
+        foreground: root.foreground
+        fontFamily: root.fontFamily
+        fontSize: Style.font.caption
+        onChanged: function(value) { root.changed("language", value) }
       }
     }
   }

@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Suzu</string>
+    <string name="app_name" translatable="false">Suzu</string>
     <string name="widget_description">Calendar and the day\'s tasks and habits</string>
 
     <!-- The widget's strings follow i18n/en.json. -->
@@ -71,7 +71,7 @@
     </plurals>
     <string name="remind_done">Done</string>
 
-    <string name="settings_title">鈴 Suzu</string>
+    <string name="settings_title" translatable="false">鈴 Suzu</string>
     <string name="settings_tagline">Widget on the home screen, synced with your server</string>
 
     <string name="section_server">SERVER</string>
@@ -94,7 +94,7 @@
     <string name="push_off">push off</string>
 
     <string name="section_permissions">PERMISSIONS</string>
-    <string name="permissions_count">%1$d/%2$d</string>
+    <string name="permissions_count" translatable="false">%1$d/%2$d</string>
     <string name="perm_notifications">Notifications</string>
     <string name="perm_alarms">Alarms at the exact minute</string>
     <string name="perm_battery">Battery: no restrictions</string>
@@ -111,6 +111,9 @@
     <string name="sounds_on">On</string>
     <string name="sounds_off">Off</string>
     <string name="sounds_note">The panel\'s sounds, at the phone\'s system volume; silent mode mutes them.</string>
+
+    <string name="section_language">LANGUAGE</string>
+    <string name="language_note">Auto follows the phone\'s language.</string>
 
     <string name="section_widget">WIDGET</string>
     <string name="add_widget">+  Add the widget to the home screen</string>

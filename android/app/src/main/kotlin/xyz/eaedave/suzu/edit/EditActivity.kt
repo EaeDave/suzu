@@ -117,9 +117,11 @@ private class Request(val taskId: String?, val day: String, val listId: String?,
 
 private class Loaded(val form: EditForm, val lists: List<TaskList>)
 
-private val LOCALE = Locale.ENGLISH
-private val DAY_TITLE = DateTimeFormatter.ofPattern("EEE, MMM d", LOCALE)
-private val SHORT_DAY = DateTimeFormatter.ofPattern("MMM d", LOCALE)
+// The app's language (the phone's, or the one picked for Suzu), in its own word order.
+// Read on each use: picking another language keeps the process.
+private val LOCALE get() = Locale.getDefault()
+private val DAY_TITLE get() = DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(LOCALE, "EEEMMMd"), LOCALE)
+private val SHORT_DAY get() = DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(LOCALE, "MMMd"), LOCALE)
 
 private enum class Panel { NONE, TIME, REMINDER, REPEAT, LIST, ICON }
 
