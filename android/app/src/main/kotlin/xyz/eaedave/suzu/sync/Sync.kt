@@ -2,7 +2,6 @@ package xyz.eaedave.suzu.sync
 
 import android.content.Context
 import android.util.Log
-import androidx.room.InvalidationTracker
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
@@ -122,12 +121,10 @@ object Sync {
   fun start(context: Context) {
     val app = context.applicationContext
     Push.start(app, client(app).settings().push)
-    Db.get(app).room.invalidationTracker.addObserver(object : InvalidationTracker.Observer(SYNCED) {
-      override fun onInvalidated(tables: Set<String>) {
-        val c = client(app)
-        if (c.settings().on && c.dirtyCount() > 0) SyncWork.now(app)
-      }
-    })
+    Db.get(app).afterWrites("suzu-sync-writes", SYNCED) {
+      val c = client(app)
+      if (c.settings().on && c.dirtyCount() > 0) SyncWork.now(app)
+    }
     SyncWork.plan(app)
     // Changes a killed process left unsent go out once there is network.
     if (client(app).let { it.settings().on && it.dirtyCount() > 0 }) SyncWork.now(app)
