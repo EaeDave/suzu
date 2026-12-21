@@ -49,6 +49,21 @@ class SyncClientTest : StoreTest() {
     client.connect("http://127.0.0.1:2", "other")
     expect(client.settings().token == "other", "the same server keeps its place and takes the new token")
   }
+
+  @Test
+  fun theAnswerBringsANewerRelease() {
+    val asked = mutableListOf<String>()
+    var release = ""","release":{"tag_name":"v9.9.9"}"""
+    val client = SyncClient(db, { _, url, _, _ -> asked += url; Response(200, """{"rev":1,"more":false,"changes":[]$release}""") }, appVersion = "0.1.5")
+    client.connect("http://127.0.0.1:1", "secret")
+    val result = client.sync()
+    expect(asked == listOf("http://127.0.0.1:1/sync?app=0.1.5"), "the app says its version: $asked")
+    expect(result.ok && result.release?.get("tag_name") == JsonPrimitive("v9.9.9"), "the release comes with the sync: $result")
+    for (other in listOf("", ""","release":7""")) {
+      release = other
+      expect(client.sync().let { it.ok && it.release == null }, "no release, or an odd one, is a normal sync")
+    }
+  }
 }
 
 /**

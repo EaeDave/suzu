@@ -15,6 +15,7 @@ import android.content.pm.ApplicationInfo
 import android.graphics.Color as AndroidColor
 import android.os.Build
 import android.os.Bundle
+import android.text.format.DateFormat
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -72,6 +73,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import java.time.Duration
 import java.time.Instant
+import java.util.Date
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -94,7 +96,9 @@ import xyz.eaedave.suzu.ui.Spacing
 import xyz.eaedave.suzu.ui.SuzuColors
 import xyz.eaedave.suzu.ui.SuzuText
 import xyz.eaedave.suzu.update.UpdateOffer
+import xyz.eaedave.suzu.update.UpdateState
 import xyz.eaedave.suzu.update.Updates
+import xyz.eaedave.suzu.update.rememberUpdates
 import xyz.eaedave.suzu.widget.SuzuWidgetReceiver
 
 /** The app's only screen: the server to sync with, its status, the permissions and the widget. */
@@ -109,8 +113,9 @@ class SettingsActivity : ComponentActivity() {
     val updateUrl = intent.getStringExtra("updateUrl")?.takeIf { debuggable } ?: Updates.LATEST_URL
     setContent {
       Box(Modifier.fillMaxSize()) {
-        SettingsScreen(forceXiaomi)
-        UpdateOffer(updateUrl)
+        val updates = rememberUpdates(updateUrl)
+        SettingsScreen(forceXiaomi, updates)
+        UpdateOffer(updates)
       }
     }
   }
@@ -128,7 +133,7 @@ private fun Context.open(vararg intents: Intent) {
 }
 
 @Composable
-private fun SettingsScreen(forceXiaomi: Boolean) {
+private fun SettingsScreen(forceXiaomi: Boolean, updates: UpdateState) {
   val context = LocalContext.current
   val focus = LocalFocusManager.current
   val scope = rememberCoroutineScope()
@@ -164,6 +169,7 @@ private fun SettingsScreen(forceXiaomi: Boolean) {
     permissions = Permissions.read(context, forceXiaomi)
     now = System.currentTimeMillis()
     scope.launch(Dispatchers.IO) { SyncWork.pull(context) }
+    updates.resumed()
     onPauseOrDispose {}
   }
   val notificationRequest = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -196,6 +202,11 @@ private fun SettingsScreen(forceXiaomi: Boolean) {
     BasicText(stringResource(R.string.settings_tagline), style = SuzuText.small)
 
     Spacer(Modifier.height(36.dp))
+    BasicText(stringResource(R.string.section_version), style = SuzuText.section)
+    Spacer(Modifier.height(Spacing.m))
+    VersionRow(updates)
+
+    Divider()
     BasicText(stringResource(R.string.section_server), style = SuzuText.section)
     Spacer(Modifier.height(Spacing.m))
     Field(
@@ -357,6 +368,43 @@ private fun Field(
       }
     },
   )
+}
+
+/** The installed version, what the last check found, and a button: look again, or see the newer one. */
+@Composable
+private fun VersionRow(updates: UpdateState) {
+  val context = LocalContext.current
+  val installed = remember { Updates.installed(context).orEmpty() }
+  val status = updates.status
+  val newer = status?.newer
+  val (color, text) = when {
+    updates.checking || status == null -> SuzuColors.dim to stringResource(R.string.version_checking)
+    newer != null -> SuzuColors.accent to stringResource(R.string.version_newer, newer.version)
+    status.answered -> SuzuColors.dim to stringResource(R.string.version_newest, DateFormat.getTimeFormat(context).format(Date(updates.at)))
+    else -> SuzuColors.red to stringResource(R.string.version_failed)
+  }
+  Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.weight(1f)) {
+      BasicText("Suzu $installed", style = SuzuText.body.copy(fontWeight = FontWeight.Bold))
+      Spacer(Modifier.height(Spacing.xs))
+      BasicText(text, style = SuzuText.small.copy(color = color))
+    }
+    Spacer(Modifier.width(10.dp))
+    val offer = newer != null && !updates.checking
+    Box(
+      Modifier
+        .width(104.dp)
+        .height(Spacing.field)
+        .border(1.dp, if (offer) SuzuColors.accent else SuzuColors.border)
+        .clickable { if (offer) updates.open() else updates.check(byHand = true) },
+      contentAlignment = Alignment.Center,
+    ) {
+      BasicText(
+        stringResource(if (offer) R.string.version_update else R.string.version_look),
+        style = SuzuText.body.copy(color = if (offer) SuzuColors.accent else SuzuColors.foreground),
+      )
+    }
+  }
 }
 
 @Composable

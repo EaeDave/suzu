@@ -6,16 +6,17 @@ import java.net.HttpURLConnection
 import java.net.URL
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.longOrNull
 import xyz.eaedave.suzu.data.Db
 
 /** A release on GitHub: its version, the "- " lines of its notes, where to download its APK. */
 data class Release(val version: String, val notes: List<String>, val url: String)
+
+/** What a check found: the installed version, a release newer than it (or null), and whether GitHub answered now. */
+data class Status(val installed: String, val newer: Release?, val answered: Boolean)
 
 /**
  * The app does not install anything (an app that installs itself is flagged as
@@ -25,10 +26,14 @@ data class Release(val version: String, val notes: List<String>, val url: String
 object Updates {
   const val LATEST_URL = "https://api.github.com/repos/EaeDave/suzu/releases/latest"
 
-  /** How long a check holds: GitHub answers 60 requests an hour per address without a login. */
-  const val EVERY_MS = 6 * 60 * 60 * 1000L
+  /** Where a release and its APK live; a link to anywhere else is refused. */
+  private const val HOME = "https://github.com/EaeDave/suzu/"
 
-  private const val CHECKED = "update.checked"
+  /** Coming back to the open app asks again only after this long; opening it always asks. */
+  const val AGAIN_MS = 5 * 60 * 1000L
+
+  private const val LATEST = "update.checked"
+  private const val NOTIFIED = "update.notified"
   private const val SKIPPED = "update.skipped"
   private const val MAX_NOTES = 5
 
@@ -40,7 +45,7 @@ object Updates {
     val release = Json.parseToJsonElement(json).jsonObject
     val version = release.text("tag_name")?.removePrefix("v")?.takeIf { numbers(it) != null }
     val apk = (release["assets"] as? JsonArray)?.map { it.jsonObject }?.firstOrNull { it.text("name")?.endsWith(".apk") == true }
-    val url = (apk?.text("browser_download_url") ?: release.text("html_url"))?.takeIf { it.startsWith("https://github.com/") }
+    val url = (apk?.text("browser_download_url") ?: release.text("html_url"))?.takeIf { it.startsWith(HOME) }
     val notes = release.text("body").orEmpty().lines().map { it.trim() }.filter { it.startsWith("- ") }.map { it.drop(2).trim() }.take(MAX_NOTES)
     if (version == null || url == null) null else Release(version, notes, url)
   } catch (_: IllegalArgumentException) {
@@ -67,22 +72,41 @@ object Updates {
     latest?.takeIf { isNewer(installed, it.version) && it.version != skipped }
 
   /**
-   * Blocking (network and database): the release to offer now, or null. GitHub is
-   * asked at most every [EVERY_MS]; no network or an odd answer is no offer, never a throw.
+   * Blocking (network and database): asks GitHub for the newest release. With no
+   * answer (offline, rate limited, odd) the last one known still counts, from an
+   * earlier check or from the server. Never throws.
    */
-  fun pending(context: Context, url: String = LATEST_URL, now: Long = System.currentTimeMillis()): Release? {
-    val installed = installed(context) ?: return null
+  fun check(context: Context, url: String = LATEST_URL): Status {
+    val installed = installed(context).orEmpty()
     val prefs = Db.get(context).lists
-    val checked = prefs.pref(CHECKED) as? JsonObject
-    // Only GitHub's answer is kept: another address (a debug build trying the sheet) is asked each time.
-    val github = url == LATEST_URL
-    val fresh = github && checked != null && now - ((checked["at"] as? JsonPrimitive)?.longOrNull ?: 0L) < EVERY_MS
-    val latest = if (fresh) checked!!.release() else {
-      val body = fetch(url) ?: return null
-      parse(body).also { if (github) prefs.setPref(CHECKED, stored(it, now)) }
-    }
-    return toOffer(installed, latest, (prefs.pref(SKIPPED) as? JsonPrimitive)?.contentOrNull)
+    val asked = fetch(url)?.let { parse(it) }
+    if (asked != null) prefs.setPref(LATEST, stored(asked))
+    val latest = asked ?: (prefs.pref(LATEST) as? JsonObject)?.release()
+    return Status(installed, latest?.takeIf { isNewer(installed, it.version) }, asked != null)
   }
+
+  /** Blocking: the release to offer without being asked, or null: newer and not skipped. */
+  fun pending(context: Context, url: String = LATEST_URL): Release? = offer(context, check(context, url))
+
+  fun offer(context: Context, status: Status): Release? = toOffer(status.installed, status.newer, skipped(context))
+
+  /**
+   * Blocking: a release the server told of. Kept for [check], and one notice per
+   * version while it is newer and not skipped; without the notification
+   * permission it stays to be told.
+   */
+  fun announce(context: Context, json: String) {
+    val prefs = Db.get(context).lists
+    val release = toOffer(installed(context).orEmpty(), parse(json), skipped(context)) ?: return
+    prefs.setPref(LATEST, stored(release))
+    if ((prefs.pref(NOTIFIED) as? JsonPrimitive)?.contentOrNull == release.version) return
+    if (UpdateNotice.show(context, release)) told(context, release.version)
+  }
+
+  /** The user was told of this version: no notice for it anymore. */
+  fun told(context: Context, version: String) = Db.get(context).lists.setPref(NOTIFIED, JsonPrimitive(version))
+
+  private fun skipped(context: Context): String? = (Db.get(context).lists.pref(SKIPPED) as? JsonPrimitive)?.contentOrNull
 
   fun installed(context: Context): String? = context.packageManager.getPackageInfo(context.packageName, 0).versionName
 
@@ -104,15 +128,13 @@ object Updates {
     null
   }
 
-  private fun stored(release: Release?, at: Long): JsonObject {
-    val fields = mutableMapOf<String, JsonElement>("at" to JsonPrimitive(at))
-    if (release != null) {
-      fields["version"] = JsonPrimitive(release.version)
-      fields["url"] = JsonPrimitive(release.url)
-      fields["notes"] = JsonArray(release.notes.map { JsonPrimitive(it) })
-    }
-    return JsonObject(fields)
-  }
+  private fun stored(release: Release) = JsonObject(
+    mapOf(
+      "version" to JsonPrimitive(release.version),
+      "url" to JsonPrimitive(release.url),
+      "notes" to JsonArray(release.notes.map { JsonPrimitive(it) }),
+    ),
+  )
 
   private fun JsonObject.release(): Release? {
     val version = text("version") ?: return null

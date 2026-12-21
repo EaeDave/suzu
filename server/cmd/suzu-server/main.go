@@ -16,6 +16,7 @@ import (
 	"github.com/EaeDave/suzu/server/internal/config"
 	"github.com/EaeDave/suzu/server/internal/httpapi"
 	"github.com/EaeDave/suzu/server/internal/push"
+	"github.com/EaeDave/suzu/server/internal/releases"
 	"github.com/EaeDave/suzu/server/internal/sqlite"
 )
 
@@ -75,6 +76,14 @@ func run(ctx context.Context, log *slog.Logger) error {
 	} else {
 		log.Info("push off: no FIREBASE_* variables")
 	}
+	// A new release wakes the phones like a change does: their sync brings it.
+	watcher := releases.New(releases.LatestURL, cfg.GitHubToken, func() {
+		if opts.Push != nil {
+			opts.Push.Push()
+		}
+	}, log)
+	opts.Release = watcher.Latest
+	go watcher.Run(ctx)
 	handler := httpapi.New(store, opts)
 
 	server := &http.Server{

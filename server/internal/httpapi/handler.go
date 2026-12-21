@@ -19,6 +19,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/EaeDave/suzu/server/internal/releases"
 	"github.com/EaeDave/suzu/server/internal/syncing"
 )
 
@@ -59,6 +60,8 @@ type Options struct {
 	// Push and PushClient are nil when Firebase is off.
 	Push       Pusher
 	PushClient *PushClient
+	// Release is the newest release of the app (nil when not known yet); nil when not watched.
+	Release func() *releases.Release
 	// Wait is how long GET /sync/wait holds; 0 means DefaultWait.
 	Wait time.Duration
 }
@@ -71,6 +74,7 @@ type Handler struct {
 	log         *slog.Logger
 	push        Pusher
 	pushClient  *PushClient
+	release     func() *releases.Release
 	wait        time.Duration
 	waiters     waiters
 }
@@ -79,7 +83,7 @@ type Handler struct {
 func New(backend Backend, opts Options) *Handler {
 	h := &Handler{
 		backend: backend, tokenDigest: sha256.Sum256([]byte(opts.Token)), log: opts.Log,
-		push: opts.Push, pushClient: opts.PushClient, wait: opts.Wait,
+		push: opts.Push, pushClient: opts.PushClient, release: opts.Release, wait: opts.Wait,
 		waiters: waiters{ch: make(chan struct{})},
 	}
 	if h.wait <= 0 {
@@ -207,7 +211,23 @@ func (h *Handler) sync(w http.ResponseWriter, r *http.Request) {
 			h.push.Push()
 		}
 	}
-	writeJSON(w, http.StatusOK, resp)
+	writeJSON(w, http.StatusOK, struct {
+		syncing.Response
+		Release *releases.Release `json:"release,omitempty"`
+	}{resp, h.releaseFor(r.URL.Query().Get("app"))})
+}
+
+// releaseFor is the newest release when it is not the version the app says it
+// runs (POST /sync?app=0.1.5). The plugin says none and gets none.
+func (h *Handler) releaseFor(app string) *releases.Release {
+	if app == "" || h.release == nil {
+		return nil
+	}
+	latest := h.release()
+	if latest == nil || strings.TrimPrefix(latest.Tag, "v") == app {
+		return nil
+	}
+	return latest
 }
 
 // syncWait answers {"rev": R} once the server's rev differs from ?rev (a rev

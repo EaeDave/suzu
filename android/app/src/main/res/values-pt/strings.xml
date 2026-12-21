@@ -150,4 +150,14 @@
     <string name="holidays_add">Adicionar</string>
     <string name="holidays_cancel">Cancelar</string>
     <string name="holidays_delete">Apagar %1$s</string>
+    <string name="updates_channel">Versões novas</string>
+    <string name="update_notice">Suzu %1$s disponível</string>
+    <string name="update_notice_tap">Toque para ver o que mudou e atualizar</string>
+    <string name="section_version">VERSÃO</string>
+    <string name="version_checking">Procurando versão nova…</string>
+    <string name="version_newest">Em dia · conferido às %1$s</string>
+    <string name="version_newer">Saiu a %1$s</string>
+    <string name="version_failed">Não deu para conferir agora</string>
+    <string name="version_look">Procurar</string>
+    <string name="version_update">Atualizar</string>
 </resources>

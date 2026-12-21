@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import xyz.eaedave.suzu.data.Db
+import xyz.eaedave.suzu.update.Updates
 
 internal const val TAG = "Suzu"
 
@@ -79,7 +80,7 @@ object Sync {
   /** The tables whose writes are changes to send. */
   private val SYNCED = SyncClient.TABLES.keys.toTypedArray()
 
-  fun client(context: Context) = SyncClient(Db.get(context), cipher = KeystoreCipher)
+  fun client(context: Context) = SyncClient(Db.get(context), cipher = KeystoreCipher, appVersion = Updates.installed(context).orEmpty())
 
   /** One sync now, blocking. Then registers for push in the background when the server has push. */
   fun run(context: Context): SyncResult {
@@ -92,6 +93,7 @@ object Sync {
     } finally {
       SyncEvents.finished(app, result.changed)
     }
+    result.release?.let { Updates.announce(app, it.toString()) }
     if (result.ok) Push.registerLater(app)
     return result
   }

@@ -1,6 +1,7 @@
 package xyz.eaedave.suzu.sync
 
 import java.io.IOException
+import java.net.URLEncoder
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -38,8 +39,11 @@ data class SyncSettings(
   val push: PushConfig? = null,
 )
 
-/** How a sync ended: ok, off (nothing to sync with) or the failure word of [SyncClient.errorOf]. */
-data class SyncResult(val status: String, val changed: Int = 0) {
+/**
+ * How a sync ended: ok, off (nothing to sync with) or the failure word of [SyncClient.errorOf].
+ * `release` is the newest release of the app as the server knows it, when it is not this version.
+ */
+data class SyncResult(val status: String, val changed: Int = 0, val release: JsonObject? = null) {
   val ok get() = status == OK
 
   companion object {
@@ -52,12 +56,14 @@ data class SyncResult(val status: String, val changed: Int = 0) {
  * Keeps the phone's database and the Suzu server in step, ported from
  * sync/SyncClient.js and sync/Sync.qml: send the rows sync_state says are
  * still to send, in batches, and apply what changed elsewhere, the most recent
- * change winning. [cipher] keeps the token unreadable at rest.
+ * change winning. [cipher] keeps the token unreadable at rest; [appVersion]
+ * asks the server for a newer release along with the rows ("" asks nothing).
  */
 class SyncClient(
   private val db: Db,
   private val transport: Transport = HttpTransport(),
   private val cipher: TokenCipher = TokenCipher.PLAIN,
+  private val appVersion: String = "",
 ) {
   companion object {
     /** The synced columns, as the server takes them (server/internal/syncing/schema.go). */
@@ -249,6 +255,9 @@ class SyncClient(
     if (!settings.on || settings.url == "" || settings.token == "") return SyncResult(SyncResult.OFF)
     var rev = settings.rev
     var changed = 0
+    var release: JsonObject? = null
+    // In the address: a server from before releases ignores it.
+    val address = settings.url + "/sync" + if (appVersion == "") "" else "?app=" + URLEncoder.encode(appVersion, "UTF-8")
     for (round in 0 until MAX_ROUNDS) {
       val changes = pending(BATCH)
       val body = buildJsonObject {
@@ -256,7 +265,7 @@ class SyncClient(
         put("changes", buildJsonArray { changes.forEach { add(buildJsonObject { put("table", it.table); put("row", it.row) }) } })
       }
       val response = try {
-        transport.request("POST", settings.url + "/sync", settings.token, body.toString())
+        transport.request("POST", address, settings.token, body.toString())
       } catch (_: IOException) {
         return finish(errorOf(0), changed, now)
       }
@@ -279,6 +288,7 @@ class SyncClient(
         changed += apply(incoming, now)
         setRev(newRev)
         rev = newRev
+        release = answer["release"] as? JsonObject
         more = answer["more"]?.jsonPrimitive?.booleanOrNull == true
       } catch (e: Exception) {
         android.util.Log.w("Suzu", "sync answer refused: ${e.message}")
@@ -286,7 +296,7 @@ class SyncClient(
       }
       if (!(more || rebuilt || changes.size == BATCH) || round == MAX_ROUNDS - 1) break
     }
-    return finish("", changed, now)
+    return finish("", changed, now).copy(release = release)
   }
 
   /**
