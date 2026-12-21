@@ -187,7 +187,9 @@ class WidgetTest : StoreTest() {
     val p = mutablePreferencesOf()
     WidgetState.selectDay(p, LocalDate.parse("2026-12-20"), today)
     render(load(p)) {
-      onNode(hasContentDescription("鈴 December 20")).assertExists()
+      // The title stays on today (the desktop's hero); the list's header names the day.
+      onNode(hasContentDescription("鈴 December 19")).assertExists()
+      onNode(hasContentDescription("鈴 December 20")).assertDoesNotExist()
       onNode(hasText("Sun, Dec 20")).assertExists()
       onNode(hasText("Escovar os dentes")).assertExists()
     }
