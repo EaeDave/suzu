@@ -1,30 +1,23 @@
 #!/usr/bin/env bash
-# Two databases syncing through the real server: a throwaway Postgres in Docker
-# and the Go server (server/cmd/suzu-server) on a free port, both gone after.
+# Two databases syncing through the real server: the Go server
+# (server/cmd/suzu-server) on a free port with a throwaway SQLite file, both
+# gone after.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 tmp="$(mktemp -d)"
-db="suzu-sync-test-$$"
 server_pid=""
 cleanup() {
   [[ -n "$server_pid" ]] && kill "$server_pid" 2>/dev/null || true
-  docker rm -f "$db" >/dev/null 2>&1 || true
   rm -rf "$tmp"
 }
 trap cleanup EXIT
 
-docker run -d --name "$db" -e POSTGRES_PASSWORD=test -p 127.0.0.1::5432 postgres:17-alpine >/dev/null
-pg_port="$(docker port "$db" 5432/tcp | head -1 | sed 's/.*://')"
-for _ in $(seq 60); do
-  docker exec "$db" pg_isready -U postgres -h 127.0.0.1 >/dev/null 2>&1 && break
-  sleep 0.5
-done
 (cd "$root/server" && go build -o "$tmp/suzu-server" ./cmd/suzu-server)
 
 port="$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')"
 token="sync-test-$$-token"
-DATABASE_URL="postgres://postgres:test@127.0.0.1:$pg_port/postgres" SUZU_TOKEN="$token" PORT="$port" \
+SUZU_DB="$tmp/server.db" SUZU_TOKEN="$token" PORT="$port" \
   "$tmp/suzu-server" >"$tmp/server.log" 2>&1 &
 server_pid=$!
 for _ in $(seq 60); do

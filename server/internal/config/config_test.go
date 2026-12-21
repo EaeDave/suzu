@@ -10,19 +10,22 @@ func env(values map[string]string) func(string) string {
 }
 
 func TestFromEnv(t *testing.T) {
-	cfg, err := FromEnv(env(map[string]string{"DATABASE_URL": "postgres://x", "SUZU_TOKEN": "t"}))
-	if err != nil || cfg.Addr != ":3000" || cfg.Token != "t" || cfg.DatabaseURL != "postgres://x" {
+	cfg, err := FromEnv(env(map[string]string{"SUZU_TOKEN": "t"}))
+	if err != nil || cfg.Addr != ":3000" || cfg.Token != "t" || cfg.DBPath != "/data/suzu.db" || cfg.PostgresURL != "" {
 		t.Fatalf("defaults: got %+v, %v", cfg, err)
+	}
+	set, err := FromEnv(env(map[string]string{"SUZU_TOKEN": "t", "SUZU_DB": "/tmp/s.db", "DATABASE_URL": "postgres://x"}))
+	if err != nil || set.DBPath != "/tmp/s.db" || set.PostgresURL != "postgres://x" {
+		t.Fatalf("database settings: got %+v, %v", set, err)
 	}
 	cases := []struct {
 		name     string
 		values   map[string]string
 		fragment string
 	}{
-		{"no database", map[string]string{"SUZU_TOKEN": "t"}, "DATABASE_URL"},
-		{"no token", map[string]string{"DATABASE_URL": "postgres://x"}, "SUZU_TOKEN"},
-		{"bad port", map[string]string{"DATABASE_URL": "postgres://x", "SUZU_TOKEN": "t", "PORT": "web"}, "PORT"},
-		{"port out of range", map[string]string{"DATABASE_URL": "postgres://x", "SUZU_TOKEN": "t", "PORT": "70000"}, "PORT"},
+		{"no token", map[string]string{"SUZU_DB": "/tmp/s.db"}, "SUZU_TOKEN"},
+		{"bad port", map[string]string{"SUZU_TOKEN": "t", "PORT": "web"}, "PORT"},
+		{"port out of range", map[string]string{"SUZU_TOKEN": "t", "PORT": "70000"}, "PORT"},
 	}
 	for _, c := range cases {
 		if _, err := FromEnv(env(c.values)); err == nil || !strings.Contains(err.Error(), c.fragment) {
@@ -37,7 +40,7 @@ func TestFromEnv(t *testing.T) {
 func TestFirebaseFromEnv(t *testing.T) {
 	full := func() map[string]string {
 		return map[string]string{
-			"DATABASE_URL": "postgres://x", "SUZU_TOKEN": "t",
+			"SUZU_TOKEN":               "t",
 			"FIREBASE_SERVICE_ACCOUNT": `{"type":"service_account","project_id":"suzu-1","private_key":"secret-key"}`,
 			"FIREBASE_APP_ID":          "1:2:android:3", "FIREBASE_API_KEY": "AIza", "FIREBASE_SENDER_ID": "2",
 		}

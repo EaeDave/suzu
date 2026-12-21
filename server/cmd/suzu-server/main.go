@@ -15,8 +15,8 @@ import (
 
 	"github.com/EaeDave/suzu/server/internal/config"
 	"github.com/EaeDave/suzu/server/internal/httpapi"
-	"github.com/EaeDave/suzu/server/internal/postgres"
 	"github.com/EaeDave/suzu/server/internal/push"
+	"github.com/EaeDave/suzu/server/internal/sqlite"
 )
 
 // shutdownGrace is how long requests in flight get to finish on stop.
@@ -37,7 +37,7 @@ func run(ctx context.Context, log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	store, err := postgres.Open(ctx, cfg.DatabaseURL)
+	store, err := sqlite.Open(ctx, cfg.DBPath)
 	if err != nil {
 		return err
 	}
@@ -45,6 +45,23 @@ func run(ctx context.Context, log *slog.Logger) error {
 	if err := store.Migrate(ctx); err != nil {
 		return err
 	}
+	if cfg.PostgresURL != "" {
+		copied, err := store.ImportPostgres(ctx, cfg.PostgresURL)
+		if err != nil {
+			return err
+		}
+		if copied {
+			log.Info("copied the data from Postgres (DATABASE_URL); remove that variable now")
+		} else {
+			log.Info("DATABASE_URL ignored: the SQLite database already has data")
+		}
+	}
+	// Rev 0 on a server that had data means the volume at /data is missing.
+	rev, err := store.Rev(ctx)
+	if err != nil {
+		return err
+	}
+	log.Info("database", "path", cfg.DBPath, "rev", rev)
 
 	opts := httpapi.Options{Token: cfg.Token, Log: log}
 	if f := cfg.Firebase; f != nil {

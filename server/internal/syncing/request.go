@@ -49,7 +49,7 @@ func (r Row) ID() string {
 	return id
 }
 
-// Change is one row as JSON carries it in an answer, untouched from Postgres.
+// Change is one row as JSON carries it in an answer, untouched from the database.
 type Change struct {
 	Table string          `json:"table"`
 	Row   json.RawMessage `json:"row"`
@@ -268,7 +268,7 @@ func parseValue(column Column, raw json.RawMessage, where string) (any, error) {
 			return nil, invalid("%s has %d characters, expected at most %d", where, n, maxText)
 		}
 		if strings.ContainsRune(text, 0) {
-			return nil, invalid("%s has a NUL character, which Postgres text cannot hold", where)
+			return nil, invalid("%s has a NUL character, which the stored JSON would cut short", where)
 		}
 		return text, nil
 	case Int:

@@ -138,7 +138,7 @@ func TestPushAfterSync(t *testing.T) {
 	}
 }
 
-// The whole server over HTTP against Postgres: the JSON the plugin reads.
+// The whole server over HTTP against SQLite: the JSON the plugin reads.
 func TestSyncOverHTTP(t *testing.T) {
 	store := testdb.Open(t)
 	server := httptest.NewServer(httpapi.New(store, httpapi.Options{Token: "tok", Log: discard}))

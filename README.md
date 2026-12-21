@@ -97,16 +97,19 @@ Suzu sends a change a few seconds after you make it, and the server tells every 
 
 ### Run your own server
 
-The server lives in [`server/`](server/) (Go and Postgres). With Docker:
+The server lives in [`server/`](server/) (Go, with its data in one SQLite file). With Docker:
 
 ```sh
 cd server
 export SUZU_TOKEN="$(openssl rand -base64 32)"   # the token you paste in Suzu
-export POSTGRES_PASSWORD="$(openssl rand -hex 24)"
 docker compose up -d
 ```
 
-It listens on port 3000 over plain HTTP: put it behind HTTPS (a reverse proxy, Coolify, Caddy…) before pointing Suzu at it. Keep both values somewhere safe; the token is the only key to your data. The reverse proxy must let a request stay open for about 30 seconds: that is how computers hear about changes at once.
+It listens on port 3000 over plain HTTP: put it behind HTTPS (a reverse proxy, Coolify, Caddy…) before pointing Suzu at it. Keep the token somewhere safe; it is the only key to your data. The reverse proxy must let a request stay open for about 30 seconds: that is how computers hear about changes at once.
+
+The data is `suzu.db` in the `suzu-data` volume (`/data` in the container, or wherever `SUZU_DB` points); back up that volume. Without a volume at `/data`, every new container starts empty.
+
+**Coming from the Postgres version.** Mount the volume at `/data` and keep `DATABASE_URL` set for one start: the server copies everything from Postgres into the new file, keeping each device's place, and logs `copied the data from Postgres`. Then remove `DATABASE_URL` and the Postgres database.
 
 ## Android widget (optional)
 
@@ -165,7 +168,7 @@ Clone the repository into `~/.config/omarchy/plugins/eaedave.suzu` and run `omar
 omarchy-restart-shell
 ```
 
-Checks (about a second each; `sync-test.sh` and the server tests need Docker):
+Checks (about a second each):
 
 ```sh
 omarchy plugin validate .
@@ -173,7 +176,7 @@ for t in tests/*-test.sh; do "$t"; done
 server/test/run.sh
 ```
 
-The Android app lives in [`android/`](android/) (Kotlin, Jetpack Glance for the widget, Room). Java comes from [mise](https://mise.jdx.dev) (`android/mise.toml`) and the Android SDK from the [Android CLI](https://developer.android.com/tools/agents/android-cli) (`android sdk install platforms/android-36 build-tools/36.0.0 platform-tools`). Its tests run against a real server and Postgres in Docker:
+The Android app lives in [`android/`](android/) (Kotlin, Jetpack Glance for the widget, Room). Java comes from [mise](https://mise.jdx.dev) (`android/mise.toml`) and the Android SDK from the [Android CLI](https://developer.android.com/tools/agents/android-cli) (`android sdk install platforms/android-36 build-tools/36.0.0 platform-tools`). Its tests run against a real server:
 
 ```sh
 android/test/run.sh test lint assembleDebug

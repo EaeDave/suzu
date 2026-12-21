@@ -1,13 +1,14 @@
-package postgres_test
+package sqlite_test
 
 import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"path/filepath"
 	"sync"
 	"testing"
 
-	"github.com/EaeDave/suzu/server/internal/postgres"
+	"github.com/EaeDave/suzu/server/internal/sqlite"
 	"github.com/EaeDave/suzu/server/internal/syncing"
 	"github.com/EaeDave/suzu/server/internal/testdb"
 )
@@ -37,7 +38,7 @@ type change struct {
 
 // doSync runs one sync with the given rows through the request parser, as the
 // HTTP side would.
-func doSync(t *testing.T, store *postgres.Store, since int64, changes ...change) syncing.Response {
+func doSync(t *testing.T, store *sqlite.Store, since int64, changes ...change) syncing.Response {
 	t.Helper()
 	if changes == nil {
 		changes = []change{}
@@ -77,6 +78,35 @@ func TestMigrateTwiceKeepsData(t *testing.T) {
 	}
 	if got := doSync(t, store, 0); len(got.Changes) != 1 {
 		t.Fatalf("got %d rows after a second migrate, want 1", len(got.Changes))
+	}
+}
+
+func TestARestartKeepsRowsAndRev(t *testing.T) {
+	// URI characters in the name must stay part of the file name.
+	path := filepath.Join(t.TempDir(), "su zu#1?%.db")
+	store, err := sqlite.Open(ctx, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Migrate(ctx); err != nil {
+		t.Fatal(err)
+	}
+	rev := doSync(t, store, 0, change{"tasks", task(nil)}, change{"tasks", task(nil)}).Rev
+	store.Close()
+
+	again, err := sqlite.Open(ctx, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer again.Close()
+	if err := again.Migrate(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := doSync(t, again, 0); len(got.Changes) != 2 || got.Rev != rev {
+		t.Fatalf("after a restart: %d rows at rev %d, want 2 at %d", len(got.Changes), got.Rev, rev)
+	}
+	if next := doSync(t, again, rev, change{"tasks", task(nil)}).Rev; next != rev+1 {
+		t.Fatalf("the next change after a restart got rev %d, want %d", next, rev+1)
 	}
 }
 

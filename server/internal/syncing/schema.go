@@ -1,6 +1,6 @@
 // Package syncing holds what the Suzu plugin and server agree on: the synced
 // tables and their columns, and how a sync request is read and checked. It
-// knows nothing about HTTP or Postgres.
+// knows nothing about HTTP or the database.
 //
 // The tables mirror the plugin's SQLite (tasks/TaskStore.js, version 10 and
 // up), minus what each computer keeps for itself: a task's notified_at, and
@@ -11,15 +11,15 @@ package syncing
 
 import "slices"
 
-// Kind is how a column's values are typed in JSON and stored in Postgres.
+// Kind is how a column's values are typed in JSON and stored in SQLite.
 type Kind int
 
 const (
 	// Text is a JSON string, stored as TEXT.
 	Text Kind = iota
-	// Int is a JSON whole number within Postgres INTEGER, stored as INTEGER.
+	// Int is a JSON whole number within 32 bits (the range the first server kept), stored as INTEGER.
 	Int
-	// Real is any finite JSON number, stored as DOUBLE PRECISION.
+	// Real is any finite JSON number, stored as REAL.
 	Real
 )
 
