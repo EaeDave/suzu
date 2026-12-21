@@ -87,7 +87,7 @@ It listens on port 3000 over plain HTTP: put it behind HTTPS (a reverse proxy, C
 
 ## Android widget (optional)
 
-An Android app (Android 12 or newer) that is only a home-screen widget: one widget filling a page, with the same calendar, dots, list filter, habits and the selected day's tasks as the panel, in Suzu's colors. You tick tasks, add habit steps, pick a day or a list right on the widget; tapping a task or **Add task** opens a small sheet over the home screen to create or edit it (time, reminders, repeat, list, star, icon, Won't do, Delete). Reminders ring on the phone too, even with the screen off.
+An Android app (Android 12 or newer) that is only a home-screen widget: one widget filling a page, with the same calendar, dots, list filter, habits and the selected day's tasks as the panel, in Suzu's colors. You tick tasks, add habit steps, pick a day or a list right on the widget; tapping a task or **Add task** opens a small sheet over the home screen to create or edit it (time, reminders, repeat, list, star, icon, Won't do, Delete). Reminders ring on the phone too, even with the screen off, with the task's icon. The phone plays the panel's own sounds (the files in `sounds/`, built into the app) for the same actions, at the phone's system volume; **Sounds** in the app's settings turns them off.
 
 It needs a [sync server](#run-your-own-server): the phone and your computers share data through it. Nothing else in Suzu changes if you skip it.
 
