@@ -37,6 +37,9 @@ object Updates {
   private const val SKIPPED = "update.skipped"
   private const val MAX_NOTES = 5
 
+  /** Held while telling of a version, so a sync and the open app never both do. */
+  private val telling = Any()
+
   /**
    * The release in GitHub's JSON, or null when it is not one (malformed, no
    * version tag, a link outside GitHub): it comes from the network.
@@ -95,16 +98,21 @@ object Updates {
    * version while it is newer and not skipped; without the notification
    * permission it stays to be told.
    */
-  fun announce(context: Context, json: String) {
+  fun announce(context: Context, json: String): Unit = synchronized(telling) {
     val prefs = Db.get(context).lists
-    val release = toOffer(installed(context).orEmpty(), parse(json), skipped(context)) ?: return
+    val release = toOffer(installed(context).orEmpty(), parse(json), skipped(context)) ?: return@synchronized
     prefs.setPref(LATEST, stored(release))
-    if ((prefs.pref(NOTIFIED) as? JsonPrimitive)?.contentOrNull == release.version) return
+    if ((prefs.pref(NOTIFIED) as? JsonPrimitive)?.contentOrNull == release.version) return@synchronized
     if (UpdateNotice.show(context, release)) told(context, release.version)
   }
 
-  /** The user was told of this version: no notice for it anymore. */
-  fun told(context: Context, version: String) = Db.get(context).lists.setPref(NOTIFIED, JsonPrimitive(version))
+  /** The open app says it itself: no notice for this version anymore, and the one showing goes. */
+  fun shownInApp(context: Context, newer: Release?) = synchronized(telling) {
+    newer?.let { told(context, it.version) }
+    UpdateNotice.cancel(context)
+  }
+
+  private fun told(context: Context, version: String) = Db.get(context).lists.setPref(NOTIFIED, JsonPrimitive(version))
 
   private fun skipped(context: Context): String? = (Db.get(context).lists.pref(SKIPPED) as? JsonPrimitive)?.contentOrNull
 

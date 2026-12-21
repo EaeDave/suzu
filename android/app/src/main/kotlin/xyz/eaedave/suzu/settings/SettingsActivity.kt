@@ -396,7 +396,7 @@ private fun VersionRow(updates: UpdateState) {
         .width(104.dp)
         .height(Spacing.field)
         .border(1.dp, if (offer) SuzuColors.accent else SuzuColors.border)
-        .clickable { if (offer) updates.open() else updates.check(byHand = true) },
+        .clickable(enabled = !updates.checking) { if (offer) updates.open() else updates.check(byHand = true) },
       contentAlignment = Alignment.Center,
     ) {
       BasicText(

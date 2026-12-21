@@ -144,7 +144,8 @@ class UpdatesTest {
     announce(github("v99.0.0"))
     assertEquals(listOf("Suzu 99.0.0 is out"), titles())
 
-    UpdateNotice.cancel(context)
+    // Seen in the open app: its notice goes and does not come back.
+    io { Updates.shownInApp(context, Updates.parse(github("v99.0.0"))) }
     announce(github("v99.0.0"))
     assertEquals("the same version is told once", emptyList<String>(), titles())
     io { Updates.skip(context, "99.0.1") }
@@ -152,6 +153,18 @@ class UpdatesTest {
     assertEquals("a skipped version stays quiet", emptyList<String>(), titles())
     announce(github("v99.0.2"))
     assertEquals(listOf("Suzu 99.0.2 is out"), titles())
+  }
+
+  @Test
+  fun aBlockedChannelLeavesTheVersionToBeTold() {
+    val notices = context.getSystemService(android.app.NotificationManager::class.java)
+    notices.createNotificationChannel(android.app.NotificationChannel("updates", "x", android.app.NotificationManager.IMPORTANCE_NONE))
+    io { Updates.announce(context, github("v99.0.0")) }
+    assertEquals(0, notices.activeNotifications.size)
+    // The user unblocks it in Android's settings.
+    notices.getNotificationChannel("updates").importance = android.app.NotificationManager.IMPORTANCE_DEFAULT
+    io { Updates.announce(context, github("v99.0.0")) }
+    assertEquals(1, notices.activeNotifications.size)
   }
 
   @Test

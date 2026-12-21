@@ -71,9 +71,7 @@ class UpdateState(private val app: Context, private val url: String, private val
     scope.launch {
       val (found, shown) = withContext(Dispatchers.IO) {
         val found = Updates.check(app, url)
-        // The screen says it now: a sync landing meanwhile must not notify too.
-        found.newer?.let { Updates.told(app, it.version) }
-        UpdateNotice.cancel(app)
+        Updates.shownInApp(app, found.newer)
         found to if (byHand) found.newer else Updates.offer(app, found)
       }
       status = found

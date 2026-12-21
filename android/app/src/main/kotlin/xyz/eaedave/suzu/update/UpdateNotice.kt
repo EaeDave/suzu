@@ -17,10 +17,11 @@ object UpdateNotice {
   private const val TAG = "update"
   private const val ID = 1
 
-  /** False when notifications are off for the app: nothing was shown. */
+  /** False when notifications are off, for the app or for this channel: nothing was shown. */
   fun show(context: Context, release: Release): Boolean {
     val notices = context.getSystemService(NotificationManager::class.java)
     if (!notices.areNotificationsEnabled()) return false
+    if (notices.getNotificationChannel(CHANNEL)?.importance == NotificationManager.IMPORTANCE_NONE) return false
     notices.createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.updates_channel), NotificationManager.IMPORTANCE_DEFAULT))
     // CLEAR_TOP opens the screen anew when it was left open, so it checks and offers.
     val open = PendingIntent.getActivity(

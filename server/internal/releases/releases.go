@@ -121,8 +121,8 @@ func (w *Watcher) fetch(ctx context.Context) (*Release, time.Duration, error) {
 // hourly limit resets once it is used up. Never sooner than the schedule.
 func limitWait(h http.Header, now time.Time) time.Duration {
 	wait := every
-	if seconds, err := strconv.Atoi(h.Get("Retry-After")); err == nil {
-		wait = time.Duration(min(seconds, int(maxWait/time.Second))) * time.Second
+	if seconds, err := strconv.ParseInt(h.Get("Retry-After"), 10, 64); err == nil {
+		wait = time.Duration(min(seconds, int64(maxWait/time.Second))) * time.Second
 	} else if reset, err := strconv.ParseInt(h.Get("X-RateLimit-Reset"), 10, 64); err == nil && h.Get("X-RateLimit-Remaining") == "0" {
 		wait = min(time.Unix(reset, 0).Sub(now), maxWait) + time.Second
 	}
