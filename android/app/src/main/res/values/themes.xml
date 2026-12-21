@@ -7,6 +7,12 @@
         <item name="android:windowLightStatusBar">false</item>
     </style>
 
+    <!-- The widget's task box: an activity that closes at once, with no window or animation. -->
+    <style name="Theme.Suzu.Tap" parent="android:Theme">
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:windowIsTranslucent">true</item>
+    </style>
+
     <!-- The edit sheet: see-through, so the home screen stays behind it. -->
     <style name="Theme.Suzu.Sheet">
         <item name="android:windowBackground">@android:color/transparent</item>

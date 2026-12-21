@@ -1,6 +1,7 @@
 package xyz.eaedave.suzu.widget
 
 import android.content.Context
+import android.widget.RemoteViews
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -16,6 +17,7 @@ import androidx.glance.LocalContext
 import androidx.glance.action.Action
 import androidx.glance.action.actionParametersOf
 import androidx.glance.action.clickable
+import androidx.glance.appwidget.AndroidRemoteViews
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.cornerRadius
@@ -422,18 +424,20 @@ private fun TaskRow(data: WidgetData, task: Task, overdue: Boolean = false) {
     task.done -> writeTap(WriteAction.UNDONE, "${task.id} ${task.day}")
     else -> writeTap(WriteAction.DONE, "${task.id} ${task.day}")
   }
-  val box = when {
-    task.wontDo -> Bitmaps.box(context, context.px(18.dp), SuzuColors.foreground.copy(alpha = 0.12f).toArgb(), 0, Glyph.CLOSE, Shade.dimmed.toArgb())
-    task.done -> Bitmaps.box(context, context.px(18.dp), SuzuColors.foreground.copy(alpha = 0.25f).toArgb(), 0, Glyph.CHECK, SuzuColors.foreground.toArgb())
-    else -> Bitmaps.box(context, context.px(18.dp), 0, SuzuColors.border.toArgb(), null, 0)
-  }
   val faded = { c: Color -> if (task.wontDo) c.copy(alpha = 0.6f) else c }
+  val label = context.getString(if (task.done) R.string.widget_task_reopen else R.string.widget_task_done, task.title)
   Row(GlanceModifier.fillMaxWidth().height(36.dp), verticalAlignment = Alignment.CenterVertically) {
-    Image(
-      ImageProvider(box),
-      contentDescription = context.getString(if (task.done) R.string.widget_task_reopen else R.string.widget_task_done, task.title),
-      modifier = GlanceModifier.size(18.dp).clickable(check),
-    )
+    if (overdue || task.wontDo) {
+      // A late task opens the question first; a Won't Do box shows its ✕ (and reopens like a done one).
+      val box = if (task.wontDo) {
+        Bitmaps.box(context, context.px(18.dp), SuzuColors.foreground.copy(alpha = 0.12f).toArgb(), 0, Glyph.CLOSE, Shade.dimmed.toArgb())
+      } else {
+        Bitmaps.box(context, context.px(18.dp), 0, SuzuColors.border.toArgb(), null, 0)
+      }
+      Image(ImageProvider(box), contentDescription = label, modifier = GlanceModifier.size(18.dp).clickable(check))
+    } else {
+      AndroidRemoteViews(taskBox(context, task), GlanceModifier.size(18.dp))
+    }
     Spacer(GlanceModifier.width(12.dp))
     if (Icons.has(task.icon)) {
       Icon(Icons.glyph(task.icon), faded(if (task.done) Shade.dimmed else SuzuColors.foreground), 15.dp)
@@ -442,6 +446,18 @@ private fun TaskRow(data: WidgetData, task: Task, overdue: Boolean = false) {
     TaskTitle(data, task, faded)
     Row(verticalAlignment = Alignment.CenterVertically) { TaskTrailing(task, overdue, faded) }
   }
+}
+
+/**
+ * An open or done task's box: a real CheckBox (res/drawable/widget_check.xml
+ * draws Bitmaps.box's two looks), so the launcher flips it on the tap itself;
+ * [TapActivity] then writes what it flipped to. Its label is the title alone:
+ * the box says checked or not itself, right from the tap.
+ */
+internal fun taskBox(context: Context, task: Task) = RemoteViews(context.packageName, R.layout.widget_task_check).apply {
+  setCompoundButtonChecked(R.id.check, task.done)
+  setContentDescription(R.id.check, task.title)
+  setOnCheckedChangeResponse(R.id.check, RemoteViews.RemoteResponse.fromFillInIntent(TapActivity.check(context, task)))
 }
 
 /** The title, then its star; Glance cannot measure text, so the star sits at the end to stay visible on a long title. */

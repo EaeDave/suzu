@@ -8,7 +8,10 @@ import androidx.glance.action.ActionParameters
 import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.state.updateAppWidgetState
 import java.time.LocalDate
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import xyz.eaedave.suzu.data.Db
 import xyz.eaedave.suzu.data.StoreError
@@ -81,6 +84,21 @@ class WriteAction : ActionCallback {
     const val UNDONE = "undone"
     /** A habit's + or ✓; ARG is "id day". */
     const val HABIT = "habit"
+
+    /**
+     * Writes that outlive what started them (the box's [TapActivity] closes at
+     * once), one at a time in tap order: a quick check then uncheck lands as
+     * the user left it.
+     */
+    private val background = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
+
+    /** [write] then redraw, in the background. */
+    fun launch(context: Context, op: String, arg: String) {
+      background.launch {
+        write(Db.get(context), op, arg)
+        SuzuWidget.refresh(context)
+      }
+    }
 
     /**
      * ARG for DONE/UNDONE is "id day", HABIT "id day done", as the widget drew

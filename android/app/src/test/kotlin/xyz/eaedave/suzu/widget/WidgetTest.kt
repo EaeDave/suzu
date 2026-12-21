@@ -1,12 +1,13 @@
 package xyz.eaedave.suzu.widget
 
 import android.content.Context
+import android.widget.CheckBox
+import android.widget.FrameLayout
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.mutablePreferencesOf
 import androidx.glance.action.actionParametersOf
-import androidx.glance.appwidget.testing.unit.assertHasRunCallbackClickAction
 import androidx.glance.appwidget.testing.unit.hasRunCallbackClickAction
 import androidx.glance.appwidget.testing.unit.runGlanceAppWidgetUnitTest
 import androidx.glance.appwidget.testing.unit.GlanceAppWidgetUnitTest
@@ -23,6 +24,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import xyz.eaedave.suzu.data.HabitFields
 import xyz.eaedave.suzu.data.StoreTest
+import xyz.eaedave.suzu.data.Task
 
 /** The widget drawn from a real (in-memory) database, as the phone would show it. */
 @RunWith(RobolectricTestRunner::class)
@@ -41,6 +43,12 @@ class WidgetTest : StoreTest() {
   private fun struck(text: String, yes: Boolean = true) = GlanceNodeMatcher<MappedNode>("'$text' struck: $yes") { node ->
     val emittable = node.value.emittable
     emittable is EmittableText && emittable.text == text && (emittable.style?.textDecoration == TextDecoration.LineThrough) == yes
+  }
+
+  /** A task's box as the launcher inflates it. */
+  private fun box(task: Task): CheckBox {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    return taskBox(context, task).apply(context, FrameLayout(context)) as CheckBox
   }
 
   private fun habit(title: String) = db.habits.create(HabitFields(title, "goal", (0..6).toList(), goal = 12.0, unit = "copos", step = 1.0), today.toString())
@@ -109,19 +117,17 @@ class WidgetTest : StoreTest() {
       onNode(hasText("COMPLETED")).assertExists()
       // Completed starts folded.
       onNode(hasText("Café da tarde")).assertDoesNotExist()
-      onNode(hasContentDescription("Complete Jantar")).assertHasRunCallbackClickAction<WriteAction>(
-        actionParametersOf(Params.OP to WriteAction.DONE, Params.ARG to "$dinner $today"),
-      )
     }
+    // An open task's box is unchecked: a tap checks it, which TapActivity writes as done (TapActivityTest).
+    val dinnerBox = box(data.tasks.open.single { it.id == dinner })
+    expect(!dinnerBox.isChecked && dinnerBox.contentDescription == "Jantar", "Jantar's box starts unchecked, named by its title")
     val open = mutablePreferencesOf().also { WidgetState.toggle(it, WidgetKeys.COMPLETED_OPEN) }
     render(load(open)) {
       onNode(struck("Café da tarde")).assertExists()
       onNode(struck("Academia", yes = false)).assertExists()
       onNode(struck("Jantar", yes = false)).assertExists()
-      onNode(hasContentDescription("Reopen Café da tarde")).assertHasRunCallbackClickAction<WriteAction>(
-        actionParametersOf(Params.OP to WriteAction.UNDONE, Params.ARG to "$coffee $today"),
-      )
     }
+    expect(box(data.completed.single { it.id == coffee }).isChecked, "a done task's box is checked, so a tap reopens it")
     db.tasks.setDone(coffee, false)
     render(load(open)) {
       onNode(hasText("0/2")).assertExists()
