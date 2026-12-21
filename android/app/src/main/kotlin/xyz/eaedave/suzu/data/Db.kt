@@ -1,11 +1,17 @@
 package xyz.eaedave.suzu.data
 
 import android.content.Context
+import android.database.Cursor
+import android.os.Handler
+import android.os.HandlerThread
+import android.os.Looper
 import androidx.room.Database
+import androidx.room.InvalidationTracker
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.sqlite.db.SimpleSQLiteQuery
 import androidx.sqlite.db.SupportSQLiteDatabase
+import androidx.sqlite.db.SupportSQLiteQuery
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
@@ -33,9 +39,29 @@ class Db(val room: SuzuDatabase) {
 
   fun <T> write(block: (Tx) -> T): T = room.runInTransaction<T> { block(Tx(room.openHelper.writableDatabase)) }
 
-  fun <T> read(block: (Tx) -> T): T = write(block)
+  /**
+   * Reads outside a transaction: with WAL each query takes a reader connection,
+   * so the widget never waits behind a sync or a reminder check that writes. A
+   * block of several queries may see a write land between them; the redraw
+   * after that write shows it.
+   */
+  fun <T> read(block: (Tx) -> T): T = block(Tx(room.openHelper.writableDatabase) { room.query(it) })
+
+  /**
+   * Runs `block` on a thread of its own once writes to `tables` stay quiet for
+   * [QUIET_MS]: a burst (taps, a sync) is one run, and the widget redraws
+   * before it instead of queueing behind it.
+   */
+  fun afterWrites(name: String, tables: Array<String>, block: () -> Unit) {
+    val settle = Settle(HandlerThread(name).apply { start() }.looper, QUIET_MS, block)
+    room.invalidationTracker.addObserver(object : InvalidationTracker.Observer(tables) {
+      override fun onInvalidated(tables: Set<String>) = settle.poke()
+    })
+  }
 
   companion object {
+    const val QUIET_MS = 1000L
+
     @Volatile private var shared: Db? = null
 
     fun get(context: Context): Db = shared ?: synchronized(this) {
@@ -48,12 +74,23 @@ class Db(val room: SuzuDatabase) {
   }
 }
 
+/** Runs `block` on `looper` once [poke] stops being called for `quietMs`: a burst of pokes is one run. */
+class Settle(looper: Looper, private val quietMs: Long, block: () -> Unit) {
+  private val handler = Handler(looper)
+  private val run = Runnable(block)
+
+  fun poke() {
+    handler.removeCallbacks(run)
+    handler.postDelayed(run, quietMs)
+  }
+}
+
 /** One row as SQLite gives it: Long, Double, String or null by column name. */
 typealias Row = Map<String, Any?>
 
-/** SQL inside a transaction, the way the plugin's tx.executeSql is used. */
-class Tx(private val db: SupportSQLiteDatabase) {
-  fun rows(sql: String, vararg args: Any?): List<Row> = db.query(SimpleSQLiteQuery(sql, args)).use { c ->
+/** SQL in one store call (a transaction when it writes), the way the plugin's tx.executeSql is used. */
+class Tx(private val db: SupportSQLiteDatabase, private val query: (SupportSQLiteQuery) -> Cursor = db::query) {
+  fun rows(sql: String, vararg args: Any?): List<Row> = query(SimpleSQLiteQuery(sql, args)).use { c ->
     val out = ArrayList<Row>(c.count)
     while (c.moveToNext()) {
       val row = HashMap<String, Any?>(c.columnCount)
