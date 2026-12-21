@@ -15,6 +15,9 @@ import xyz.eaedave.suzu.data.Db
 import xyz.eaedave.suzu.data.DayMark
 import xyz.eaedave.suzu.data.DayTasks
 import xyz.eaedave.suzu.data.Habit
+import xyz.eaedave.suzu.data.HolidayData
+import xyz.eaedave.suzu.data.HolidayEntry
+import xyz.eaedave.suzu.data.Holidays
 import xyz.eaedave.suzu.data.TaskList
 
 /**
@@ -93,6 +96,10 @@ data class WidgetData(
   val picker: Boolean,
   val completedOpen: Boolean,
   val habitsOpen: Boolean,
+  /** The calendar's holiday marks by day: "holiday" or "ring" (Holidays.markOf); unmarked days are absent. */
+  val holidayMarks: Map<String, String> = emptyMap(),
+  /** The selected day's holidays and dates, strongest first. */
+  val holidays: List<HolidayEntry> = emptyList(),
 ) {
   val isToday get() = day == today
   /** Won't Do tasks count on neither side (TaskColumn.qml). */
@@ -112,7 +119,7 @@ data class WidgetData(
     }
 
     /** Blocking: never on the main thread. */
-    fun load(db: Db, p: Preferences, today: LocalDate): WidgetData {
+    fun load(db: Db, p: Preferences, today: LocalDate, rules: HolidayData? = null): WidgetData {
       val day = WidgetState.dayOf(p, today)
       val month = WidgetState.monthOf(p, today)
       val weeks = weeksOf(month)
@@ -120,6 +127,10 @@ data class WidgetData(
       // A filtered list deleted elsewhere reads as every list.
       val filter = lists.firstOrNull { it.id == p[WidgetKeys.FILTER] }
       val todayKey = today.toString()
+      val options = db.holidays.options()
+      val holidayMarks = weeks.flatMap { it.days }.mapNotNull { d ->
+        Holidays.markOf(Holidays.entriesOn(rules, d.toString(), options)).takeIf { it != "" }?.let { d.toString() to it }
+      }.toMap()
       return WidgetData(
         today = today,
         day = day,
@@ -133,6 +144,8 @@ data class WidgetData(
         picker = p[WidgetKeys.PICKER] == true,
         completedOpen = p[WidgetKeys.COMPLETED_OPEN] == true,
         habitsOpen = p[WidgetKeys.HABITS_CLOSED] != true,
+        holidayMarks = holidayMarks,
+        holidays = Holidays.entriesOn(rules, day.toString(), options),
       )
     }
   }

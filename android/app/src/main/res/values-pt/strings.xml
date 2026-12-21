@@ -122,4 +122,32 @@
     <string name="update_how">Baixa o APK pelo navegador; o Android pede para confirmar a instalação.</string>
     <string name="update_now">Atualizar agora</string>
     <string name="update_skip">Pular esta versão</string>
+
+    <string name="holiday_kind_holiday">Feriado</string>
+    <string name="holiday_kind_optional">Ponto facultativo</string>
+    <string name="holiday_kind_commemorative">Data comemorativa</string>
+    <string name="holiday_scope_national">nacional</string>
+    <string name="holiday_scope_state">estadual</string>
+    <string name="holiday_scope_city">municipal</string>
+    <string name="holiday_scope_mine">meu</string>
+    <string name="holiday_until">até %1$s</string>
+    <string name="holiday_from">a partir das %1$s</string>
+    <string name="holiday_hour">%1$dh%2$02d</string>
+    <string name="holiday_hour_whole">%1$dh</string>
+
+    <string name="section_holidays">FERIADOS</string>
+    <string name="holidays_state">Estado</string>
+    <string name="holidays_city">Cidade</string>
+    <string name="holidays_none">Nenhum</string>
+    <string name="holidays_search">Buscar cidade</string>
+    <string name="holidays_note">Mostra feriados nacionais, do estado e da cidade.</string>
+    <string name="holidays_commemorative">Datas comemorativas</string>
+    <string name="holidays_commemorative_note">Dia das Mães, Namorados, Crianças…</string>
+    <string name="holidays_mine">Meus feriados</string>
+    <string name="holidays_name">Nome</string>
+    <string name="holidays_every_year">todo ano</string>
+    <string name="holidays_only_year">só %1$s</string>
+    <string name="holidays_add">Adicionar</string>
+    <string name="holidays_cancel">Cancelar</string>
+    <string name="holidays_delete">Apagar %1$s</string>
 </resources>

@@ -44,6 +44,16 @@ Item {
   // Shown above the day's tasks, inside their scroll (the habits); the panel
   // provides it.
   property Component listHeader: null
+  // The day's holidays and commemorative dates (holidays/Holidays.js
+  // entries), strongest first; the panel works them out.
+  property var holidays: []
+
+  // "<14:00" → "until 14:00" / "até 14h".
+  function periodText(period) {
+    if (!period) return ""
+    var time = period.slice(1)
+    return strings.t(period[0] === "<" ? "holidayUntil" : "holidayFrom").replace("%t", time).replace("%h", String(Number(time.slice(0, 2))))
+  }
 
   signal edited()
   signal leaveRequested()
@@ -733,6 +743,78 @@ Item {
         color: root.dimmed
         font.family: root.fontFamily
         font.pixelSize: Style.font.bodySmall
+      }
+    }
+
+    // One line per holiday or date: the kind and name, the scope on the
+    // right, the law under it.
+    Column {
+      objectName: "holidayLines"
+      visible: root.holidays.length > 0
+      width: parent.width
+      spacing: Style.space(4)
+
+      Repeater {
+        model: root.holidays
+
+        Item {
+          id: holidayLine
+          required property var modelData
+          readonly property bool strong: modelData.kind === "holiday"
+          readonly property color tint: strong ? Commons.Color.accent : root.dimmed
+          width: parent.width
+          height: holidayText.height + (lawText.visible ? lawText.height : 0)
+
+          Rectangle {
+            id: holidayMark
+            y: (holidayText.font.pixelSize * 1.3 - height) / 2
+            width: Style.space(holidayLine.strong ? 4 : 5)
+            height: width
+            radius: width / 2
+            color: holidayLine.strong ? holidayLine.tint : "transparent"
+            border.width: holidayLine.strong ? 0 : Style.spacing.hairline
+            border.color: holidayLine.tint
+          }
+
+          Text {
+            id: holidayText
+            objectName: "holidayLine"
+            x: Style.space(12)
+            width: parent.width - x - scopeText.implicitWidth - Style.space(8)
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            text: strings.t("holidayKind_" + holidayLine.modelData.kind) + ": " + holidayLine.modelData.name
+              + (holidayLine.modelData.period ? " (" + root.periodText(holidayLine.modelData.period) + ")" : "")
+            color: holidayLine.tint
+            font.family: root.fontFamily
+            font.pixelSize: Style.font.bodySmall
+          }
+
+          Text {
+            id: scopeText
+            anchors.right: parent.right
+            anchors.top: parent.top
+            textFormat: Text.PlainText
+            text: strings.t("holidayScope_" + holidayLine.modelData.scope)
+            color: root.dimmed
+            font.family: root.fontFamily
+            font.pixelSize: Style.font.caption
+          }
+
+          Text {
+            id: lawText
+            visible: holidayLine.modelData.law !== ""
+            anchors.top: holidayText.bottom
+            x: holidayText.x
+            width: parent.width - x
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            text: holidayLine.modelData.law
+            color: root.dimmed
+            font.family: root.fontFamily
+            font.pixelSize: Style.font.caption
+          }
+        }
       }
     }
 

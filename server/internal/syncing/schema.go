@@ -81,6 +81,10 @@ var tables = []Table{
 		Column{"goal", Real, true}),
 	table("habit_times",
 		Column{"habit_id", Text, true}, Column{"time", Text, true}),
+	// Holidays the owner adds by hand; yearly 1 repeats day's month and day.
+	table("custom_holidays",
+		Column{"day", Text, true}, Column{"name", Text, true}, Column{"yearly", Int, true},
+		Column{"created_at", Text, true}),
 }
 
 // Tables returns every synced table, in a fixed order.

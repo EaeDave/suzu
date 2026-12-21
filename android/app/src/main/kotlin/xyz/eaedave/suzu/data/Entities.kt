@@ -92,6 +92,17 @@ data class HabitNotifiedEntity(
   val session: String?,
 )
 
+@Entity(tableName = "custom_holidays")
+data class CustomHolidayEntity(
+  @PrimaryKey val id: String,
+  val day: String,
+  val name: String,
+  val yearly: Int,
+  val created_at: String,
+  val updated_at: String,
+  val deleted_at: String?,
+)
+
 // Local only: small choices as JSON (sync settings, the widget's list filter).
 @Entity(tableName = "prefs")
 data class PrefEntity(

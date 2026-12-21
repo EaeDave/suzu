@@ -40,6 +40,9 @@ func oldPostgres(t *testing.T) (*pgx.Conn, string) {
 		"CREATE TABLE devices (token TEXT PRIMARY KEY, updated_at TIMESTAMPTZ NOT NULL DEFAULT now())",
 	}
 	for _, tb := range syncing.Tables() {
+		if tb.Name == "custom_holidays" {
+			continue // the Postgres version never had it
+		}
 		defs := []string{}
 		for _, c := range tb.Columns {
 			defs = append(defs, c.Name+" "+types[c.Kind])

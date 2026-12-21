@@ -57,6 +57,14 @@ func (s *Store) ImportPostgres(ctx context.Context, url string) (copied bool, er
 		last = 0
 	}
 	for _, t := range syncing.Tables() {
+		// Tables added after the Postgres version (custom_holidays) are not there.
+		var present bool
+		if err := src.QueryRow(ctx, "SELECT to_regclass($1) IS NOT NULL", t.Name).Scan(&present); err != nil {
+			return false, fmt.Errorf("look for %s in Postgres: %w", t.Name, err)
+		}
+		if !present {
+			continue
+		}
 		highest, err := s.copyTable(ctx, src, tx, t)
 		if err != nil {
 			return false, err

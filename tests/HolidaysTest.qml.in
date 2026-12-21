@@ -1,0 +1,119 @@
+import QtQuick
+import Quickshell
+import "file://@ROOT@/tasks/TaskStore.js" as TaskStore
+import "file://@ROOT@/holidays/HolidayStore.js" as HolidayStore
+import "file://@ROOT@/holidays/Holidays.js" as Holidays
+import "file://@ROOT@/holidays"
+
+// Holidays from the real br.json for Macaé (RJ), the own holidays in the
+// store (v12 on a fresh database) and in the engine. ShellRoot opens no
+// window; the checks run from a Timer once br.json is read.
+ShellRoot {
+  id: root
+
+  function fail(message) {
+    console.log("holidays-test: FAIL " + message)
+    Qt.quit()
+    throw new Error(message)
+  }
+
+  function expect(condition, message) {
+    if (!condition) fail(message)
+  }
+
+  function expectThrows(fn, fragment, message) {
+    try { fn() } catch (e) {
+      expect(String(e.message).indexOf(fragment) !== -1, message + ": wrong error " + e.message)
+      return
+    }
+    fail(message + ": did not throw")
+  }
+
+  HolidayData { id: data }
+
+  readonly property var macae: ({ uf: "RJ", city: "3302403", commemorative: true, custom: [] })
+
+  // "kind name (scope)" of a day's entries, strongest first.
+  function day(key, options) {
+    return Holidays.entriesOn(data.data, key, options || root.macae).map(function(e) { return e.kind + " " + e.name + " (" + e.scope + ")" }).join("|")
+  }
+
+  function has(key, text, options) {
+    expect(day(key, options).indexOf(text) !== -1, key + " has " + text + ": " + day(key, options))
+  }
+
+  Timer {
+    running: true
+    interval: 50
+    repeat: true
+    onTriggered: if (data.data) { stop(); root.run() }
+  }
+
+  Timer { running: true; interval: 20000; onTriggered: root.fail("br.json never loaded") }
+
+  function run() {
+    // Easter, and the days that move with it.
+    expect(JSON.stringify([Holidays.easter(2025), Holidays.easter(2026), Holidays.easter(2027)]) === "[[4,20],[4,5],[3,28]]", "Easter dates")
+
+    has("2026-04-03", "holiday Sexta-feira Santa (city)")
+    has("2026-06-04", "holiday Corpus Christi (city)")
+    has("2026-06-24", "holiday São João Batista (city)")
+    has("2026-07-29", "holiday Santa Marta e Aniversário de Macaé (city)")
+    has("2026-04-23", "holiday Dia de São Jorge (state)")
+    has("2026-02-17", "holiday Terça-feira de Carnaval (state)")
+    expect(day("2026-02-16") === "optional Segunda-feira de Carnaval (city)", "the national Carnaval merges into the city's Monday: " + day("2026-02-16"))
+    var june12 = Holidays.entriesOn(data.data, "2026-06-12", root.macae)
+    expect(june12.some(function(e) { return e.name === "Dia dos Namorados" && e.scope === "national" && e.marked })
+      && june12.some(function(e) { return e.name === "Dia Municipal do Pedal Azul" && e.scope === "city" && !e.marked }), "06-12: Namorados marked, Pedal Azul only listed: " + JSON.stringify(june12))
+    expect(Holidays.markOf(june12) === "ring", "06-12 is a ring")
+    has("2026-10-12", "holiday Nossa Senhora Aparecida")
+    has("2026-10-12", "commemorative Dia das Crianças")
+    expect(Holidays.markOf(Holidays.entriesOn(data.data, "2026-10-12", root.macae)) === "holiday", "10-12 is a holiday mark")
+
+    has("2027-03-26", "holiday Sexta-feira Santa")
+    has("2027-05-27", "holiday Corpus Christi")
+    has("2027-02-09", "holiday Terça-feira de Carnaval")
+    has("2027-02-08", "optional Carnaval (national)")
+    has("2027-10-28", "optional Dia do Servidor Público federal")
+
+    // Commemorative dates off: Namorados goes, the holidays stay.
+    var quiet = { uf: "RJ", city: "3302403", commemorative: false, custom: [] }
+    expect(day("2026-06-12", quiet) === "", "commemorative dates off empty 06-12: " + day("2026-06-12", quiet))
+    expect(day("2026-10-12", quiet).indexOf("Dia das Crianças") === -1, "and drop Dia das Crianças")
+
+    // The store: v12 on a fresh database, add/list/remove.
+    var db = TaskStore.open("suzu-holidays-test")
+    expect(Number(db.version) === TaskStore.MIGRATIONS.length && TaskStore.MIGRATIONS.length === 12, "a fresh database reaches v12: " + db.version)
+    expectThrows(function() { HolidayStore.add(db, "2026-02-30", "x", false) }, "expected a date", "a day that does not exist")
+    expectThrows(function() { HolidayStore.add(db, "2026-08-15", "  ", false) }, "empty", "a blank name")
+    expectThrows(function() { HolidayStore.add(db, "2026-08-15", new Array(62).join("a"), false) }, "at most 60", "a long name")
+    var yearly = HolidayStore.add(db, "2026-08-15", "  Folga   da empresa ", true, "2026-12-01T10:00:00.000Z")
+    var once = HolidayStore.add(db, "2026-03-02", "Ponte", false, "2026-12-01T10:00:00.000Z")
+    expect(JSON.stringify(HolidayStore.list(db)) === JSON.stringify([
+      { id: once, day: "2026-03-02", name: "Ponte", yearly: 0 },
+      { id: yearly, day: "2026-08-15", name: "Folga da empresa", yearly: 1 }]), "listed by month and day, name cleaned: " + JSON.stringify(HolidayStore.list(db)))
+
+    var options = HolidayStore.options(db)
+    expect(options.uf === "" && options.city === "" && options.commemorative === true, "no state, no city, commemorative on by default")
+    has("2026-08-15", "holiday Folga da empresa (mine)", options)
+    has("2027-08-15", "holiday Folga da empresa (mine)", options)
+    has("2026-03-02", "holiday Ponte (mine)", options)
+    expect(day("2027-03-02", options).indexOf("Ponte") === -1, "a one-off holiday only in its year")
+    expect(Holidays.markOf(Holidays.entriesOn(data.data, "2027-08-15", options)) === "holiday", "an own holiday is a holiday mark")
+
+    HolidayStore.remove(db, once, "2026-12-02T10:00:00.000Z")
+    var row
+    db.readTransaction(function(tx) { row = tx.executeSql("SELECT deleted_at, updated_at FROM custom_holidays WHERE id = ?", [once]).rows.item(0) })
+    expect(row.deleted_at === "2026-12-02T10:00:00.000Z" && row.updated_at === row.deleted_at, "deleting marks the row, so it syncs")
+    expect(HolidayStore.list(db).length === 1, "a deleted holiday is no longer listed")
+
+    db.transaction(function(tx) {
+      tx.executeSql("INSERT OR REPLACE INTO prefs (key, value) VALUES ('holidays.uf', '\"RJ\"'), ('holidays.city', '\"3302403\"'), ('holidays.commemorative', 'false')")
+    })
+    options = HolidayStore.options(db)
+    expect(options.uf === "RJ" && options.city === "3302403" && options.commemorative === false, "the prefs reach the options: " + JSON.stringify(options))
+
+    console.log("holidays-test: ok")
+    Qt.quit()
+  }
+}

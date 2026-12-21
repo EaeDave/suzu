@@ -5,6 +5,7 @@ import android.database.Cursor
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
+import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.InvalidationTracker
 import androidx.room.Room
@@ -19,9 +20,11 @@ import java.time.format.DateTimeFormatter
 @Database(
   entities = [
     TaskEntity::class, ListEntity::class, HabitEntity::class, HabitLogEntity::class, HabitTimeEntity::class,
-    HabitNotifiedEntity::class, PrefEntity::class, SyncStateEntity::class,
+    HabitNotifiedEntity::class, PrefEntity::class, SyncStateEntity::class, CustomHolidayEntity::class,
   ],
-  version = 1,
+  version = 2,
+  // 2: custom_holidays (the user's own holidays).
+  autoMigrations = [AutoMigration(from = 1, to = 2)],
 )
 abstract class SuzuDatabase : RoomDatabase()
 
@@ -36,6 +39,7 @@ class Db(val room: SuzuDatabase) {
   val tasks = TaskStore(this)
   val lists = ListStore(this)
   val habits = HabitStore(this)
+  val holidays = HolidayStore(this)
 
   fun <T> write(block: (Tx) -> T): T = room.runInTransaction<T> { block(Tx(room.openHelper.writableDatabase)) }
 

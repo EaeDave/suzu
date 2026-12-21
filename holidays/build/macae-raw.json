@@ -1,0 +1,2403 @@
+[
+ {
+  "nome": "Sexta-feira Santa",
+  "tipo": "feriado",
+  "regra": {
+   "pascoa": -2
+  },
+  "desde": 1975,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Deliberação nº 513, de 23 de julho de 1975, art. 2º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/1975/594/deliberacao_513-75.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  },
+  "observacao": "Feriado religioso municipal (Boletim Oficial nº 24, de 25/07/1975). Coincide com o feriado nacional da Paixão de Cristo."
+ },
+ {
+  "nome": "Corpus Christi",
+  "tipo": "feriado",
+  "regra": {
+   "pascoa": 60
+  },
+  "desde": 1975,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Deliberação nº 513, de 23 de julho de 1975, art. 2º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/1975/594/deliberacao_513-75.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  },
+  "observacao": "Feriado religioso municipal desde 1975; também feriado estadual no RJ desde 2026 (Lei RJ 11.002/2025)."
+ },
+ {
+  "nome": "São João Batista",
+  "tipo": "feriado",
+  "regra": {
+   "data": "06-24"
+  },
+  "desde": 1975,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Deliberação nº 513, de 23 de julho de 1975, art. 2º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/1975/594/deliberacao_513-75.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  },
+  "observacao": "Padroeiro do Município. Reafirmado como feriado municipal pela Lei Orgânica, art. 215, § 5º (https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2008/4/lei_organica_macae_consolidada_ate_a_emenda_no081-2025.pdf)."
+ },
+ {
+  "nome": "Santa Marta e Aniversário de Macaé",
+  "tipo": "feriado",
+  "regra": {
+   "data": "07-29"
+  },
+  "desde": 1975,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Deliberação nº 513, de 23 de julho de 1975, art. 2º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/1975/594/deliberacao_513-75.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  },
+  "observacao": "Mesmo dia da criação da vila de Macaé (29/07/1813, Lei Orgânica, art. 2º). Os decretos de expediente da Prefeitura chamam a data de \"Feriado Municipal (Aniversário de Macaé)\", ex.: Decreto nº 179/2025."
+ },
+ {
+  "nome": "Segunda-feira de Carnaval",
+  "tipo": "facultativo",
+  "regra": {
+   "ano": 2025,
+   "data": "03-03"
+  },
+  "desde": 2025,
+  "ate": 2025,
+  "periodo": null,
+  "fonte": {
+   "norma": "Decreto nº 034/2025, de 21 de fevereiro de 2025, art. 1º",
+   "url": "https://data.queridodiario.ok.org.br/3302403/2025-02-22/d0bdeff9ad27e8bed79e8cf1fab3d6cc7e351d2f.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Quarta-feira de Cinzas",
+  "tipo": "facultativo",
+  "regra": {
+   "ano": 2025,
+   "data": "03-05"
+  },
+  "desde": 2025,
+  "ate": 2025,
+  "periodo": null,
+  "fonte": {
+   "norma": "Decreto nº 034/2025, de 21 de fevereiro de 2025, art. 1º",
+   "url": "https://data.queridodiario.ok.org.br/3302403/2025-02-22/d0bdeff9ad27e8bed79e8cf1fab3d6cc7e351d2f.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Ponte entre Tiradentes e Dia de São Jorge",
+  "tipo": "facultativo",
+  "regra": {
+   "ano": 2025,
+   "data": "04-22"
+  },
+  "desde": 2025,
+  "ate": 2025,
+  "periodo": null,
+  "fonte": {
+   "norma": "Decreto nº 083/2025, de 4 de abril de 2025, art. 1º",
+   "url": "https://data.queridodiario.ok.org.br/3302403/2025-04-08/b0c2627786dee8f1093e5a598698a1f5e635fbbe.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  },
+  "observacao": "Publicado em 05/04/2025 como Decreto nº 081/2025 (com a data errada 18/04/2023) e republicado por incorreção em 08/04/2025 como nº 083/2025."
+ },
+ {
+  "nome": "Ponte do Dia do Trabalho",
+  "tipo": "facultativo",
+  "regra": {
+   "ano": 2025,
+   "data": "05-02"
+  },
+  "desde": 2025,
+  "ate": 2025,
+  "periodo": null,
+  "fonte": {
+   "norma": "Decreto nº 108/2025, de 28 de abril de 2025, art. 1º",
+   "url": "https://data.queridodiario.ok.org.br/3302403/2025-04-29/9a0bdfc13bae71d68012bb5949a6804a63b94882.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Ponte de Corpus Christi",
+  "tipo": "facultativo",
+  "regra": {
+   "ano": 2025,
+   "data": "06-20"
+  },
+  "desde": 2025,
+  "ate": 2025,
+  "periodo": null,
+  "fonte": {
+   "norma": "Decreto nº 143/2025, de 5 de junho de 2025, art. 1º",
+   "url": "https://data.queridodiario.ok.org.br/3302403/2025-06-06/696884bf9fcddd170609dd796dd827b52b2f3d8e.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Ponte do Aniversário de Macaé",
+  "tipo": "facultativo",
+  "regra": {
+   "ano": 2025,
+   "data": "07-28"
+  },
+  "desde": 2025,
+  "ate": 2025,
+  "periodo": null,
+  "fonte": {
+   "norma": "Decreto nº 179/2025, de 18 de julho de 2025, art. 1º",
+   "url": "https://data.queridodiario.ok.org.br/3302403/2025-07-19/a575af0577409070d1315595a79eb49942afcc19.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia do Servidor Público",
+  "tipo": "facultativo",
+  "regra": {
+   "ano": 2025,
+   "data": "10-31"
+  },
+  "desde": 2025,
+  "ate": 2025,
+  "periodo": null,
+  "fonte": {
+   "norma": "Decreto nº 235/2025, de 6 de outubro de 2025, art. 1º",
+   "url": "https://data.queridodiario.ok.org.br/3302403/2025-10-07/8b4777ba5d39263bf979680c1ea804da4d126839.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  },
+  "observacao": "Expediente normal em 28/10/2025; comemoração transferida para 31/10 com ponto facultativo."
+ },
+ {
+  "nome": "Ponte do Dia da Consciência Negra",
+  "tipo": "facultativo",
+  "regra": {
+   "ano": 2025,
+   "data": "11-21"
+  },
+  "desde": 2025,
+  "ate": 2025,
+  "periodo": null,
+  "fonte": {
+   "norma": "Decreto nº 257/2025, de 7 de novembro de 2025, art. 1º",
+   "url": "https://data.queridodiario.ok.org.br/3302403/2025-11-08/b8ee990d48fe2e635af8ca7a4bd66e33987ba8de.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Final da Copa Intercontinental",
+  "tipo": "facultativo",
+  "regra": {
+   "ano": 2025,
+   "data": "12-17"
+  },
+  "desde": 2025,
+  "ate": 2025,
+  "periodo": {
+   "desde": "12:00"
+  },
+  "fonte": {
+   "norma": "Decreto nº 298/2025, de 16 de dezembro de 2025, art. 1º",
+   "url": "https://data.queridodiario.ok.org.br/3302403/2025-12-17/e524313798abf7b74a0dce72d7c60039bc7d5c43.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  },
+  "observacao": "Expediente das 7h às 12h. Expediente reduzido (não é ponto facultativo do dia todo): repartições funcionam de manhã; periodo.desde = hora em que o expediente termina."
+ },
+ {
+  "nome": "Véspera de Natal",
+  "tipo": "facultativo",
+  "regra": {
+   "ano": 2025,
+   "data": "12-24"
+  },
+  "desde": 2025,
+  "ate": 2025,
+  "periodo": {
+   "desde": "13:00"
+  },
+  "fonte": {
+   "norma": "Decreto nº 295/2025, de 11 de dezembro de 2025, art. 1º",
+   "url": "https://data.queridodiario.ok.org.br/3302403/2025-12-12/1a55caec9fb62a15a22049d6939d1a7ccfab10af.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  },
+  "observacao": "Expediente das 8h às 13h. Expediente reduzido (não é ponto facultativo do dia todo): repartições funcionam de manhã; periodo.desde = hora em que o expediente termina."
+ },
+ {
+  "nome": "Ponte de Natal",
+  "tipo": "facultativo",
+  "regra": {
+   "ano": 2025,
+   "data": "12-26"
+  },
+  "desde": 2025,
+  "ate": 2025,
+  "periodo": null,
+  "fonte": {
+   "norma": "Decreto nº 295/2025, de 11 de dezembro de 2025, art. 1º",
+   "url": "https://data.queridodiario.ok.org.br/3302403/2025-12-12/1a55caec9fb62a15a22049d6939d1a7ccfab10af.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Véspera de Ano Novo",
+  "tipo": "facultativo",
+  "regra": {
+   "ano": 2025,
+   "data": "12-31"
+  },
+  "desde": 2025,
+  "ate": 2025,
+  "periodo": {
+   "desde": "13:00"
+  },
+  "fonte": {
+   "norma": "Decreto nº 295/2025, de 11 de dezembro de 2025, art. 1º",
+   "url": "https://data.queridodiario.ok.org.br/3302403/2025-12-12/1a55caec9fb62a15a22049d6939d1a7ccfab10af.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  },
+  "observacao": "Expediente das 8h às 13h. Expediente reduzido (não é ponto facultativo do dia todo): repartições funcionam de manhã; periodo.desde = hora em que o expediente termina."
+ },
+ {
+  "nome": "Ponte de Ano Novo",
+  "tipo": "facultativo",
+  "regra": {
+   "ano": 2026,
+   "data": "01-02"
+  },
+  "desde": 2026,
+  "ate": 2026,
+  "periodo": null,
+  "fonte": {
+   "norma": "Decreto nº 295/2025, de 11 de dezembro de 2025, art. 1º",
+   "url": "https://data.queridodiario.ok.org.br/3302403/2025-12-12/1a55caec9fb62a15a22049d6939d1a7ccfab10af.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Segunda-feira de Carnaval",
+  "tipo": "facultativo",
+  "regra": {
+   "ano": 2026,
+   "data": "02-16"
+  },
+  "desde": 2026,
+  "ate": 2026,
+  "periodo": null,
+  "fonte": {
+   "norma": "Decreto nº 031/2026, de 12 de fevereiro de 2026, art. 1º",
+   "url": "https://data.queridodiario.ok.org.br/3302403/2026-02-13/8d1461186d677e8edc1e981560e202e35952ecd9.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Quarta-feira de Cinzas",
+  "tipo": "facultativo",
+  "regra": {
+   "ano": 2026,
+   "data": "02-18"
+  },
+  "desde": 2026,
+  "ate": 2026,
+  "periodo": null,
+  "fonte": {
+   "norma": "Decreto nº 031/2026, de 12 de fevereiro de 2026, art. 1º",
+   "url": "https://data.queridodiario.ok.org.br/3302403/2026-02-13/8d1461186d677e8edc1e981560e202e35952ecd9.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Quinta-feira Santa",
+  "tipo": "facultativo",
+  "regra": {
+   "ano": 2026,
+   "data": "04-02"
+  },
+  "desde": 2026,
+  "ate": 2026,
+  "periodo": null,
+  "fonte": {
+   "norma": "Decreto nº 070/2026, de 30 de março de 2026, art. 1º",
+   "url": "https://data.queridodiario.ok.org.br/3302403/2026-03-31/b1052e7f16bf3fa13c6f770cf6f5bc30886e3268.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Ponte do Dia de São Jorge",
+  "tipo": "facultativo",
+  "regra": {
+   "ano": 2026,
+   "data": "04-24"
+  },
+  "desde": 2026,
+  "ate": 2026,
+  "periodo": null,
+  "fonte": {
+   "norma": "Decreto nº 079/2026, de 14 de abril de 2026, art. 1º",
+   "url": "https://data.queridodiario.ok.org.br/3302403/2026-04-15/b676b0115aba22c4bd47e5bac5a54607402a6b05.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Ponte de Corpus Christi",
+  "tipo": "facultativo",
+  "regra": {
+   "ano": 2026,
+   "data": "06-05"
+  },
+  "desde": 2026,
+  "ate": 2026,
+  "periodo": null,
+  "fonte": {
+   "norma": "Decreto nº 122/2026, de 1º de junho de 2026, art. 1º",
+   "url": "https://data.queridodiario.ok.org.br/3302403/2026-06-02/5c8463877501a21db2777003f38cb5559bd673fa.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Jogo do Brasil na Copa do Mundo FIFA 2026",
+  "tipo": "facultativo",
+  "regra": {
+   "ano": 2026,
+   "data": "06-29"
+  },
+  "desde": 2026,
+  "ate": 2026,
+  "periodo": null,
+  "fonte": {
+   "norma": "Decreto nº 137/2026, de 25 de junho de 2026, art. 1º",
+   "url": "https://data.queridodiario.ok.org.br/3302403/2026-06-26/1ab1bd91a12362e623e68596b47ae024010be5c8.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia do Servidor Público",
+  "tipo": "facultativo",
+  "regra": {
+   "ano": 2026,
+   "data": "10-30"
+  },
+  "desde": 2026,
+  "ate": 2026,
+  "periodo": null,
+  "fonte": {
+   "norma": "Decreto nº 261/2026, de 14 de outubro de 2026, art. 1º",
+   "url": "https://data.queridodiario.ok.org.br/3302403/2026-10-15/cd443d0699523ff7598e5fe67f8b5229df08c768.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  },
+  "observacao": "Expediente normal em 28/10/2026; comemoração transferida para 30/10 com ponto facultativo."
+ },
+ {
+  "nome": "Véspera de Natal",
+  "tipo": "facultativo",
+  "regra": {
+   "ano": 2026,
+   "data": "12-24"
+  },
+  "desde": 2026,
+  "ate": 2026,
+  "periodo": null,
+  "fonte": {
+   "norma": "Decreto nº 320/2026, de 15 de dezembro de 2026, art. 1º",
+   "url": "https://data.queridodiario.ok.org.br/3302403/2026-12-16/f450668ae17ed70e8c876138922153443d5bec42.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Véspera de Ano Novo",
+  "tipo": "facultativo",
+  "regra": {
+   "ano": 2026,
+   "data": "12-31"
+  },
+  "desde": 2026,
+  "ate": 2026,
+  "periodo": null,
+  "fonte": {
+   "norma": "Decreto nº 320/2026, de 15 de dezembro de 2026, art. 1º",
+   "url": "https://data.queridodiario.ok.org.br/3302403/2026-12-16/f450668ae17ed70e8c876138922153443d5bec42.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia de Monteiro Lobato",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "04-18"
+  },
+  "desde": 1978,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 647, de 2 de agosto de 1978, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/1978/6266/647-1978.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia do Bancário",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "08-28"
+  },
+  "desde": 1982,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 802, de 29 de setembro de 1982, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/1982/6112/802-1982.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  },
+  "observacao": "Parágrafo único: nesta data não podem funcionar os estabelecimentos de crédito do Município."
+ },
+ {
+  "nome": "Dia do Aniversário da Promulgação da Lei Orgânica",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "04-05"
+  },
+  "desde": 1991,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 1.278, de 7 de maio de 1991, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/1991/2092/lei_1278-1991.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia Municipal de Educação para o Trânsito",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "10-09"
+  },
+  "desde": 1995,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 1.644, de 17 de novembro de 1995, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/1995/4257/lei-1644-1995_1644-1995.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia Municipal do Aposentado",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "01-24"
+  },
+  "desde": 1998,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 1.839, de 22 de maio de 1998, art. 1º",
+   "url": "https://transparencia.cmmacae.rj.gov.br/arquivos/5610/LEI%20ORDINARIA_1839_1998_0000001.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  },
+  "observacao": "No SAPL a ementa está cadastrada na Lei nº 1.838/1998, cujo PDF é outra lei; o texto correto é a Lei nº 1.839/1998 (portal da Câmara)."
+ },
+ {
+  "nome": "Dia Municipal das Pessoas Portadoras de Deficiência",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "12-09"
+  },
+  "desde": 1999,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 1.953, de 6 de outubro de 1999, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/1999/2270/lei_1953-1999.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia do Pastor Evangélico",
+  "tipo": "comemorativa",
+  "regra": {
+   "dia_da_semana": {
+    "mes": 6,
+    "dia": "sabado",
+    "ordem": 2
+   }
+  },
+  "desde": 2001,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 2.162, de 20 de novembro de 2001, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2001/3841/lei_2162-2001.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Semana Municipal para Prevenção das Doenças Sexualmente Transmissíveis",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "05-01"
+  },
+  "desde": 1999,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 1.967, de 25 de novembro de 1999, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/1999/2435/lei_1967-1999.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  },
+  "observacao": "Semana de 1º a 7 de maio; data marca o início."
+ },
+ {
+  "nome": "Semana Municipal da Consciência Negra",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "11-15"
+  },
+  "desde": 2005,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 2.678, de 22 de novembro de 2005, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2005/1222/lei_2678-2005.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  },
+  "observacao": "Semana de 15 a 20 de novembro; culmina em 20/11."
+ },
+ {
+  "nome": "Dia Municipal da Liberdade de Imprensa",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "06-02"
+  },
+  "desde": 2006,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 2.758, de 28 de abril de 2006, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2006/1319/lei_2.758.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia Municipal da Marcha para Jesus",
+  "tipo": "comemorativa",
+  "regra": {
+   "dia_da_semana": {
+    "mes": 5,
+    "dia": "sabado",
+    "ordem": -1
+   }
+  },
+  "desde": 2006,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 2.791, de 11 de julho de 2006, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2006/1352/lei_2.791.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  },
+  "observacao": "Último sábado de maio (ordem -1 = último)."
+ },
+ {
+  "nome": "Dia Municipal da Segurança Pública",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "05-13"
+  },
+  "desde": 2006,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 2.841, de 9 de novembro de 2006, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2006/1402/lei_2.841.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia do Atleta e do Guia do Atleta Portador de Deficiências",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "12-09"
+  },
+  "desde": 2007,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 2.925, de 24 de maio de 2007, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2007/1485/lei_2925-2007.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia do Guarda Municipal",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "11-13"
+  },
+  "desde": 2007,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 2.932, de 5 de junho de 2007, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2007/1492/lei_2932-2007.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia Municipal do Voluntariado",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "08-28"
+  },
+  "desde": 2008,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 3.100, de 6 de agosto de 2008, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2008/1623/lei_3100-2008.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia Municipal dos Desbravadores",
+  "tipo": "comemorativa",
+  "regra": {
+   "dia_da_semana": {
+    "mes": 4,
+    "dia": "sabado",
+    "ordem": 4
+   }
+  },
+  "desde": 2008,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 3.112, de 15 de setembro de 2008, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2008/1635/lei_3112-2008.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia Municipal do Estudante",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "08-11"
+  },
+  "desde": 2008,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 3.121, de 17 de setembro de 2008, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2008/4767/cmm-projeto_de_lei-1021025_24__3121-2008.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia de São Jorge",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "04-23"
+  },
+  "desde": 2008,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 3.090, de 11 de julho de 2008, art. 1º",
+   "url": "https://transparencia.cmmacae.rj.gov.br/arquivos/4349/LEI%20ORDINARIA_3090_2008_0000001.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  },
+  "observacao": "Inclusão no calendário oficial municipal; o feriado de 23/04 é estadual (Lei RJ 5.198/2008). Lei ausente do SAPL, texto no portal da Câmara."
+ },
+ {
+  "nome": "Dia do Sindicalismo",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "03-15"
+  },
+  "desde": 2009,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 3.239, de 20 de julho de 2009, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2009/1750/lei_3.239.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  },
+  "observacao": "Art. 2º: servidor que queira se filiar ao sindicato tem meio expediente liberado nesse dia."
+ },
+ {
+  "nome": "Dia do Cliente",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "09-15"
+  },
+  "desde": 2009,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 3.266, de 21 de setembro de 2009, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2009/1777/lei_3.266.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Data Comemorativa da Relação do Trabalho, Cidadania e Meio Ambiente",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "08-17"
+  },
+  "desde": 2009,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 3.264, de 21 de setembro de 2009, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2009/1775/lei_3.264.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  },
+  "observacao": "Dias 17, 18 e 19 de agosto; data marca o início."
+ },
+ {
+  "nome": "Dia Municipal do Reflorestamento",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "09-21"
+  },
+  "desde": 2009,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 3.298, de 6 de novembro de 2009, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2009/1808/lei_3.298.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  },
+  "observacao": "Texto escaneado lido por OCR: \"comemorado durante todo o dia 21 de setembro de cada ano\"."
+ },
+ {
+  "nome": "Aniversário da Associação de Moradores do Parque Residencial Aeroporto (AMPRA)",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "10-10"
+  },
+  "desde": 2010,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 3.336, de 21 de dezembro de 2009, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2009/1846/lei_3.336-2009.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  },
+  "observacao": "Dias 10, 11 e 12 de outubro, a partir de 2010; data marca o início."
+ },
+ {
+  "nome": "Dia da Memória Macaense",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "03-17"
+  },
+  "desde": 2010,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 3.347, de 26 de janeiro de 2010, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2010/283/lei_3.347-10.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia do Voluntariado",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "11-25"
+  },
+  "desde": 2010,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 3.356, de 15 de março de 2010, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2010/292/lei_3.356.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  },
+  "observacao": "Lei distinta da nº 3.100/2008 (Dia Municipal do Voluntariado, 28/08); nenhuma revoga a outra."
+ },
+ {
+  "nome": "Dia do Gari",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "05-16"
+  },
+  "desde": 2010,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 3.376, de 15 de abril de 2010, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2010/811/lei_3.376.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia Municipal do Escoteiro",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "04-23"
+  },
+  "desde": 2010,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 3.428, de 20 de julho de 2010, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2010/1008/lei_3.428.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia Municipal do Taxista",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "07-25"
+  },
+  "desde": 2011,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 3.493, de 11 de janeiro de 2011, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2011/1093/lei_3.493.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia Municipal do Doador de Medula Óssea",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "10-04"
+  },
+  "desde": 2011,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 3.533, de 3 de maio de 2011, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2011/1146/lei_3.533.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia Municipal do Pescador",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "10-20"
+  },
+  "desde": 2011,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 3.629, de 17 de outubro de 2011, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2011/2717/lei_3.629.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia da Luta Antimanicomial",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "05-18"
+  },
+  "desde": 2011,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 3.634, de 31 de outubro de 2011, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2011/2722/lei_3.634.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia do Teólogo",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "07-15"
+  },
+  "desde": 2011,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 3.652, de 10 de novembro de 2011, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2011/3350/lei_3.652.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  },
+  "observacao": "Art. 1º diz \"15 de julho do ano em curso\"; a ementa diz \"a cada ano\". Tratado como anual."
+ },
+ {
+  "nome": "Dia Municipal da Mobilização Social pela Educação de Macaé",
+  "tipo": "comemorativa",
+  "regra": {
+   "dia_da_semana": {
+    "mes": 8,
+    "dia": "sexta",
+    "ordem": -1
+   }
+  },
+  "desde": 2012,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 3.769, de 28 de março de 2012, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2012/3479/lei_3.769.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  },
+  "observacao": "Última sexta-feira de agosto (ordem -1 = último)."
+ },
+ {
+  "nome": "Festa de São José Operário",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "05-01"
+  },
+  "desde": 2012,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 3.811, de 29 de maio de 2012, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2012/3539/lei_3.811.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  },
+  "observacao": "Festa no calendário oficial de eventos, no primeiro dia de maio."
+ },
+ {
+  "nome": "Dia Nacional do Samba em Macaé",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "12-02"
+  },
+  "desde": 2012,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 3.930, de 13 de novembro de 2012, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2012/4795/lei-3930-2012_lei_3.930_1.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia Municipal de Iemanjá",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "02-02"
+  },
+  "desde": 2013,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 3.975, de 21 de maio de 2013, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2013/4848/1447774636_1.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia Municipal de Conscientização de Crianças e Adolescentes sobre o Risco do Tabagismo",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "10-11"
+  },
+  "desde": 2013,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 3.990, de 25 de setembro de 2013, art. 1º, parágrafo único",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2013/4863/lei-3990-2013_lei_3.990-2013_1.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia de Nossa Senhora de Santana",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "07-26"
+  },
+  "desde": 2013,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 3.987, de 25 de setembro de 2013, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2013/4860/lei-3987-2013_lei_3.987-2013_1.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia Municipal do Skate",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "06-21"
+  },
+  "desde": 2013,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 4.005, de 6 de dezembro de 2013, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2013/4953/lei-4005-2013_lei_4.005-2013_1.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia Municipal da Capoeira",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "08-05"
+  },
+  "desde": 2013,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 4.004, de 6 de dezembro de 2013, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2013/4952/lei-4004-2013_lei_4.004-2013_1.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia Municipal de Conscientização da Violência Contra o Idoso",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "06-15"
+  },
+  "desde": 2013,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 4.012, de 12 de dezembro de 2013, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2013/4960/lei-4012-2013_lei_4.012-2013_2.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia de São Judas Tadeu",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "10-28"
+  },
+  "desde": 2013,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 4.016, de 17 de dezembro de 2013, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2013/4964/1447755674_1.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia Municipal do Laço Branco",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "12-06"
+  },
+  "desde": 2013,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 4.015, de 17 de dezembro de 2013, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2013/4963/lei-4015-2013_lei_4.015-2013_1.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia de Reverência ao Evangelho",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "01-23"
+  },
+  "desde": 2014,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 4.039, de 12 de maio de 2014, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2014/4988/lei-4039-2014_lei_4.039-2014_1_1.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia Municipal do Teatro",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "03-27"
+  },
+  "desde": 2014,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 4.081, de 11 de dezembro de 2014, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2014/5030/lei_4.081-2014.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Semana Municipal do Aleitamento Materno",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "08-01"
+  },
+  "desde": 2014,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 4.040, de 12 de maio de 2014, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2014/4989/lei-4040-2014_lei_4.040-2014_1.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  },
+  "observacao": "Semana de 1º a 7 de agosto; data marca o início."
+ },
+ {
+  "nome": "Semana Municipal de Educação Inclusiva",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "04-01"
+  },
+  "desde": 2014,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 4.055, de 20 de junho de 2014, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2014/5004/lei-4055-2014_lei_4.055-2014_1.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  },
+  "observacao": "Semana de 1º a 7 de abril; data marca o início."
+ },
+ {
+  "nome": "Dia Municipal da Família",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "12-20"
+  },
+  "desde": 2015,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 4.088, de 12 de janeiro de 2015, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2015/5037/lei_4.088-2015.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia Municipal do Atleta Macaense",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "06-10"
+  },
+  "desde": 2015,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 4.107, de 10 de julho de 2015, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2015/5056/lei_4107-2015.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Encontro de Seresteiros \"Macaé Canta Seresta\"",
+  "tipo": "comemorativa",
+  "regra": {
+   "dia_da_semana": {
+    "mes": 9,
+    "dia": "sabado",
+    "ordem": -1
+   }
+  },
+  "desde": 2015,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 4.110, de 23 de julho de 2015, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2015/5058/lei_4110-2015.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  },
+  "observacao": "Evento no calendário oficial, último sábado de setembro (ordem -1 = último)."
+ },
+ {
+  "nome": "Dia Municipal \"Sem Carro\"",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "09-22"
+  },
+  "desde": 2016,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 4.146, de 12 de janeiro de 2016, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2016/5191/lei_4.146-2016.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia do Frentista",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "04-21"
+  },
+  "desde": 2016,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 4.151, de 25 de janeiro de 2016, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2016/5196/lei_4.151-2016.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Festa de Santa Mônica",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "08-27"
+  },
+  "desde": 2016,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 4.164, de 24 de maio de 2016, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2016/5101/1478564386_1.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia Municipal Antipichação",
+  "tipo": "comemorativa",
+  "regra": {
+   "dia_da_semana": {
+    "mes": 7,
+    "dia": "sabado",
+    "ordem": 1
+   }
+  },
+  "desde": 2016,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 4.163, de 24 de maio de 2016, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2016/5207/lei_4.163-2016.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia da Paz",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "12-08"
+  },
+  "desde": 2016,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 4.162, de 24 de maio de 2016, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2016/5206/lei_4.162-2016.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia da Prematuridade",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "11-17"
+  },
+  "desde": 2016,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 4.160, de 24 de maio de 2016, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2016/5204/lei_4.160-2016.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia Municipal de Doação de Sangue",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "07-19"
+  },
+  "desde": 2016,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 4.236, de 18 de agosto de 2016, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2016/5083/1490934655_1.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia Municipal da Cultura",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "12-15"
+  },
+  "desde": 2016,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 4.245, de 19 de agosto de 2016, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2016/5092/1490976796_1.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  },
+  "observacao": "Art. 1º diz \"no dia 15 de dezembro do ano em curso\"; pode ter sido só para 2016. Tratado como anual."
+ },
+ {
+  "nome": "Dia Municipal da Doula",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "12-18"
+  },
+  "desde": 2016,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 4.322, de 28 de dezembro de 2016, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2016/2802/4322-2016.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia do Auxiliar de Serviços Escolares",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "08-15"
+  },
+  "desde": 2016,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 4.320, de 28 de dezembro de 2016, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2016/2800/4320-2016.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia Municipal do Trabalhador Offshore",
+  "tipo": "comemorativa",
+  "regra": {
+   "dia_da_semana": {
+    "mes": 8,
+    "dia": "sexta",
+    "ordem": 2
+   }
+  },
+  "desde": 2016,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 4.319, de 28 de dezembro de 2016, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2016/2799/4319-2016.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia da Reforma Protestante",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "10-31"
+  },
+  "desde": 2017,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 4.355, de 16 de maio de 2017, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2017/3235/4355-2017.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia Municipal de Defesa do Rio Macaé",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "11-24"
+  },
+  "desde": 2017,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 4.360, de 14 de junho de 2017, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2017/3240/4360-2017.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia Municipal do Aluno Aprendiz",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "08-24"
+  },
+  "desde": 2017,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 4.425, de 27 de novembro de 2017, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2017/2946/4425-2017.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia Macaense do Combate ao Câncer de Mama e do Colo do Útero",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "10-19"
+  },
+  "desde": 2017,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 4.421, de 27 de novembro de 2017, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2017/2942/4421-2017.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia Macaense do Combate ao Câncer de Próstata",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "11-17"
+  },
+  "desde": 2018,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 4.464, de 19 de abril de 2018, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2018/3144/lei-4464-2018.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia de Atenção ao Doente Crônico",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "12-14"
+  },
+  "desde": 2018,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 4.463, de 19 de abril de 2018, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2018/3143/lei-4463-2018.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia \"D\" Municipal de Combate ao Mosquito Aedes Aegypti",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "04-20"
+  },
+  "desde": 2018,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 4.478, de 19 de abril de 2018, art. 1º, parágrafo único",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2018/3158/lei-4478-2018.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia Municipal do Clube dos Desbravadores",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "04-25"
+  },
+  "desde": 2018,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 4.481, de 16 de maio de 2018, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2018/3161/lei-4481-2018.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  },
+  "observacao": "Lei distinta da nº 3.112/2008 (Dia Municipal dos Desbravadores, 4º sábado de abril)."
+ },
+ {
+  "nome": "Dia Municipal do Garçom e da Garçonete",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "08-11"
+  },
+  "desde": 2018,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 4.515, de 23 de novembro de 2018, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2018/4663/lei_4515_de_2018.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  },
+  "observacao": "O SAPL cadastra o mesmo texto também como Lei nº 4.531/2018; o PDF traz \"Lei nº 4.515/2018\"."
+ },
+ {
+  "nome": "Semana Municipal de Conscientização do Autismo",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "04-02"
+  },
+  "desde": 2018,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 4.516, de 27 de novembro de 2018, art. 1º, § 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2018/3196/lei-4516-2018.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  },
+  "observacao": "Semana a partir de 2 de abril (Dia Mundial de Conscientização do Autismo)."
+ },
+ {
+  "nome": "Dia Municipal do Idoso",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "06-21"
+  },
+  "desde": 2018,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 4.517, de 4 de dezembro de 2018, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2018/3197/lei-4517-2018.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia \"Lidiane de Jesus\" - Dia de Luta Contra o Feminicídio",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "03-28"
+  },
+  "desde": 2019,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 4.545, de 16 de janeiro de 2019, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2019/3222/lei-4545-2019.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia Municipal da Adoção",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "05-12"
+  },
+  "desde": 2019,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 4.544, de 16 de janeiro de 2019, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2019/3221/lei-4544-2019.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia do Evangélico",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "11-30"
+  },
+  "desde": 2019,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 4.643, de 11 de novembro de 2019, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2019/1944/lei_4643-2019.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia Municipal da Pesca Esportiva",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "06-29"
+  },
+  "desde": 2019,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 4.657, de 19 de dezembro de 2019, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2019/1935/lei_4657-2019.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia do Católico",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "09-30"
+  },
+  "desde": 2020,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 4.687, de 24 de julho de 2020, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2020/135/legislacoes_24_de_julho_de_2020.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia Municipal da Fibromialgia",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "05-12"
+  },
+  "desde": 2020,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 4.692, de 24 de julho de 2020, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2020/140/legislacoes_24_de_julho_de_2020.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia das Religiões de Matrizes Africanas",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "07-26"
+  },
+  "desde": 2020,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 4.694, de 24 de julho de 2020, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2020/142/legislacoes_24_de_julho_de_2020.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia do Condutor de Ambulância",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "10-10"
+  },
+  "desde": 2020,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 4.695, de 24 de julho de 2020, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2020/143/legislacoes_24_de_julho_de_2020.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia Municipal de Limpeza de Praias, Rios, Cachoeiras, Florestas, Lagoas e Similares",
+  "tipo": "comemorativa",
+  "regra": {
+   "dia_da_semana": {
+    "mes": 9,
+    "dia": "sabado",
+    "ordem": 3
+   }
+  },
+  "desde": 2020,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 4.712, de 18 de dezembro de 2020, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2020/1658/lei_4711_4712_4713_e_4714_de_2020.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia Municipal de Conscientização das Doenças Cardiovasculares na Mulher",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "05-14"
+  },
+  "desde": 2020,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 4.713, de 18 de dezembro de 2020, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2020/1659/lei_4711_4712_4713_e_4714_de_2020.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia Municipal do Protetor de Animais",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "08-10"
+  },
+  "desde": 2020,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 4.714, de 18 de dezembro de 2020, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2020/1660/lei_4711_4712_4713_e_4714_de_2020.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia Municipal em Memória às Vítimas de COVID-19",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "04-05"
+  },
+  "desde": 2021,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 4.755, de 13 de julho de 2021, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2021/2426/lei_no4755-2021.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia Municipal de Combate à LGBTfobia",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "05-17"
+  },
+  "desde": 2021,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 4.759, de 10 de agosto de 2021, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2021/2454/lei_4758_4759_e_4760_de_2021.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia Municipal de Mobilização para Enfrentamento da COVID-19 e seus Impactos nas Favelas e Periferias",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "02-10"
+  },
+  "desde": 2021,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 4.771, de 4 de setembro de 2021, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2021/2472/lei_4768_4769_4770_e_4771de_2021.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia Municipal da Agricultura Familiar",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "09-25"
+  },
+  "desde": 2021,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 4.776, de 17 de setembro de 2021, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2021/2478/lei_4776_4777_4778_de_2021.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia Municipal do Fisioterapeuta",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "10-13"
+  },
+  "desde": 2021,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 4.786, de 29 de setembro de 2021, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2021/2488/lei_4784_4785_4786_e_4787_de_2021.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia Municipal do Administrador",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "09-09"
+  },
+  "desde": 2022,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 4.843, de 30 de dezembro de 2021, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2022/2570/lei_4839_4840_4841_4842_e_4843_de_2021.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia do Obreiro Evangélico",
+  "tipo": "comemorativa",
+  "regra": {
+   "dia_da_semana": {
+    "mes": 8,
+    "dia": "domingo",
+    "ordem": 3
+   }
+  },
+  "desde": 2022,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 4.844, de 30 de dezembro de 2021, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2022/2571/lei_4844_4845_4846_e_4847_de_2021.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia da Conscientização e Prevenção ao Mal de Alzheimer",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "09-21"
+  },
+  "desde": 2022,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 4.857, de 14 de janeiro de 2022, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2022/2586/lei_4857_de_2022.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia do Radioamador",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "11-05"
+  },
+  "desde": 2022,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 4.867, de 22 de março de 2022, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2022/3457/lei_4867_4868_4869_e_4870_de_2022.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Semana Municipal do Radioamadorismo",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "11-01"
+  },
+  "desde": 2022,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 4.867, de 22 de março de 2022, art. 2º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2022/3457/lei_4867_4868_4869_e_4870_de_2022.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  },
+  "observacao": "Semana de 1º a 7 de novembro; data marca o início."
+ },
+ {
+  "nome": "Dia de Conscientização sobre o Lúpus e de Assistência a seus Portadores",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "05-10"
+  },
+  "desde": 2022,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 4.919, de 20 de julho de 2022, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2022/4433/lei_4919_e_4920_2022.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia de Defesa e Promoção da Liberdade Religiosa e Combate aos Atos de Intolerância",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "05-05"
+  },
+  "desde": 2022,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 4.920, de 20 de julho de 2022, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2022/4434/lei_4919_e_4920_2022.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia Municipal do Corretor de Imóveis",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "08-27"
+  },
+  "desde": 2022,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 4.939, de 28 de setembro de 2022, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2022/4469/lei_no_4.936_4.937_4.938_4.939_e__4.940_2022.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia da Cultura de Paz",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "09-21"
+  },
+  "desde": 2022,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 4.954, de 22 de outubro de 2022, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2022/4494/lei_4954_4955_e_4956_de_2022.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia Municipal da Conscientização sobre a Síndrome de Edwards (T18)",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "05-06"
+  },
+  "desde": 2022,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 4.981, de 23 de dezembro de 2022, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2022/4544/lei_4980_4981_4982_e_4983.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia Municipal do Empreendedorismo Feminino",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "11-19"
+  },
+  "desde": 2023,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 4.992, de 17 de março de 2023, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2023/5208/lei_4992_4993_e_4994_de_2023.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia Municipal do Rap",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "08-06"
+  },
+  "desde": 2023,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 5.054, de 15 de agosto de 2023, art. 2º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2023/5614/lei_no_5.054_2023.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia dos Praticantes de Airsoft",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "07-25"
+  },
+  "desde": 2023,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 5.083, de 5 de outubro de 2023, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2023/5740/lei_no_5.082_e_5.083_2023.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia Municipal da Força Jovem Universal",
+  "tipo": "comemorativa",
+  "regra": {
+   "dia_da_semana": {
+    "mes": 1,
+    "dia": "sabado",
+    "ordem": 2
+   }
+  },
+  "desde": 2023,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 5.093, de 20 de outubro de 2023, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2023/6135/lei_no_5091_5092_5093_e_5094_2023.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia Municipal da Bíblia",
+  "tipo": "comemorativa",
+  "regra": {
+   "dia_da_semana": {
+    "mes": 12,
+    "dia": "domingo",
+    "ordem": 2
+   }
+  },
+  "desde": 2023,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 5.123, de 29 de novembro de 2023, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2023/6402/lei_5123_5124_5125_de_2023.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  },
+  "observacao": "Revogou a Lei nº 2.600/2005, que já autorizava o Dia da Bíblia no 2º domingo de dezembro."
+ },
+ {
+  "nome": "Dia da Síndrome de Ehlers-Danlos",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "05-15"
+  },
+  "desde": 2024,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 5.208, de 21 de junho de 2024, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2024/6674/lei_no_5.208_de_2024.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia da Pessoa Trancista",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "06-06"
+  },
+  "desde": 2024,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 5.230, de 20 de agosto de 2024, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2024/6707/lei_no_5.229_e_5.230_de_2024.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Cavalgada Macaense",
+  "tipo": "comemorativa",
+  "regra": {
+   "dia_da_semana": {
+    "mes": 9,
+    "dia": "sabado",
+    "ordem": 3
+   }
+  },
+  "desde": 2025,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 5.337, de 6 de julho de 2025, art. 2º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2025/7338/lei_no_5.337_2025.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  },
+  "observacao": "Evento no calendário oficial de eventos."
+ },
+ {
+  "nome": "Dia Municipal de Enfrentamento ao Feminicídio",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "11-25"
+  },
+  "desde": 2025,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 5.423, de 3 de dezembro de 2025, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2025/7447/lei_n.o_5.423_e_5.424_de_2025.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia Municipal do Futebol Feminino",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "04-14"
+  },
+  "desde": 2025,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 5.437, de 6 de dezembro de 2025, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2025/7461/lei_n.o_5.437_e_5.438_de_2025.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Festividade em Exaltação à Santa Cruz",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "09-11"
+  },
+  "desde": 2026,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 5.509, de 6 de maio de 2026, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2026/7602/lei_no_5.509_e_5.510_de_2026..pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  },
+  "observacao": "De 11 a 14 de setembro; data marca o início."
+ },
+ {
+  "nome": "Dia Municipal do Pedal Azul",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "06-12"
+  },
+  "desde": 2026,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 5.514, de 9 de maio de 2026, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2026/7607/lei_no_5.512_5.513_5.514_e_5.515_de_2026.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  },
+  "observacao": "Pode ser comemorado em outra data se não for possível realizá-lo no dia."
+ },
+ {
+  "nome": "Semana Municipal da Saúde Bucal em Creches e Pré-Escolas",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "10-25"
+  },
+  "desde": 2026,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 5.515, de 9 de maio de 2026, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2026/7608/lei_no_5.512_5.513_5.514_e_5.515_de_2026.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  },
+  "observacao": "Semana a partir de 25 de outubro (Dia Nacional da Saúde Bucal)."
+ },
+ {
+  "nome": "Dia Municipal de Combate ao Estupro",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "01-31"
+  },
+  "desde": 2026,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 5.587, de 16 de setembro de 2026, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2026/7800/lei_5.586-2026_e_lei_5.587-2026.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia da Polícia Militar",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "04-21"
+  },
+  "desde": 2026,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 5.623, de 27 de outubro de 2026, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2026/7847/lei_no_5.623_e_5.624_de_2026.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia Municipal do Choro",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "04-23"
+  },
+  "desde": 2026,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 5.649, de 4 de novembro de 2026, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2026/7910/lei_no_5.648_e_5.649_de_2026.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia do Estado Laico",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "10-05"
+  },
+  "desde": 2026,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 5.673, de 26 de novembro de 2026, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2026/7937/lei_no_5.673_5.674_e_5.675_de_2026.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia Municipal do Profissional da Beleza",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "01-19"
+  },
+  "desde": 2026,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 5.682, de 1 de dezembro de 2026, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2026/7946/lei_no_5.682_5.683_e_5.684_de_2026.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ },
+ {
+  "nome": "Dia Municipal do Representante Comercial",
+  "tipo": "comemorativa",
+  "regra": {
+   "data": "10-01"
+  },
+  "desde": 2026,
+  "ate": null,
+  "periodo": null,
+  "fonte": {
+   "norma": "Lei nº 5.696, de 9 de dezembro de 2026, art. 1º",
+   "url": "https://sapl.macae.rj.leg.br/media/sapl/public/normajuridica/2026/7965/lei_5693_-_lei_5694_-_lei_5695_-_lei_5696.pdf",
+   "verificacao": "texto_da_lei",
+   "consultado_em": "2026-12-21"
+  }
+ }
+]
