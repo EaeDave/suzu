@@ -19,5 +19,6 @@
   },
   "omarchy": {
     "clonedFrom": "omarchy.clock"
-  }
+  },
+  "license": "FSL-1.1-MIT"
 }
