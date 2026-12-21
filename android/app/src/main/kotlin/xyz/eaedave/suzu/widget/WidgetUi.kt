@@ -59,10 +59,12 @@ import xyz.eaedave.suzu.data.Task
 import xyz.eaedave.suzu.data.TaskList
 import xyz.eaedave.suzu.ui.SuzuColors
 
-/** Dates read in the app's language, English like its strings. */
-private val LOCALE = Locale.ENGLISH
-private val SHORT_DATE = DateTimeFormatter.ofPattern("MMM d", LOCALE)
-private val DAY_TITLE = DateTimeFormatter.ofPattern("EEE, MMM d", LOCALE)
+/** Dates read in the app's language, like its strings, in that language's word order. */
+private val LOCALE = Locale.getDefault()
+private fun pattern(skeleton: String) = DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(LOCALE, skeleton), LOCALE)
+private val SHORT_DATE = pattern("MMMd")
+private val DAY_TITLE = pattern("EEEMMMd")
+private val TITLE = pattern("MMMMd")
 
 /** The desktop's shades of the foreground (Qt.darker), fixed. */
 private object Shade {
@@ -218,7 +220,7 @@ private fun Calendar(data: WidgetData) {
  * so the tap shows before the redraw does.
  */
 internal fun titleViews(context: Context, appWidgetId: Int, today: LocalDate) = RemoteViews(context.packageName, R.layout.widget_title).apply {
-  val title = "鈴 ${today.month.getDisplayName(DateStyle.FULL, LOCALE)} ${today.dayOfMonth}"
+  val title = "鈴 ${TITLE.format(today)}"
   setImageViewBitmap(R.id.title, Bitmaps.title(context, title, context.px(44.dp)))
   setContentDescription(R.id.title, title)
   setOnClickPendingIntent(R.id.title, DayReceiver.today(context, appWidgetId))

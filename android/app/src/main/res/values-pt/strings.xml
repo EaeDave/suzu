@@ -1,0 +1,116 @@
+<resources>
+    <string name="widget_description">Calendário com as tarefas e os hábitos do dia</string>
+
+    <!-- The widget's strings follow i18n/pt.json. -->
+    <string name="widget_add_task">Adicionar tarefa</string>
+    <string name="widget_overdue">Atrasadas</string>
+    <string name="widget_today">Hoje</string>
+    <string name="widget_completed">Concluídas</string>
+    <string name="widget_habits">Hábitos</string>
+    <string name="widget_lists">Listas</string>
+    <string name="widget_all_tasks">Todas as tarefas</string>
+    <string name="widget_nothing_today">Nada para hoje</string>
+    <string name="widget_nothing_day">Nada neste dia</string>
+    <string name="widget_due_on">para %1$s</string>
+    <string name="widget_done_on">feita %1$s</string>
+    <string name="widget_task_done">Concluir %1$s</string>
+    <string name="widget_task_reopen">Reabrir %1$s</string>
+    <string name="widget_habit_add">Somar em %1$s</string>
+    <string name="widget_habit_done">%1$s feito</string>
+
+    <!-- The edit sheet's strings follow i18n/pt.json. -->
+    <string name="edit_title_hint">Adicionar tarefa</string>
+    <string name="edit_time">Horário</string>
+    <string name="edit_time_hint">HH:MM</string>
+    <string name="edit_reminder">Lembrete</string>
+    <string name="edit_repeat">Repetir</string>
+    <string name="edit_list">Lista</string>
+    <string name="edit_important">Importante</string>
+    <string name="edit_icon">Ícone</string>
+    <string name="edit_none">Nenhum</string>
+    <string name="edit_no_list">Sem lista</string>
+    <string name="edit_on">sim</string>
+    <string name="edit_off">não</string>
+    <string name="repeat_daily">Todo dia</string>
+    <string name="repeat_weekdays">Dias úteis</string>
+    <string name="repeat_weekly">Toda semana</string>
+    <string name="repeat_monthly">Todo mês</string>
+    <string name="repeat_yearly">Todo ano</string>
+    <string name="remind_at_time">Na hora</string>
+    <string name="remind_minutes">%1$d min antes</string>
+    <string name="remind_hour">1 hora antes</string>
+    <string name="remind_day">1 dia antes</string>
+    <string name="remind_short_minutes">%1$dm</string>
+    <string name="remind_short_hour">1h</string>
+    <string name="remind_short_day">1d</string>
+    <string name="edit_wont_do">Não vou fazer</string>
+    <string name="edit_reopen">Reabrir</string>
+    <string name="edit_delete">Excluir</string>
+    <string name="edit_cancel">Cancelar</string>
+    <string name="edit_save">Salvar</string>
+    <string name="habit_undo">Desfazer</string>
+    <string name="habit_set_amount">Definir quantidade</string>
+    <string name="habit_bad_amount">Digite um número de 0 a %1$s</string>
+    <string name="habit_future">Nada a mudar num dia que ainda não chegou.</string>
+    <string name="delete_confirm">Excluir \"%1$s\"?</string>
+    <string name="delete_repeating">Ela se repete. Todas as datas serão excluídas.</string>
+    <string name="done_when">Quando você fez \"%1$s\"?</string>
+    <string name="done_was_due">Era para %1$s.</string>
+    <string name="done_on_due">Em %1$s</string>
+    <string name="done_today">Hoje</string>
+
+    <!-- Reminder notices follow i18n/pt.json (remind*). -->
+    <string name="reminders_channel">Lembretes</string>
+    <string name="remind_tomorrow_day">Amanhã</string>
+    <string name="remind_in">em %1$d min</string>
+    <string name="remind_in_hour">em 1 hora</string>
+    <plurals name="remind_missed">
+        <item quantity="one">%1$d lembrete perdido</item>
+        <item quantity="many">%1$d lembretes perdidos</item>
+        <item quantity="other">%1$d lembretes perdidos</item>
+    </plurals>
+    <string name="remind_done">Feito</string>
+
+    <string name="settings_tagline">Widget na tela inicial, sincronizado com o seu servidor</string>
+
+    <string name="section_server">SERVIDOR</string>
+    <string name="server_hint">https://suzu.exemplo.com</string>
+    <string name="token_label">Token</string>
+    <string name="connect">Conectar</string>
+    <!-- The sync strings follow i18n/pt.json (sync*). -->
+    <string name="sync_synced">Sincronizado · %1$s</string>
+    <string name="sync_syncing">Sincronizando…</string>
+    <string name="sync_just_now">agora há pouco</string>
+    <string name="sync_minutes_ago">há %1$d min</string>
+    <string name="sync_hours_ago">há %1$d h</string>
+    <string name="sync_error_token">Token recusado</string>
+    <string name="sync_error_offline">Servidor fora do ar</string>
+    <string name="sync_error_server">Erro no servidor</string>
+    <string name="sync_bad_url">Use um endereço http(s)</string>
+    <string name="sync_need_token">Cole o token</string>
+    <string name="sync_not_connected">Não conectado</string>
+    <string name="push_on">push ligado</string>
+    <string name="push_off">push desligado</string>
+
+    <string name="section_permissions">PERMISSÕES</string>
+    <string name="perm_notifications">Notificações</string>
+    <string name="perm_alarms">Alarmes no minuto exato</string>
+    <string name="perm_battery">Bateria: sem restrições</string>
+    <string name="perm_autostart">Início automático (Xiaomi)</string>
+    <string name="perm_lock">Travar o Suzu nos apps recentes</string>
+    <string name="perm_on">ok</string>
+    <string name="perm_open">Abrir</string>
+    <string name="perm_how">Como</string>
+    <string name="lock_how">Abra os apps recentes, segure o cartão do Suzu e toque no cadeado.</string>
+    <string name="xiaomi_note">A Xiaomi para apps em segundo plano se isso não estiver ativado.</string>
+
+    <string name="section_sounds">SONS</string>
+    <string name="sounds_label">Sons das tarefas</string>
+    <string name="sounds_on">Ligado</string>
+    <string name="sounds_off">Desligado</string>
+    <string name="sounds_note">Os mesmos sons do painel, no volume do sistema do celular; o modo silencioso os desliga.</string>
+
+    <string name="section_widget">WIDGET</string>
+    <string name="add_widget">+  Adicionar o widget à tela inicial</string>
+    <string name="add_widget_manual">Segure na tela inicial, toque em Widgets e depois em Suzu.</string>
+</resources>
