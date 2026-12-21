@@ -30,7 +30,7 @@ Two extras are optional and Suzu works fully without them: a [sync server](#sync
   </tr>
 </table>
 
-With a [sync server](#sync-optional), both stay in step: a task checked on the phone leaves the desktop's list within a second, and a task typed on the desktop reaches the phone a few seconds later.
+With a [sync server](#sync-optional), both stay in step: a task checked on the phone leaves the desktop's list within seconds, and, with the phone's [instant updates](#android-widget-optional) set up, a task typed on the desktop reaches the phone within seconds too.
 
 <p align="center">
   <img src="docs/media/sync.gif" alt="Desktop panel and Android widget side by side: a task checked on the phone disappears on the desktop, then a task added on the desktop appears on the phone">
