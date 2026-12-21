@@ -87,6 +87,8 @@ import xyz.eaedave.suzu.ui.Sounds
 import xyz.eaedave.suzu.ui.Spacing
 import xyz.eaedave.suzu.ui.SuzuColors
 import xyz.eaedave.suzu.ui.SuzuText
+import xyz.eaedave.suzu.update.UpdateOffer
+import xyz.eaedave.suzu.update.Updates
 import xyz.eaedave.suzu.widget.SuzuWidgetReceiver
 
 /** The app's only screen: the server to sync with, its status, the permissions and the widget. */
@@ -97,7 +99,14 @@ class SettingsActivity : ComponentActivity() {
     // Debug builds can show the Xiaomi rows on any phone, for screenshots.
     val debuggable = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
     val forceXiaomi = debuggable && intent.getBooleanExtra("xiaomi", false)
-    setContent { SettingsScreen(forceXiaomi) }
+    // ...and ask another address for the latest release, to try the update sheet.
+    val updateUrl = intent.getStringExtra("updateUrl")?.takeIf { debuggable } ?: Updates.LATEST_URL
+    setContent {
+      Box(Modifier.fillMaxSize()) {
+        SettingsScreen(forceXiaomi)
+        UpdateOffer(updateUrl)
+      }
+    }
   }
 }
 

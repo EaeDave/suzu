@@ -116,4 +116,10 @@
     <string name="section_widget">WIDGET</string>
     <string name="add_widget">+  Adicionar o widget à tela inicial</string>
     <string name="add_widget_manual">Segure na tela inicial, toque em Widgets e depois em Suzu.</string>
+
+    <string name="update_title">Atualização disponível</string>
+    <string name="update_changes">O QUE MUDOU</string>
+    <string name="update_how">Baixa o APK pelo navegador; o Android pede para confirmar a instalação.</string>
+    <string name="update_now">Atualizar agora</string>
+    <string name="update_skip">Pular esta versão</string>
 </resources>
