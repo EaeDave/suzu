@@ -10,8 +10,11 @@ import (
 
 // Config is what the server needs to start.
 type Config struct {
-	// DatabaseURL is the Postgres connection URL.
-	DatabaseURL string
+	// DBPath is the SQLite database file.
+	DBPath string
+	// PostgresURL is an older server's Postgres, copied once into an empty
+	// DBPath; empty when there is none.
+	PostgresURL string
 	// Token is the secret the plugin sends as a bearer token.
 	Token string
 	// Addr is where to listen, like ":3000".
@@ -35,13 +38,13 @@ type Firebase struct {
 // firebaseVars are all set or all absent.
 var firebaseVars = []string{"FIREBASE_SERVICE_ACCOUNT", "FIREBASE_APP_ID", "FIREBASE_API_KEY", "FIREBASE_SENDER_ID"}
 
-// FromEnv reads DATABASE_URL, SUZU_TOKEN, PORT (default 3000) and the
-// optional FIREBASE_* variables through getenv, failing on the first missing
-// or bad value.
+// FromEnv reads SUZU_TOKEN, SUZU_DB (default /data/suzu.db), PORT (default
+// 3000), the optional DATABASE_URL and FIREBASE_* variables through getenv,
+// failing on the first missing or bad value.
 func FromEnv(getenv func(string) string) (Config, error) {
-	cfg := Config{DatabaseURL: getenv("DATABASE_URL"), Token: getenv("SUZU_TOKEN")}
-	if cfg.DatabaseURL == "" {
-		return Config{}, fmt.Errorf("DATABASE_URL is empty, expected the Postgres URL")
+	cfg := Config{DBPath: getenv("SUZU_DB"), PostgresURL: getenv("DATABASE_URL"), Token: getenv("SUZU_TOKEN")}
+	if cfg.DBPath == "" {
+		cfg.DBPath = "/data/suzu.db"
 	}
 	if cfg.Token == "" {
 		return Config{}, fmt.Errorf("SUZU_TOKEN is empty, expected the token the plugin sends")
