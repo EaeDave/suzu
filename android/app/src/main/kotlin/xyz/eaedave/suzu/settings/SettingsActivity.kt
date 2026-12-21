@@ -78,6 +78,7 @@ import xyz.eaedave.suzu.sync.SyncEvents
 import xyz.eaedave.suzu.sync.SyncSettings
 import xyz.eaedave.suzu.sync.SyncWork
 import xyz.eaedave.suzu.ui.Glyphs
+import xyz.eaedave.suzu.ui.Sounds
 import xyz.eaedave.suzu.ui.Spacing
 import xyz.eaedave.suzu.ui.SuzuColors
 import xyz.eaedave.suzu.ui.SuzuText
@@ -120,8 +121,10 @@ private fun SettingsScreen(forceXiaomi: Boolean) {
   var permissions by remember { mutableStateOf(Permissions.read(context, forceXiaomi)) }
   var lockHelp by remember { mutableStateOf(false) }
   var widgetHelp by remember { mutableStateOf(false) }
+  var soundOn by remember { mutableStateOf<Boolean?>(null) }
   var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
+  LaunchedEffect(Unit) { soundOn = withContext(Dispatchers.IO) { Sounds.on(context) } }
   LaunchedEffect(runs) {
     val loaded = withContext(Dispatchers.IO) { Sync.client(context).settings() }
     if (settings == null) {
@@ -233,6 +236,26 @@ private fun SettingsScreen(forceXiaomi: Boolean) {
       if (lockHelp) BasicText(stringResource(R.string.lock_how), style = SuzuText.small.copy(color = SuzuColors.light), modifier = Modifier.padding(start = 28.dp, bottom = Spacing.s))
       BasicText(stringResource(R.string.xiaomi_note), style = SuzuText.note)
     }
+
+    Divider()
+    BasicText(stringResource(R.string.section_sounds), style = SuzuText.section)
+    Spacer(Modifier.height(Spacing.l))
+    soundOn?.let { on ->
+      fun toggle() {
+        soundOn = !on
+        scope.launch(Dispatchers.IO) {
+          Sounds.setOn(context, !on)
+          // Turned on: a sample, as the panel's volume bar plays one.
+          if (!on) Sounds.play(context, Sounds.COMPLETE)
+        }
+      }
+      Row(Modifier.fillMaxWidth().height(44.dp).clickable { toggle() }, verticalAlignment = Alignment.CenterVertically) {
+        Glyph(if (on) Glyphs.VOLUME else Glyphs.VOLUME_OFF, if (on) SuzuColors.foreground else SuzuColors.light)
+        BasicText(stringResource(R.string.sounds_label), style = SuzuText.body, modifier = Modifier.weight(1f))
+        SmallButton(if (on) R.string.sounds_on else R.string.sounds_off, SuzuColors.border, SuzuColors.light) { toggle() }
+      }
+    }
+    BasicText(stringResource(R.string.sounds_note), style = SuzuText.note)
 
     Divider()
     BasicText(stringResource(R.string.section_widget), style = SuzuText.section)

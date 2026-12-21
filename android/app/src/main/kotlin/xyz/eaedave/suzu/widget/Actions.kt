@@ -15,6 +15,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import xyz.eaedave.suzu.data.Db
 import xyz.eaedave.suzu.data.StoreError
+import xyz.eaedave.suzu.ui.Sounds
 import xyz.eaedave.suzu.sync.SyncWork
 
 /** How the widget opens the edit sheet (edit/EditActivity.kt). */
@@ -96,10 +97,10 @@ class WriteAction : ActionCallback {
      */
     private val background = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
 
-    /** [write] then redraw, in the background. */
+    /** [write], its sound, then redraw, in the background. */
     fun launch(context: Context, op: String, arg: String) {
       background.launch {
-        write(Db.get(context), op, arg)
+        write(Db.get(context), op, arg)?.let { Sounds.play(context, it) }
         SuzuWidget.refresh(context)
       }
     }
@@ -108,35 +109,44 @@ class WriteAction : ActionCallback {
      * ARG for DONE/UNDONE is "id day", HABIT "id day done", as the widget drew
      * them: a second tap before the redraw, or a sync meanwhile, finds another
      * state and does nothing, so it never skips a repeat or hits a gone row.
+     * Returns the sound the panel plays for what was written (a task checked,
+     * a habit step or one taken back), null when it plays none or nothing changed.
      */
-    fun write(db: Db, op: String?, arg: String) {
+    fun write(db: Db, op: String?, arg: String): Int? {
       val parts = arg.split(" ")
       try {
         when (op) {
           DONE, UNDONE -> {
             val done = op == DONE
-            val task = runCatching { db.tasks.find(parts[0]) }.getOrNull() ?: return
-            if (task.day != parts.getOrNull(1) || task.done == done) return
+            val task = runCatching { db.tasks.find(parts[0]) }.getOrNull() ?: return null
+            if (task.day != parts.getOrNull(1) || task.done == done) return null
             db.tasks.setDone(task.id, done)
+            return if (done) Sounds.COMPLETE else null
           }
           HABIT -> {
             val (id, day) = parts
-            val habit = db.habits.forDay(day).firstOrNull { it.id == id } ?: return
-            if (habit.done.toString() != parts.getOrNull(2)) return
+            val habit = db.habits.forDay(day).firstOrNull { it.id == id } ?: return null
+            if (habit.done.toString() != parts.getOrNull(2)) return null
             // + adds a step; a done "once" habit's ✓ takes it back (HabitSection.qml press).
-            if (habit.mode == "once") db.habits.setAmount(id, day, if (habit.done) 0.0 else 1.0)
-            else if (!habit.done) db.habits.add(id, day, habit.step)
+            if (habit.mode == "once") {
+              db.habits.setAmount(id, day, if (habit.done) 0.0 else 1.0)
+              return if (habit.done) Sounds.WONT_DO else Sounds.COMPLETE
+            }
+            if (habit.done) return null
+            db.habits.add(id, day, habit.step)
+            return Sounds.COMPLETE
           }
         }
       } catch (e: StoreError) {
         // Changed elsewhere between the check and the write: the redraw shows what is there.
       }
+      return null
     }
   }
 
   override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
     val arg = parameters[Params.ARG]!!
-    withContext(Dispatchers.IO) { write(Db.get(context), parameters[Params.OP], arg) }
+    withContext(Dispatchers.IO) { write(Db.get(context), parameters[Params.OP], arg)?.let { Sounds.play(context, it) } }
     SuzuWidget.refresh(context)
   }
 }

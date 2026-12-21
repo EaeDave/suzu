@@ -70,6 +70,28 @@ room {
   schemaDirectory("$projectDir/schemas")
 }
 
+// The plugin's sounds (sounds/*.wav) are the app's too: copied in at build,
+// never kept twice, so a sound changed there changes on the phone as well.
+// Resource names take no dash: wont-do.wav becomes R.raw.wont_do.
+abstract class CopySounds : DefaultTask() {
+  @get:InputDirectory abstract val sounds: DirectoryProperty
+  @get:OutputDirectory abstract val res: DirectoryProperty
+
+  @TaskAction
+  fun copy() {
+    val raw = res.get().dir("raw").asFile.apply { deleteRecursively(); mkdirs() }
+    sounds.get().asFile.listFiles { f -> f.extension == "wav" }!!.forEach { it.copyTo(raw.resolve(it.name.replace('-', '_'))) }
+  }
+}
+
+val copySounds = tasks.register<CopySounds>("copySounds") {
+  sounds.set(rootProject.layout.projectDirectory.dir("../sounds"))
+}
+
+androidComponents {
+  onVariants { variant -> variant.sources.res?.addGeneratedSourceDirectory(copySounds, CopySounds::res) }
+}
+
 tasks.withType<Test>().configureEach {
   // The sync tests talk to a real server: android/test/run.sh starts one and
   // passes its address; without it they are skipped.

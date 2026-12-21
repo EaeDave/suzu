@@ -102,6 +102,12 @@
     <string name="lock_how">Open recent apps, long-press the Suzu card and tap the lock.</string>
     <string name="xiaomi_note">Xiaomi stops apps in the background unless these are set.</string>
 
+    <string name="section_sounds">SOUNDS</string>
+    <string name="sounds_label">Task sounds</string>
+    <string name="sounds_on">On</string>
+    <string name="sounds_off">Off</string>
+    <string name="sounds_note">The panel\'s sounds, at the phone\'s system volume; silent mode mutes them.</string>
+
     <string name="section_widget">WIDGET</string>
     <string name="add_widget">+  Add the widget to the home screen</string>
     <string name="add_widget_manual">Long-press the home screen, then Widgets, then Suzu.</string>

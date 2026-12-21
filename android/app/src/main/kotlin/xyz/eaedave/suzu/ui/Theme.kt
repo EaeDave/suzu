@@ -50,6 +50,8 @@ object Glyphs {
   const val SMILE = "\uDB80\uDDF2" // F01F2
   const val CLOSE = "\uDB80\uDD56" // F0156
   const val TRASH = "\uDB82\uDE7A" // F0A7A
+  const val VOLUME = "\uDB81\uDD7E" // F057E
+  const val VOLUME_OFF = "\uDB81\uDD81" // F0581
 }
 
 object Spacing {
