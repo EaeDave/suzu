@@ -17,7 +17,9 @@ import xyz.eaedave.suzu.R
 /**
  * Glance draws text only in system fonts: the Nerd Font's icons, the boxes
  * around them and the "鈴 Month D" title are drawn here. Cached, so a redraw
- * sends the same bitmaps again.
+ * sends the same bitmaps again. One-color drawings are alpha masks (1 byte a
+ * pixel instead of 4) that Image tints: every update carries them to the
+ * launcher, and the title alone was ~380 KB in color.
  */
 internal object Bitmaps {
   private val cache = LruCache<String, Bitmap>(128)
@@ -32,7 +34,8 @@ internal object Bitmaps {
 
   private fun cached(key: String, draw: () -> Bitmap): Bitmap = cache.get(key) ?: draw().also { cache.put(key, it) }
 
-  private fun blank(width: Int, height: Int) = createBitmap(width.coerceAtLeast(1), height.coerceAtLeast(1))
+  private fun blank(width: Int, height: Int, config: Bitmap.Config = Bitmap.Config.ARGB_8888) =
+    createBitmap(width.coerceAtLeast(1), height.coerceAtLeast(1), config)
 
   /** Draws `glyph` centered in `box`, its ink filling `fill` of the box's height. */
   private fun Canvas.glyph(context: Context, glyph: String, box: RectF, fill: Float, color: Int) {
@@ -44,9 +47,15 @@ internal object Bitmaps {
     drawText(glyph, box.centerX() - ink.exactCenterX(), box.centerY() - ink.exactCenterY(), paint)
   }
 
-  /** A white glyph in a square `px` wide; Image tints it. */
-  fun glyph(context: Context, glyph: String, px: Int): Bitmap = cached("g$glyph@$px") {
-    blank(px, px).also { Canvas(it).glyph(context, glyph, RectF(0f, 0f, px.toFloat(), px.toFloat()), 0.86f, Color.WHITE) }
+  /**
+   * A glyph's mask in a square `px` wide, `alpha` (0-255) see-through; Image
+   * tints it with an opaque color, since a see-through tint on a mask darkens
+   * instead of fading (the filter is SRC_ATOP).
+   */
+  fun glyph(context: Context, glyph: String, px: Int, alpha: Int): Bitmap = cached("g$glyph@$px:$alpha") {
+    blank(px, px, Bitmap.Config.ALPHA_8).also {
+      Canvas(it).glyph(context, glyph, RectF(0f, 0f, px.toFloat(), px.toFloat()), 0.86f, Color.argb(alpha, 255, 255, 255))
+    }
   }
 
   /** A square box (a checkbox, the habit button): optional fill, outline and glyph. */
@@ -64,24 +73,24 @@ internal object Bitmaps {
       }
     }
 
-  /** A progress bar `fraction` full, stretched to its slot. */
+  /** A progress bar `fraction` full, stretched to its slot: one pixel tall, since every column is one color. */
   fun bar(fraction: Float, fill: Int, track: Int): Bitmap {
     val percent = (fraction.coerceIn(0f, 1f) * 100).toInt()
     return cached("r$percent:$fill:$track") {
-      blank(400, 8).also { bitmap ->
+      blank(400, 1).also { bitmap ->
         val canvas = Canvas(bitmap)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        canvas.drawRect(0f, 0f, 400f, 8f, paint.apply { color = track })
-        canvas.drawRect(0f, 0f, 4f * percent, 8f, paint.apply { color = fill })
+        canvas.drawRect(0f, 0f, 400f, 1f, paint.apply { color = track })
+        canvas.drawRect(0f, 0f, 4f * percent, 1f, paint.apply { color = fill })
       }
     }
   }
 
-  /** One line of bold text `px` tall, in the bundled font (the kanji falls back to the system's). */
-  fun title(context: Context, text: String, px: Int, color: Int): Bitmap = cached("t$text@$px:$color") {
-    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = font(context, true); this.color = color; textSize = px * 0.78f }
+  /** The mask of one line of bold text `px` tall, in the bundled font (the kanji falls back to the system's); Image tints it. */
+  fun title(context: Context, text: String, px: Int): Bitmap = cached("t$text@$px") {
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = font(context, true); color = Color.WHITE; textSize = px * 0.78f }
     val metrics = paint.fontMetrics
-    blank(ceil(paint.measureText(text)).toInt(), px).also {
+    blank(ceil(paint.measureText(text)).toInt(), px, Bitmap.Config.ALPHA_8).also {
       Canvas(it).drawText(text, 0f, (px - metrics.descent - metrics.ascent) / 2, paint)
     }
   }
