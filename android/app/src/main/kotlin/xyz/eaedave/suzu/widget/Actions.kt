@@ -69,7 +69,7 @@ class StateAction : ActionCallback {
         HABITS -> WidgetState.toggle(p, WidgetKeys.HABITS_CLOSED)
       }
     }
-    SuzuWidget().update(context, glanceId)
+    SuzuWidget.redraw(context, glanceId)
     withContext(Dispatchers.IO) { SyncWork.pull(context) }
   }
 }
