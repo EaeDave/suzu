@@ -40,6 +40,16 @@
             android:theme="@style/Theme.Suzu.Sheet"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- A task's box in the widget's list: writes and closes, never shown (Glance's list opens only activities). -->
+        <activity
+            android:name=".widget.TapActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleInstance"
+            android:noHistory="true"
+            android:taskAffinity="xyz.eaedave.suzu.widget.tap"
+            android:theme="@style/Theme.Suzu.Tap" />
+
         <receiver
             android:name=".widget.SuzuWidgetReceiver"
             android:exported="true"
