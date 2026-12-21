@@ -49,6 +49,7 @@ object Params {
 /** Taps that change only this widget's state: day, month, list filter, picker, folds. */
 class StateAction : ActionCallback {
   companion object {
+    /** Arg is the day: sent by [DayReceiver] for a newly picked day, by the selected day's own cell otherwise. */
     const val DAY = "day"
     const val TODAY = "today"
     const val MONTH = "month"
@@ -56,25 +57,28 @@ class StateAction : ActionCallback {
     const val LIST = "list"
     const val COMPLETED = "completed"
     const val HABITS = "habits"
+
+    /** Changes the widget's state, redraws it, then pulls (at most every 10 s). */
+    suspend fun run(context: Context, glanceId: GlanceId, op: String?, arg: String?) {
+      val today = LocalDate.now()
+      updateAppWidgetState(context, glanceId) { p ->
+        when (op) {
+          DAY -> WidgetState.selectDay(p, LocalDate.parse(arg), today)
+          TODAY -> WidgetState.goToToday(p)
+          MONTH -> WidgetState.moveMonth(p, arg!!.toLong(), today)
+          PICKER -> WidgetState.togglePicker(p)
+          LIST -> WidgetState.chooseList(p, arg)
+          COMPLETED -> WidgetState.toggle(p, WidgetKeys.COMPLETED_OPEN)
+          HABITS -> WidgetState.toggle(p, WidgetKeys.HABITS_CLOSED)
+        }
+      }
+      SuzuWidget.redraw(context, glanceId)
+      withContext(Dispatchers.IO) { SyncWork.pull(context) }
+    }
   }
 
-  override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
-    val arg = parameters[Params.ARG]
-    val today = LocalDate.now()
-    updateAppWidgetState(context, glanceId) { p ->
-      when (parameters[Params.OP]) {
-        DAY -> WidgetState.selectDay(p, LocalDate.parse(arg), today)
-        TODAY -> WidgetState.goToToday(p)
-        MONTH -> WidgetState.moveMonth(p, arg!!.toLong(), today)
-        PICKER -> WidgetState.togglePicker(p)
-        LIST -> WidgetState.chooseList(p, arg)
-        COMPLETED -> WidgetState.toggle(p, WidgetKeys.COMPLETED_OPEN)
-        HABITS -> WidgetState.toggle(p, WidgetKeys.HABITS_CLOSED)
-      }
-    }
-    SuzuWidget.redraw(context, glanceId)
-    withContext(Dispatchers.IO) { SyncWork.pull(context) }
-  }
+  override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) =
+    run(context, glanceId, parameters[Params.OP], parameters[Params.ARG])
 }
 
 /** Taps that write: a task checked or unchecked, a habit's step. The store starts the sync. */

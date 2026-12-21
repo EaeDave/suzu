@@ -7,6 +7,19 @@
         <item name="android:windowLightStatusBar">false</item>
     </style>
 
+    <!-- A calendar day's tap target (layout/widget_week.xml): only the outline when picked. -->
+    <style name="Widget.Suzu.DayPick" parent="">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:layout_margin">2dp</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:minHeight">0dp</item>
+        <item name="android:padding">0dp</item>
+        <item name="android:button">@null</item>
+        <item name="android:background">@drawable/widget_day_pick</item>
+    </style>
+
     <!-- The widget's task box: an activity that closes at once, with no window or animation. -->
     <style name="Theme.Suzu.Tap" parent="android:Theme">
         <item name="android:windowAnimationStyle">@null</item>

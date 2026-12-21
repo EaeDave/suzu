@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  A calendar week's tap targets, under the drawn days: native radio buttons, so
+  the launcher outlines the tapped day on the tap itself, and the group lets go
+  of the week's previous one.
+-->
+<RadioGroup xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="horizontal">
+
+    <RadioButton android:id="@+id/day0" style="@style/Widget.Suzu.DayPick" />
+    <RadioButton android:id="@+id/day1" style="@style/Widget.Suzu.DayPick" />
+    <RadioButton android:id="@+id/day2" style="@style/Widget.Suzu.DayPick" />
+    <RadioButton android:id="@+id/day3" style="@style/Widget.Suzu.DayPick" />
+    <RadioButton android:id="@+id/day4" style="@style/Widget.Suzu.DayPick" />
+    <RadioButton android:id="@+id/day5" style="@style/Widget.Suzu.DayPick" />
+    <RadioButton android:id="@+id/day6" style="@style/Widget.Suzu.DayPick" />
+</RadioGroup>

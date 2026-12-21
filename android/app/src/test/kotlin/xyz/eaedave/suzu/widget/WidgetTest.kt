@@ -3,6 +3,9 @@ package xyz.eaedave.suzu.widget
 import android.content.Context
 import android.widget.CheckBox
 import android.widget.FrameLayout
+import android.widget.RadioButton
+import android.widget.RadioGroup
+import android.widget.RemoteViews
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.MutablePreferences
@@ -22,6 +25,7 @@ import java.time.LocalDate
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import xyz.eaedave.suzu.data.HabitFields
 import xyz.eaedave.suzu.data.StoreTest
 import xyz.eaedave.suzu.data.Task
@@ -164,9 +168,22 @@ class WidgetTest : StoreTest() {
   fun tappingADayShowsItBelow() {
     db.tasks.create("Escovar os dentes", "2026-12-20")
     render(load()) {
-      onNode(hasRunCallbackClickAction<StateAction>(actionParametersOf(Params.OP to StateAction.DAY, Params.ARG to "2026-12-20"))).assertExists()
       onNode(hasContentDescription("鈴 December 19")).assertExists()
+      // The selected day's own button ignores taps (already checked), so its cell takes them.
+      onNode(hasRunCallbackClickAction<StateAction>(actionParametersOf(Params.OP to StateAction.DAY, Params.ARG to "2026-12-19"))).assertExists()
+      onNode(hasRunCallbackClickAction<StateAction>(actionParametersOf(Params.OP to StateAction.DAY, Params.ARG to "2026-12-20"))).assertDoesNotExist()
     }
+    // A week's days are radio buttons: only the selected one is checked, so the launcher
+    // outlines a tapped day itself; the tap then picks that day, and the uncheck of the old one picks nothing.
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val week = load().weeks.first { today in it.days }
+    val picker = weekPicker(context, 7, week, today).apply(context, FrameLayout(context)) as RadioGroup
+    val checked = (0 until picker.childCount).filter { (picker.getChildAt(it) as RadioButton).isChecked }
+    expect(checked == listOf(week.days.indexOf(today)), "only the selected day's button is checked: $checked")
+    val sunday = LocalDate.parse("2026-12-20")
+    fun tap(checked: Boolean) = shadowOf(DayReceiver.intent(context, 7, sunday)).savedIntent.putExtra(RemoteViews.EXTRA_CHECKED, checked)
+    expect(DayReceiver.picked(tap(true)) == (7 to sunday), "a checked day is picked for its widget")
+    expect(DayReceiver.picked(tap(false)) == null, "the day the group lets go of is not")
     val p = mutablePreferencesOf()
     WidgetState.selectDay(p, LocalDate.parse("2026-12-20"), today)
     render(load(p)) {

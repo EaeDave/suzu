@@ -363,7 +363,8 @@ function listDay(db, day, todayKey, filter, keepId) {
     where = { sql: "(" + where.sql + " OR (id = ? AND deleted_at IS NULL))", args: where.args.concat([String(keepId)]) }
   var out = { overdue: [], open: [], done: [], doneHere: [] }
   db.readTransaction(function(tx) {
-    var own = rowsOf(tx.executeSql("SELECT * FROM tasks WHERE day = ? AND " + where.sql + " ORDER BY important DESC, rowid", [key].concat(where.args)))
+    // A day reads as a timeline: starred first, then by time, the ones without one last.
+    var own = rowsOf(tx.executeSql("SELECT * FROM tasks WHERE day = ? AND " + where.sql + " ORDER BY important DESC, COALESCE(time, '') = '', time, rowid", [key].concat(where.args)))
     for (var i = 0; i < own.length; i++) (own[i].done ? out.done : out.open).push(own[i])
     // Done on this day but due on another, shown here only for reference.
     // done_at is a UTC stamp: the window takes the day either side, then the
@@ -375,7 +376,7 @@ function listDay(db, day, todayKey, filter, keepId) {
       out.doneHere.push(near[j])
     }
     if (key === todayKey)
-      out.overdue = rowsOf(tx.executeSql("SELECT * FROM tasks WHERE day < ? AND done_at IS NULL AND " + where.sql + " ORDER BY day, important DESC, rowid", [key].concat(where.args)))
+      out.overdue = rowsOf(tx.executeSql("SELECT * FROM tasks WHERE day < ? AND done_at IS NULL AND " + where.sql + " ORDER BY day, important DESC, COALESCE(time, '') = '', time, rowid", [key].concat(where.args)))
   })
   return out
 }

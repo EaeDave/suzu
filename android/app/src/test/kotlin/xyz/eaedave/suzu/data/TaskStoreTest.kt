@@ -51,6 +51,15 @@ class TaskStoreTest : StoreTest() {
     t.update(plain, important = true)
     expect(titles(t.listDay(today, today).open) == "Revisar PR|<img src=x>|Academia", "starring reorders")
 
+    // A day reads as a timeline: by time, the ones without one last; starred still first.
+    t.create("Jantar", "2026-12-27", time = "21:00")
+    t.create("Sem hora", "2026-12-27")
+    t.create("Café da tarde", "2026-12-27", time = "17:00")
+    t.create("Remédio", "2026-12-27", true, time = "21:30")
+    t.create("Almoçar", "2026-12-27", time = "12:00")
+    val timeline = titles(t.listDay("2026-12-27", today).open)
+    expect(timeline == "Remédio|Almoçar|Café da tarde|Jantar|Sem hora", "a day goes by time: $timeline")
+
     var marks = t.monthMarks("2026-11-29", "2027-01-09", today)
     expect(marks[today]!!.count == 3 && !marks[today]!!.overdue, "today has 3 dots")
     expect(marks["2026-12-14"]!!.count == 1 && marks["2026-12-14"]!!.overdue, "past open day is marked overdue")

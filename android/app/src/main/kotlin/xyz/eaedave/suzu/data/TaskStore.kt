@@ -187,14 +187,15 @@ class TaskStore internal constructor(private val db: Db) {
     var where = filterSql(filter)
     if (keepId != null && filter != null) where = Filter("(${where.sql} OR (id = ? AND deleted_at IS NULL))", where.args + keepId)
     return db.read { tx ->
-      val own = tx.tasks("SELECT * FROM tasks WHERE day = ? AND ${where.sql} ORDER BY important DESC, rowid", listOf(key) + where.args)
+      // A day reads as a timeline: starred first, then by time, the ones without one last.
+      val own = tx.tasks("SELECT * FROM tasks WHERE day = ? AND ${where.sql} ORDER BY important DESC, COALESCE(time, '') = '', time, rowid", listOf(key) + where.args)
       // done_at is a UTC stamp: the window takes the day either side, then the local day decides.
       val near = tx.tasks(
         "SELECT * FROM tasks WHERE done_at >= ? AND done_at < ? AND day <> ? AND wont_do = 0 AND ${where.sql} ORDER BY done_at, rowid",
         listOf(Repeat.addDays(key, -1), Repeat.addDays(key, 2), key) + where.args,
       )
       val overdue = if (key == todayKey) {
-        tx.tasks("SELECT * FROM tasks WHERE day < ? AND done_at IS NULL AND ${where.sql} ORDER BY day, important DESC, rowid", listOf(key) + where.args)
+        tx.tasks("SELECT * FROM tasks WHERE day < ? AND done_at IS NULL AND ${where.sql} ORDER BY day, important DESC, COALESCE(time, '') = '', time, rowid", listOf(key) + where.args)
       } else emptyList()
       DayTasks(
         overdue = overdue,

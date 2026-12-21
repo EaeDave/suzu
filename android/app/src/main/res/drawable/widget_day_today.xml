@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Today: the one filled day, inset so the selection outline shows around it (Panel.qml's todayFill). -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android" android:inset="3dp">
+    <shape android:shape="rectangle">
+        <solid android:color="#B59790" />
+        <corners android:radius="2dp" />
+    </shape>
+</inset>

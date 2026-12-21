@@ -50,6 +50,11 @@
             android:taskAffinity="xyz.eaedave.suzu.widget.tap"
             android:theme="@style/Theme.Suzu.Tap" />
 
+        <!-- A calendar day tapped in the widget; not exported, only its buttons reach it. -->
+        <receiver
+            android:name=".widget.DayReceiver"
+            android:exported="false" />
+
         <receiver
             android:name=".widget.SuzuWidgetReceiver"
             android:exported="true"
