@@ -47,6 +47,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle as DateStyle
 import java.util.Locale
+import kotlin.math.roundToInt
 import xyz.eaedave.suzu.R
 import xyz.eaedave.suzu.data.Habit
 import xyz.eaedave.suzu.data.Icons
@@ -112,10 +113,10 @@ private fun Context.px(dp: Dp) = (dp.value * resources.displayMetrics.density).t
 private fun Icon(glyph: String, color: Color, size: Dp, modifier: GlanceModifier = GlanceModifier) {
   val context = LocalContext.current
   Image(
-    ImageProvider(Bitmaps.glyph(context, glyph, context.px(size))),
+    ImageProvider(Bitmaps.glyph(context, glyph, context.px(size), (color.alpha * 255).roundToInt())),
     contentDescription = null,
     modifier = modifier.size(size),
-    colorFilter = ColorFilter.tint(ColorProvider(color)),
+    colorFilter = ColorFilter.tint(ColorProvider(color.copy(alpha = 1f))),
   )
 }
 
@@ -155,10 +156,11 @@ private fun Calendar(data: WidgetData) {
   val context = LocalContext.current
   val title = "鈴 ${data.day.month.getDisplayName(DateStyle.FULL, LOCALE)} ${data.day.dayOfMonth}"
   Image(
-    ImageProvider(Bitmaps.title(context, title, context.px(44.dp), SuzuColors.foreground.toArgb())),
+    ImageProvider(Bitmaps.title(context, title, context.px(44.dp))),
     contentDescription = title,
     modifier = GlanceModifier.fillMaxWidth().height(44.dp).padding(vertical = 2.dp).clickable(stateTap(StateAction.TODAY)),
     contentScale = ContentScale.Fit,
+    colorFilter = ColorFilter.tint(ColorProvider(SuzuColors.foreground)),
   )
   val progress = (data.today.dayOfYear - 1f) / data.today.lengthOfYear()
   Row(GlanceModifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
