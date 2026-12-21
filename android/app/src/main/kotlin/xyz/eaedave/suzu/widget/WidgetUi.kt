@@ -418,7 +418,13 @@ private fun HabitRow(data: WidgetData, habit: Habit) {
   Row(GlanceModifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
     Icon(if (Icons.has(habit.icon)) Icons.glyph(habit.icon) else Glyph.CUP, if (habit.done) Shade.dimmed else SuzuColors.accent, 17.dp)
     Spacer(GlanceModifier.width(10.dp))
-    Text(habit.title, GlanceModifier.defaultWeight(), style = style(if (habit.done) Shade.doneTitle else SuzuColors.foreground, 13.sp), maxLines = 1)
+    // The name opens the habit's sheet: a step back or an amount, as the panel's right-click menu.
+    Text(
+      habit.title,
+      GlanceModifier.defaultWeight().clickable(actionStartActivity(EditContract.editHabit(context, habit.id, data.day))),
+      style = style(if (habit.done) Shade.doneTitle else SuzuColors.foreground, 13.sp),
+      maxLines = 1,
+    )
     if (habit.mode == "goal") {
       val progress = amount(habit.amount) + "/" + amount(habit.goal)
       Text(if (habit.unit != "") "$progress ${habit.unit}" else progress, style = style(Shade.dimmed, 12.sp), maxLines = 1)

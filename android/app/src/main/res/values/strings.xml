@@ -49,6 +49,10 @@
     <string name="edit_delete">Delete</string>
     <string name="edit_cancel">Cancel</string>
     <string name="edit_save">Save</string>
+    <string name="habit_undo">Undo</string>
+    <string name="habit_set_amount">Set amount</string>
+    <string name="habit_bad_amount">Type a number from 0 to %1$s</string>
+    <string name="habit_future">Nothing to change on a day still to come.</string>
     <string name="delete_confirm">Delete \"%1$s\"?</string>
     <string name="delete_repeating">It repeats. Every date goes.</string>
     <string name="done_when">When did you do \"%1$s\"?</string>

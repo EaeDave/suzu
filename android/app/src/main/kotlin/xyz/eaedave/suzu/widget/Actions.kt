@@ -29,6 +29,13 @@ object EditContract {
   const val EXTRA_LIST_ID = "xyz.eaedave.suzu.edit.LIST_ID"
   /** With EXTRA_TASK_ID: an overdue task was checked; ask "due date or today", then setDone. */
   const val EXTRA_COMPLETE_OVERDUE = "xyz.eaedave.suzu.edit.COMPLETE_OVERDUE"
+  /** A habit's sheet on EXTRA_DAY: a step back or an amount typed (the panel's habit menu). */
+  const val EXTRA_HABIT_ID = "xyz.eaedave.suzu.edit.HABIT_ID"
+
+  fun editHabit(context: Context, habitId: String, day: LocalDate): Intent =
+    Intent().setComponent(ComponentName(context, ACTIVITY))
+      .putExtra(EXTRA_HABIT_ID, habitId)
+      .putExtra(EXTRA_DAY, day.toString())
 
   fun editTask(context: Context, taskId: String, completeOverdue: Boolean = false): Intent =
     Intent().setComponent(ComponentName(context, ACTIVITY))
