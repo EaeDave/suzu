@@ -13,6 +13,29 @@ A calendar with tasks and reminders for the [Omarchy](https://omarchy.org) bar, 
 
 Two extras are optional and Suzu works fully without them: a [sync server](#sync-optional) of your own, and an [Android widget](#android-widget-optional) that shows the same calendar and tasks on your phone's home screen.
 
+<p align="center">
+  <img src="docs/media/panel.png" alt="The Suzu panel open from the bar: the month on the left, the day's habits and tasks on the right">
+</p>
+
+## In action
+
+<table>
+  <tr>
+    <th>On the desktop</th>
+    <th>On the phone</th>
+  </tr>
+  <tr>
+    <td><img src="docs/media/panel-task.gif" width="480" alt="Adding a task with a coffee icon in the panel, then checking it off"></td>
+    <td><img src="docs/media/phone-task.gif" width="216" alt="Picking a day on the Android widget, adding a task with an icon, then checking it off"></td>
+  </tr>
+</table>
+
+With a [sync server](#sync-optional), both stay in step: a task checked on the phone leaves the desktop's list within seconds, and, with the phone's [instant updates](#android-widget-optional) set up, a task typed on the desktop reaches the phone within seconds too.
+
+<p align="center">
+  <img src="docs/media/sync.gif" alt="Desktop panel and Android widget side by side: a task checked on the phone disappears on the desktop, then a task added on the desktop appears on the phone">
+</p>
+
 ## Install
 
 ```sh
@@ -86,6 +109,10 @@ docker compose up -d
 It listens on port 3000 over plain HTTP: put it behind HTTPS (a reverse proxy, Coolify, Caddy…) before pointing Suzu at it. Keep both values somewhere safe; the token is the only key to your data. The reverse proxy must let a request stay open for about 30 seconds: that is how computers hear about changes at once.
 
 ## Android widget (optional)
+
+<p align="center">
+  <img src="docs/media/phone.png" width="300" alt="The Suzu widget filling a page of the Android home screen">
+</p>
 
 An Android app (Android 12 or newer) that is only a home-screen widget: one widget filling a page, with the same calendar, dots, list filter, habits and the selected day's tasks as the panel, in Suzu's colors. You tick tasks, add habit steps, pick a day or a list right on the widget; tapping a task or **Add task** opens a small sheet over the home screen to create or edit it (time, reminders, repeat, list, star, icon, Won't do, Delete). Reminders ring on the phone too, even with the screen off, with the task's icon. The phone plays the panel's own sounds (the files in `sounds/`, built into the app) for the same actions, at the phone's system volume; **Sounds** in the app's settings turns them off.
 
