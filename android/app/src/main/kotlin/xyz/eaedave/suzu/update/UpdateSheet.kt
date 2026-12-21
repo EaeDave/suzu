@@ -1,6 +1,7 @@
 package xyz.eaedave.suzu.update
 
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import androidx.core.net.toUri
 import androidx.activity.compose.BackHandler
@@ -25,8 +26,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -42,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -49,32 +51,79 @@ import xyz.eaedave.suzu.R
 import xyz.eaedave.suzu.ui.SuzuColors
 import xyz.eaedave.suzu.ui.SuzuText
 
-/** Asks GitHub (at most every few hours) when the app opens; shows the sheet when a newer release is out. */
-@Composable
-fun UpdateOffer(url: String = Updates.LATEST_URL) {
-  val context = LocalContext.current
-  val app = context.applicationContext
-  val scope = rememberCoroutineScope()
-  var offer by remember { mutableStateOf<Pair<Release, String>?>(null) }
-  LaunchedEffect(Unit) {
-    offer = withContext(Dispatchers.IO) { Updates.pending(app, url)?.let { it to Updates.installed(app).orEmpty() } }
+/** What the open app knows of its version: the last check and the release its sheet shows. */
+class UpdateState(private val app: Context, private val url: String, private val scope: CoroutineScope) {
+  /** Null until the first check ends. */
+  var status by mutableStateOf<Status?>(null)
+    private set
+  var checking by mutableStateOf(false)
+    private set
+  /** When the last check ended. */
+  var at by mutableLongStateOf(0L)
+    private set
+  var offer by mutableStateOf<Release?>(null)
+    private set
+
+  /** Asks GitHub and opens the sheet over a newer release; a skipped one only when asked for by hand. */
+  fun check(byHand: Boolean = false) {
+    if (checking) return
+    checking = true
+    scope.launch {
+      val (found, shown) = withContext(Dispatchers.IO) {
+        val found = Updates.check(app, url)
+        Updates.shownInApp(app, found.newer)
+        found to if (byHand) found.newer else Updates.offer(app, found)
+      }
+      status = found
+      at = System.currentTimeMillis()
+      checking = false
+      if (shown != null) offer = shown
+    }
   }
-  val (release, installed) = offer ?: return
+
+  /** The screen came to the front: opening it always asks, coming back only after a while. */
+  fun resumed() {
+    if (System.currentTimeMillis() - at >= Updates.AGAIN_MS) check()
+  }
+
+  fun open() {
+    offer = status?.newer
+  }
+
+  fun close() {
+    offer = null
+  }
+
+  fun skip(version: String) {
+    offer = null
+    scope.launch(Dispatchers.IO) { Updates.skip(app, version) }
+  }
+}
+
+@Composable
+fun rememberUpdates(url: String): UpdateState {
+  val app = LocalContext.current.applicationContext
+  val scope = rememberCoroutineScope()
+  return remember { UpdateState(app, url, scope) }
+}
+
+/** The sheet, while there is a release to offer. */
+@Composable
+fun UpdateOffer(state: UpdateState) {
+  val context = LocalContext.current
+  val release = state.offer ?: return
   UpdateSheet(
     release,
-    installed,
+    state.status?.installed.orEmpty(),
     update = {
-      offer = null
+      state.close()
       try {
         context.startActivity(Intent(Intent.ACTION_VIEW, release.url.toUri()))
       } catch (_: ActivityNotFoundException) {
       }
     },
-    skip = {
-      offer = null
-      scope.launch(Dispatchers.IO) { Updates.skip(app, release.version) }
-    },
-    close = { offer = null },
+    skip = { state.skip(release.version) },
+    close = state::close,
   )
 }
 

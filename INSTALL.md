@@ -49,6 +49,7 @@ docker compose up -d
 | `SUZU_TOKEN` | yes | Shared secret. It is the only key to the data: store it in a password manager, never in the repository. |
 | `SUZU_DB` | no | Path of the SQLite file. Default `/data/suzu.db`. |
 | `PORT` | no | Default `3000`. |
+| `GITHUB_TOKEN` | no | Only if the log shows `releases: check failed` with 403 or 429: other apps on the same address used up GitHub's 60 requests an hour. A token with no permissions is enough. |
 | `FIREBASE_*` | no | See [part 4](#4-instant-updates-on-the-phone). |
 
 Requirements:
@@ -70,7 +71,7 @@ Android 12 or newer. The app is only a home-screen widget plus a settings screen
 3. Grant everything in the permissions list: notifications, alarms at the exact minute, battery without restrictions. Check: the list shows 3/3.
 4. Tap **Add the widget to the home screen** and stretch it to a whole page.
 
-Updates: when a new release is out, the app shows it on opening, with what changed and a button that downloads the APK. Installing it over the old one keeps the data, since every release is signed with the same key.
+Updates: the server looks for a new release on GitHub every 10 minutes and the phone shows a notification, once per version; with part 4 it arrives right away, without it at the next sync. Opening the app also checks GitHub at once: the **Version** section at the top shows the installed version and the result, and a newer release opens with what changed and a button that downloads the APK. Installing it over the old one keeps the data, since every release is signed with the same key.
 
 Without part 4, the phone sends its own changes at once and fetches the others when the widget is used, when the app opens, and every 15 minutes.
 

@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/EaeDave/suzu/server/internal/releases"
 	"github.com/EaeDave/suzu/server/internal/syncing"
 )
 
@@ -136,6 +137,33 @@ func TestSyncPassesACheckedRequest(t *testing.T) {
 	}
 	if len(backend.requests) != 1 || backend.requests[0].Since != 4 {
 		t.Fatalf("backend got %+v", backend.requests)
+	}
+}
+
+// Only an app that says another version hears of the newest release.
+func TestSyncBringsTheNewestRelease(t *testing.T) {
+	var latest *releases.Release
+	h := New(&fakeBackend{}, Options{Token: token, Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Release: func() *releases.Release { return latest }})
+	ask := func(path string) string {
+		req := httptest.NewRequest("POST", path, strings.NewReader(`{"since":4}`))
+		req.Header.Set("Authorization", "Bearer "+token)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec.Body.String()
+	}
+	const plain = `{"rev":7,"more":false,"changes":[]}`
+	if got := ask("/sync?app=0.1.5"); got != plain {
+		t.Errorf("before GitHub answered: %s", got)
+	}
+	latest = &releases.Release{Tag: "v0.1.6", HTMLURL: "h", Body: "- a", Assets: []releases.Asset{{Name: "suzu.apk", URL: "u"}}}
+	want := `{"rev":7,"more":false,"changes":[],"release":{"tag_name":"v0.1.6","html_url":"h","body":"- a","assets":[{"name":"suzu.apk","browser_download_url":"u"}]}}`
+	if got := ask("/sync?app=0.1.5"); got != want {
+		t.Errorf("an older app got %s", got)
+	}
+	for _, path := range []string{"/sync", "/sync?app=0.1.6"} {
+		if got := ask(path); got != plain {
+			t.Errorf("%s got %s", path, got)
+		}
 	}
 }
 

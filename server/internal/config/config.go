@@ -19,6 +19,8 @@ type Config struct {
 	Token string
 	// Addr is where to listen, like ":3000".
 	Addr string
+	// GitHubToken raises GitHub's hourly limit for the release check; usually empty.
+	GitHubToken string
 	// Firebase turns on push to phones; nil when its variables are absent.
 	Firebase *Firebase
 }
@@ -39,10 +41,10 @@ type Firebase struct {
 var firebaseVars = []string{"FIREBASE_SERVICE_ACCOUNT", "FIREBASE_APP_ID", "FIREBASE_API_KEY", "FIREBASE_SENDER_ID"}
 
 // FromEnv reads SUZU_TOKEN, SUZU_DB (default /data/suzu.db), PORT (default
-// 3000), the optional DATABASE_URL and FIREBASE_* variables through getenv,
+// 3000), the optional DATABASE_URL, GITHUB_TOKEN and FIREBASE_* variables through getenv,
 // failing on the first missing or bad value.
 func FromEnv(getenv func(string) string) (Config, error) {
-	cfg := Config{DBPath: getenv("SUZU_DB"), PostgresURL: getenv("DATABASE_URL"), Token: getenv("SUZU_TOKEN")}
+	cfg := Config{DBPath: getenv("SUZU_DB"), PostgresURL: getenv("DATABASE_URL"), Token: getenv("SUZU_TOKEN"), GitHubToken: getenv("GITHUB_TOKEN")}
 	if cfg.DBPath == "" {
 		cfg.DBPath = "/data/suzu.db"
 	}
