@@ -78,6 +78,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import xyz.eaedave.suzu.R
 import xyz.eaedave.suzu.data.Db
+import xyz.eaedave.suzu.data.Habit
+import xyz.eaedave.suzu.data.HabitStore
 import xyz.eaedave.suzu.data.Icons
 import xyz.eaedave.suzu.data.Repeat
 import xyz.eaedave.suzu.data.StoreError
@@ -94,7 +96,7 @@ import xyz.eaedave.suzu.widget.listColor
 
 /**
  * The widget's edit sheet over the home screen (EditContract): a new task, an
- * existing one, or the overdue "when did you do it" question.
+ * existing one, the overdue "when did you do it" question, or a habit's day.
  */
 class EditActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
@@ -105,12 +107,13 @@ class EditActivity : ComponentActivity() {
       day = intent.getStringExtra(EditContract.EXTRA_DAY) ?: LocalDate.now().toString(),
       listId = intent.getStringExtra(EditContract.EXTRA_LIST_ID),
       completeOverdue = intent.getBooleanExtra(EditContract.EXTRA_COMPLETE_OVERDUE, false),
+      habitId = intent.getStringExtra(EditContract.EXTRA_HABIT_ID),
     )
     setContent { Sheet(request, close = ::finish) }
   }
 }
 
-private class Request(val taskId: String?, val day: String, val listId: String?, val completeOverdue: Boolean)
+private class Request(val taskId: String?, val day: String, val listId: String?, val completeOverdue: Boolean, val habitId: String?)
 
 private class Loaded(val form: EditForm, val lists: List<TaskList>)
 
@@ -125,11 +128,18 @@ private fun Sheet(request: Request, close: () -> Unit) {
   val context = LocalContext.current.applicationContext
   val scope = rememberCoroutineScope()
   var loaded by remember { mutableStateOf<Loaded?>(null) }
+  var habit by remember { mutableStateOf<Habit?>(null) }
   var confirmDelete by remember { mutableStateOf(false) }
   // One write at a time: a second tap while the first is out would write twice.
   var busy by remember { mutableStateOf(false) }
 
   LaunchedEffect(Unit) {
+    if (request.habitId != null) {
+      // Gone, archived or not on that day since the widget drew: nothing to change.
+      habit = withContext(Dispatchers.IO) { Db.get(context).habits.forDay(request.day).firstOrNull { it.id == request.habitId } }
+      if (habit == null) close()
+      return@LaunchedEffect
+    }
     val result = withContext(Dispatchers.IO) {
       val db = Db.get(context)
       val lists = db.lists.lists()
@@ -145,6 +155,7 @@ private fun Sheet(request: Request, close: () -> Unit) {
   }
 
   // Writes, plays the panel's sound for it, redraws the widget, closes; a refusal stays open with the store's error.
+  // A habit's only refusal is its habit gone (deleted elsewhere): that closes, as opening it would.
   fun act(sound: Int? = null, block: (Db) -> Boolean) {
     if (busy) return
     busy = true
@@ -157,7 +168,7 @@ private fun Sheet(request: Request, close: () -> Unit) {
           false
         }
       }
-      if (ok) {
+      if (ok || habit != null) {
         SuzuWidget.refresh(context)
         close()
       } else {
@@ -173,8 +184,9 @@ private fun Sheet(request: Request, close: () -> Unit) {
       .clickable(interactionSource = null, indication = null, onClick = close)
       .windowInsetsPadding(WindowInsets.statusBars),
   ) {
-    val data = loaded ?: return@Box
-    val form = data.form
+    val data = loaded
+    val shown = habit
+    if (data == null && shown == null) return@Box
     Column(
       Modifier
         .align(Alignment.BottomCenter)
@@ -189,6 +201,16 @@ private fun Sheet(request: Request, close: () -> Unit) {
       Box(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 18.dp), contentAlignment = Alignment.Center) {
         Box(Modifier.width(48.dp).height(4.dp).background(SuzuColors.muted, RoundedCornerShape(2.dp)))
       }
+      if (shown != null) {
+        HabitPanel(
+          shown,
+          request.day,
+          stepBack = { act(Sounds.WONT_DO) { HabitEdit.stepBack(it, shown, request.day); true } },
+          setAmount = { value -> act(HabitEdit.soundFor(shown.amount, value)) { it.habits.setAmount(shown.id, request.day, value); true } },
+        )
+        return@Column
+      }
+      val form = data!!.form
       val task = form.task
       when {
         request.completeOverdue && task != null -> OverdueQuestion(task, close) { onDue -> act(Sounds.COMPLETE) { it.tasks.setDone(task.id, true, onDue = onDue); true } }
@@ -354,6 +376,84 @@ private fun Editor(data: Loaded, save: () -> Unit, wontDo: () -> Unit, reopen: (
     }
     Spacer(Modifier.weight(1f))
     if (editable) Button(stringResource(R.string.edit_save), SuzuColors.background, SuzuColors.foreground, filled = true, onClick = save)
+  }
+}
+
+/**
+ * A habit's day, as the panel's right-click menu (HabitSection.qml): one step
+ * back (Undo for a "once" habit) while there is something to take back, and
+ * for a goal habit the amount typed. A day still to come changes nothing.
+ */
+@Composable
+private fun HabitPanel(habit: Habit, day: String, stepBack: () -> Unit, setAmount: (Double) -> Unit) {
+  val focus = LocalFocusManager.current
+  var text by remember { mutableStateOf(HabitEdit.amountText(habit.amount)) }
+  var error by remember { mutableStateOf<String?>(null) }
+  val badAmount = stringResource(R.string.habit_bad_amount, HabitEdit.amountText(HabitStore.MAX_GOAL))
+  fun save() {
+    val value = HabitEdit.parseAmount(text)
+    if (value == null) error = badAmount else setAmount(value)
+  }
+
+  Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    BasicText(habit.title, style = SuzuText.body.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+    BasicText(LocalDate.parse(day).format(DAY_TITLE), style = SuzuText.small.copy(color = SuzuColors.light))
+  }
+  if (habit.mode == "goal") {
+    Spacer(Modifier.height(8.dp))
+    BasicText(HabitEdit.progressText(habit), style = SuzuText.small.copy(color = SuzuColors.light))
+    Spacer(Modifier.height(6.dp))
+    Box(Modifier.fillMaxWidth().height(3.dp).background(SuzuColors.divider)) {
+      Box(Modifier.fillMaxWidth((habit.amount / habit.goal).toFloat().coerceIn(0f, 1f)).height(3.dp).background(SuzuColors.accent))
+    }
+  }
+  Spacer(Modifier.height(18.dp))
+  if (day > LocalDate.now().toString()) {
+    BasicText(stringResource(R.string.habit_future), style = SuzuText.body.copy(color = SuzuColors.light))
+    return
+  }
+  if (habit.amount > 0) {
+    Row(
+      Modifier.fillMaxWidth().height(44.dp).border(1.dp, SuzuColors.divider).clickable(onClick = stepBack).padding(horizontal = 14.dp),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      val label = if (habit.mode == "once") stringResource(R.string.habit_undo) else HabitEdit.stepBackText(habit)
+      BasicText("${Glyphs.UNDO}  $label", style = SuzuText.body, modifier = Modifier.weight(1f))
+      if (habit.mode == "goal") {
+        val after = (habit.amount - habit.step).coerceAtLeast(0.0)
+        BasicText("${HabitEdit.amountText(habit.amount)} → ${HabitEdit.amountText(after)}", style = SuzuText.small.copy(color = SuzuColors.light))
+      }
+    }
+    Spacer(Modifier.height(10.dp))
+  }
+  if (habit.mode == "goal") {
+    Row(
+      Modifier.fillMaxWidth().height(44.dp).border(1.dp, SuzuColors.divider).padding(start = 14.dp, end = 8.dp),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      BasicText("${Glyphs.POUND}  ${stringResource(R.string.habit_set_amount)}", style = SuzuText.body, modifier = Modifier.weight(1f))
+      BasicTextField(
+        value = TextFieldValue(text, TextRange(text.length)),
+        onValueChange = { text = it.text.filter { c -> c.isDigit() || c == ',' || c == '.' }.take(9); error = null },
+        singleLine = true,
+        textStyle = SuzuText.body.copy(fontSize = 14.sp, textAlign = TextAlign.Center),
+        cursorBrush = SolidColor(SuzuColors.foreground),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { focus.clearFocus(); save() }),
+        modifier = Modifier.width(88.dp).semantics { contentDescription = "Amount" },
+        decorationBox = { inner -> Box(Modifier.height(30.dp).border(1.dp, SuzuColors.accent), contentAlignment = Alignment.Center) { inner() } },
+      )
+    }
+    if (error != null) {
+      Spacer(Modifier.height(8.dp))
+      BasicText(error!!, style = SuzuText.small.copy(color = SuzuColors.red))
+    }
+    Spacer(Modifier.height(18.dp))
+    Box(Modifier.fillMaxWidth().height(1.dp).background(SuzuColors.divider))
+    Spacer(Modifier.height(14.dp))
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+      Button(stringResource(R.string.edit_save), SuzuColors.background, SuzuColors.foreground, filled = true) { save() }
+    }
   }
 }
 
