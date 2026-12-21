@@ -183,3 +183,11 @@ android/test/run.sh test lint assembleDebug
 ```
 
 The debug APK lands in `android/app/build/outputs/apk/debug/`. A release build is signed with the key described by a properties file (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`) at `$SUZU_KEYSTORE` or `android/keystore.properties`, both kept out of the repository, and works with any Suzu server: the Firebase settings come from the server, so one APK serves everyone.
+
+## License
+
+Suzu is released under the [Functional Source License 1.1, MIT Future License](LICENSE.md) (FSL-1.1-MIT). You may use, change and run it for any purpose, at home or at work, including your own sync server; what it does not allow is offering Suzu, or a product built from it that competes with it, as a commercial product or service. Each version becomes available under the MIT license two years after its release.
+
+`BarWidget.qml`, `Panel.qml`, `Model.js` and `WallClock.qml` began as Omarchy's clock and keep its MIT license ([`LICENSE-OMARCHY.txt`](LICENSE-OMARCHY.txt)). The sounds and the logo's font keep the licenses given above in [Sounds](#sounds) and [Logo](#logo).
+
+The Suzu name and logo are trademarks of David (EaeDave) and are not licensed for use by others beyond identifying the original project.
