@@ -158,7 +158,8 @@ fun WidgetContent(data: WidgetData, big: Boolean) {
 @Composable
 private fun Calendar(data: WidgetData) {
   val context = LocalContext.current
-  val title = "鈴 ${data.day.month.getDisplayName(DateStyle.FULL, LOCALE)} ${data.day.dayOfMonth}"
+  // Always today, as the desktop's hero: the selected day shows in the list's header, and tapping this goes back to today.
+  val title = "鈴 ${data.today.month.getDisplayName(DateStyle.FULL, LOCALE)} ${data.today.dayOfMonth}"
   Image(
     ImageProvider(Bitmaps.title(context, title, context.px(44.dp))),
     contentDescription = title,
