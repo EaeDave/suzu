@@ -85,6 +85,7 @@ import xyz.eaedave.suzu.data.Task
 import xyz.eaedave.suzu.data.TaskList
 import xyz.eaedave.suzu.data.TaskStore
 import xyz.eaedave.suzu.ui.Glyphs
+import xyz.eaedave.suzu.ui.Sounds
 import xyz.eaedave.suzu.ui.SuzuColors
 import xyz.eaedave.suzu.ui.SuzuText
 import xyz.eaedave.suzu.widget.EditContract
@@ -143,14 +144,14 @@ private fun Sheet(request: Request, close: () -> Unit) {
     if (result == null) close() else loaded = result
   }
 
-  // Writes, redraws the widget, closes; a refusal stays open with the store's error.
-  fun act(block: (Db) -> Boolean) {
+  // Writes, plays the panel's sound for it, redraws the widget, closes; a refusal stays open with the store's error.
+  fun act(sound: Int? = null, block: (Db) -> Boolean) {
     if (busy) return
     busy = true
     scope.launch {
       val ok = withContext(Dispatchers.IO) {
         try {
-          block(Db.get(context))
+          block(Db.get(context)).also { if (it && sound != null) Sounds.play(context, sound) }
         } catch (e: StoreError) {
           loaded?.form?.error = e.message
           false
@@ -190,12 +191,12 @@ private fun Sheet(request: Request, close: () -> Unit) {
       }
       val task = form.task
       when {
-        request.completeOverdue && task != null -> OverdueQuestion(task, close) { onDue -> act { it.tasks.setDone(task.id, true, onDue = onDue); true } }
-        confirmDelete && task != null -> DeleteConfirm(task, cancel = { confirmDelete = false }) { act { it.tasks.remove(task.id); true } }
+        request.completeOverdue && task != null -> OverdueQuestion(task, close) { onDue -> act(Sounds.COMPLETE) { it.tasks.setDone(task.id, true, onDue = onDue); true } }
+        confirmDelete && task != null -> DeleteConfirm(task, cancel = { confirmDelete = false }) { act(Sounds.DELETE) { it.tasks.remove(task.id); true } }
         else -> Editor(
           data,
           save = { act { form.save(it.tasks) } },
-          wontDo = { act { it.tasks.setWontDo(task!!.id); true } },
+          wontDo = { act(Sounds.WONT_DO) { it.tasks.setWontDo(task!!.id); true } },
           reopen = { act { it.tasks.setDone(task!!.id, false); true } },
           delete = { confirmDelete = true },
         )

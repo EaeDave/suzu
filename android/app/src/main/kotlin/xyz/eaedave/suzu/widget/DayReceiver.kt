@@ -15,12 +15,15 @@ import kotlinx.coroutines.launch
 import xyz.eaedave.suzu.sync.TAG
 
 /**
- * A day tapped on the calendar. Its radio button already shows it picked
- * (the launcher did that on the tap); this brings the day's tasks below.
+ * A day tapped on the calendar, or the title (back to today). A day's radio
+ * button already shows it picked and the title already lit while pressed (the
+ * launcher did both on the tap); this brings the day's tasks below. The title
+ * comes here, not through Glance's callback, so both take the same short way.
  */
 class DayReceiver : BroadcastReceiver() {
   companion object {
     private const val SCHEME = "suzu-day"
+    private const val TODAY = "today"
 
     /** What a day's button sends: mutable, so the launcher can add whether it got checked. */
     fun intent(context: Context, appWidgetId: Int, day: LocalDate): PendingIntent = PendingIntent.getBroadcast(
@@ -30,10 +33,22 @@ class DayReceiver : BroadcastReceiver() {
       PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
-    /** The widget and day a tap picked; null for the day its week's group let go of. */
-    fun picked(intent: Intent): Pair<Int, LocalDate>? {
-      if (!intent.getBooleanExtra(RemoteViews.EXTRA_CHECKED, false)) return null
+    /** What the title sends: back to today. */
+    fun today(context: Context, appWidgetId: Int): PendingIntent = PendingIntent.getBroadcast(
+      context,
+      0,
+      Intent(context, DayReceiver::class.java).setData(Uri.fromParts(SCHEME, "$appWidgetId/$TODAY", null)),
+      PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
+    /**
+     * The widget and the day a tap picked, null day for the title (back to
+     * today); null for the day its week's group let go of.
+     */
+    fun picked(intent: Intent): Pair<Int, LocalDate?>? {
       val parts = intent.data?.takeIf { it.scheme == SCHEME }?.schemeSpecificPart?.split("/") ?: return null
+      if (parts[1] == TODAY) return parts[0].toInt() to null
+      if (!intent.getBooleanExtra(RemoteViews.EXTRA_CHECKED, false)) return null
       return parts[0].toInt() to LocalDate.parse(parts[1])
     }
   }
@@ -43,7 +58,9 @@ class DayReceiver : BroadcastReceiver() {
     val pending = goAsync()
     CoroutineScope(Dispatchers.Default).launch {
       try {
-        StateAction.run(context, GlanceAppWidgetManager(context).getGlanceIdBy(widget), StateAction.DAY, day.toString())
+        val id = GlanceAppWidgetManager(context).getGlanceIdBy(widget)
+        if (day == null) StateAction.run(context, id, StateAction.TODAY, null)
+        else StateAction.run(context, id, StateAction.DAY, day.toString())
       } catch (e: IllegalArgumentException) {
         // The widget was removed between drawing and the tap.
         Log.w(TAG, "day tap for widget $widget: ${e.message}")

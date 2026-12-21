@@ -158,15 +158,8 @@ fun WidgetContent(data: WidgetData, big: Boolean) {
 @Composable
 private fun Calendar(data: WidgetData) {
   val context = LocalContext.current
-  // Always today, as the desktop's hero: the selected day shows in the list's header, and tapping this goes back to today.
-  val title = "鈴 ${data.today.month.getDisplayName(DateStyle.FULL, LOCALE)} ${data.today.dayOfMonth}"
-  Image(
-    ImageProvider(Bitmaps.title(context, title, context.px(44.dp))),
-    contentDescription = title,
-    modifier = GlanceModifier.fillMaxWidth().height(44.dp).padding(vertical = 2.dp).clickable(stateTap(StateAction.TODAY)),
-    contentScale = ContentScale.Fit,
-    colorFilter = ColorFilter.tint(ColorProvider(SuzuColors.foreground)),
-  )
+  val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(LocalGlanceId.current)
+  AndroidRemoteViews(titleViews(context, appWidgetId, data.today), GlanceModifier.fillMaxWidth().height(44.dp).padding(vertical = 2.dp))
   val progress = (data.today.dayOfYear - 1f) / data.today.lengthOfYear()
   Row(GlanceModifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
     Text("${data.today.year}", style = style(SuzuColors.light, 11.sp))
@@ -187,7 +180,6 @@ private fun Calendar(data: WidgetData) {
       Text(day.dayOfWeek.getDisplayName(DateStyle.SHORT, LOCALE).uppercase(LOCALE), GlanceModifier.defaultWeight(), style = style(Shade.dimmed, 10.sp, align = TextAlign.Center))
     }
   }
-  val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(LocalGlanceId.current)
   Column(GlanceModifier.fillMaxWidth()) {
     for (week in data.weeks) {
       Row(GlanceModifier.fillMaxWidth().height(38.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -218,6 +210,18 @@ private fun Calendar(data: WidgetData) {
     )
     Text("›", GlanceModifier.padding(horizontal = 14.dp, vertical = 8.dp).clickable(stateTap(StateAction.MONTH, "1")), style = style(SuzuColors.foreground, 15.sp))
   }
+}
+
+/**
+ * The "鈴 Month D" title, always today as the panel's hero. Tapping it goes
+ * back to today; it turns the accent while pressed (res/color/widget_title.xml),
+ * so the tap shows before the redraw does.
+ */
+internal fun titleViews(context: Context, appWidgetId: Int, today: LocalDate) = RemoteViews(context.packageName, R.layout.widget_title).apply {
+  val title = "鈴 ${today.month.getDisplayName(DateStyle.FULL, LOCALE)} ${today.dayOfMonth}"
+  setImageViewBitmap(R.id.title, Bitmaps.title(context, title, context.px(44.dp)))
+  setContentDescription(R.id.title, title)
+  setOnClickPendingIntent(R.id.title, DayReceiver.today(context, appWidgetId))
 }
 
 /**
