@@ -112,6 +112,9 @@
     <string name="sounds_off">Off</string>
     <string name="sounds_note">The panel\'s sounds, at the phone\'s system volume; silent mode mutes them.</string>
 
+    <string name="section_language">LANGUAGE</string>
+    <string name="language_note">Auto follows the phone\'s language.</string>
+
     <string name="section_widget">WIDGET</string>
     <string name="add_widget">+  Add the widget to the home screen</string>
     <string name="add_widget_manual">Long-press the home screen, then Widgets, then Suzu.</string>

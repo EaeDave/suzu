@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.Commons as Commons
+import "../i18n"
 import "../tasks/TaskStore.js" as TaskStore
 import "../tasks/Icons.js" as Icons
 import "../lists/ListStore.js" as ListStore
@@ -40,7 +41,7 @@ Item {
   // A sound played for a step from a notice's button.
   signal stepSounded(string name)
 
-  Commons.Translations { id: strings; directory: Qt.resolvedUrl("../i18n") }
+  readonly property QtObject strings: Lang
 
   // The glyph leads the notice (Omarchy draws it large beside a body); the
   // bell unless the task has its own icon.

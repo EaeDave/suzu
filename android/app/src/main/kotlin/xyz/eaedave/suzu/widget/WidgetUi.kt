@@ -59,12 +59,15 @@ import xyz.eaedave.suzu.data.Task
 import xyz.eaedave.suzu.data.TaskList
 import xyz.eaedave.suzu.ui.SuzuColors
 
-/** Dates read in the app's language, like its strings, in that language's word order. */
-private val LOCALE = Locale.getDefault()
+/**
+ * Dates read in the app's language, like its strings, in that language's word
+ * order. Read on each use: picking another language keeps the process.
+ */
+private val LOCALE get() = Locale.getDefault()
 private fun pattern(skeleton: String) = DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(LOCALE, skeleton), LOCALE)
-private val SHORT_DATE = pattern("MMMd")
-private val DAY_TITLE = pattern("EEEMMMd")
-private val TITLE = pattern("MMMMd")
+private val SHORT_DATE get() = pattern("MMMd")
+private val DAY_TITLE get() = pattern("EEEMMMd")
+private val TITLE get() = pattern("MMMMd")
 
 /** The desktop's shades of the foreground (Qt.darker), fixed. */
 private object Shade {

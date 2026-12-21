@@ -39,6 +39,7 @@ val SuzuFont = FontFamily(
 /** Material Design Icons glyphs of the Nerd Font used by the screens. */
 object Glyphs {
   const val CHECK = "\uDB80\uDD2C" // F012C
+  const val TRANSLATE = "\uDB81\uDDCA" // F05CA
   const val ALERT = "\uDB80\uDC26" // F0026
   const val INFO = "\uDB80\uDEFD" // F02FD
   const val CLOCK = "\uDB80\uDD50" // F0150

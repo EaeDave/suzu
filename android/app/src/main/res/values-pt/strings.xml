@@ -110,6 +110,9 @@
     <string name="sounds_off">Desligado</string>
     <string name="sounds_note">Os mesmos sons do painel, no volume do sistema do celular; o modo silencioso os desliga.</string>
 
+    <string name="section_language">IDIOMA</string>
+    <string name="language_note">Auto segue o idioma do celular.</string>
+
     <string name="section_widget">WIDGET</string>
     <string name="add_widget">+  Adicionar o widget à tela inicial</string>
     <string name="add_widget_manual">Segure na tela inicial, toque em Widgets e depois em Suzu.</string>

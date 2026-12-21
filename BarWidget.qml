@@ -5,6 +5,7 @@ import "Model.js" as Model
 import "tasks/TaskStore.js" as TaskStore
 import "reminders"
 import "sync"
+import "i18n"
 
 // Date/time label for the bar, and the host for the calendar popup.
 //
@@ -49,7 +50,7 @@ BarWidget {
   }
   // The minute, so a format with seconds does not recount every second.
   readonly property string minuteStamp: Qt.formatDateTime(displayDate, "yyyy-MM-dd HH:mm")
-  readonly property string pendingText: pending.count > 0 ? I18n.formatNumber(pending.count) : ""
+  readonly property string pendingText: pending.count > 0 ? Lang.formatNumber(pending.count) : ""
   readonly property var stackLines: pendingText !== "" ? verticalLines.concat([pendingText]) : verticalLines
 
   function refresh() {
@@ -85,13 +86,13 @@ BarWidget {
 
   // Day and month names follow the Omarchy language, not the system locale,
   // which only catches up at the next login.
-  readonly property var formatLocale: Qt.locale(I18n.formatLocale)
+  readonly property var formatLocale: Qt.locale(Lang.formatLocale)
 
   // The ISO week goes in as a literal, so its digits are localized here the
   // way Qt localizes the rest of the format.
   function formatted(date) {
     var week = Model.isoWeekLiteral(date.getFullYear(), date.getMonth(), date.getDate())
-    week = week.split("").map(function(digit) { return I18n.formatNumber(digit) }).join("")
+    week = week.split("").map(function(digit) { return Lang.formatNumber(digit) }).join("")
     return date.toLocaleString(root.formatLocale, activeFormat.replace(/ww/g, week))
   }
 
@@ -211,7 +212,7 @@ BarWidget {
     fixedHeight: root.vertical ? root.stackLines.length * Style.bar.iconSlot : -1
     horizontalMargin: 8.75
     verticalPadding: 8.75
-    tooltipText: I18n.t("clock.toggleFormat")
+    tooltipText: Lang.shell("clock.toggleFormat")
     // The clock is text to read, not an icon to press, so a click never
     // shrinks it; the format it cycles to, or the panel it opens, is feedback.
     pressFeedbackButtons: Qt.NoButton

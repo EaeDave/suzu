@@ -10,6 +10,7 @@ import "lists/ListStore.js" as ListStore
 import "sync/SyncClient.js" as SyncClient
 import "settings"
 import "habits"
+import "i18n"
 import "brand"
 
 // The clock's calendar popup: a month grid with ISO week numbers, built to
@@ -106,6 +107,7 @@ Panel {
     root.soundVolume = ListStore.pref(root.taskDb, "sound.volume", 100)
     root.remindersOn = ListStore.pref(root.taskDb, "reminders.on", true) !== false
     root.reminderVolume = ListStore.pref(root.taskDb, "reminders.volume", 100)
+    Lang.choice = ListStore.pref(root.taskDb, "language", "")
     var sync = SyncClient.settings(root.taskDb)
     root.syncOn = sync.on
     root.syncUrl = sync.url
@@ -124,6 +126,7 @@ Panel {
     else if (key === "sound.volume") root.soundVolume = value
     else if (key === "reminders.on") root.remindersOn = value
     else if (key === "reminders.volume") root.reminderVolume = value
+    else if (key === "language") Lang.choice = value
     else return
     ListStore.setPref(root.taskDb, key, value)
   }
@@ -165,11 +168,11 @@ Panel {
   readonly property int weekStart: Model.normalizedWeekStart(setting("weekStartDay", null), labelLocale.firstDayOfWeek)
   // Names and the default week start follow the Omarchy language rather than
   // the system locale, which only catches up at the next login.
-  readonly property var labelLocale: Qt.locale(Commons.I18n.formatLocale)
+  readonly property var labelLocale: Qt.locale(Lang.formatLocale)
   // Qt's MMMM is the genitive form ("октября"), right beside a day but not
   // in a month heading, so the title takes the standalone name ("октябрь")
   // and lets each language order it against the year.
-  readonly property string monthYearLabel: Commons.I18n.t("clock.monthYear")
+  readonly property string monthYearLabel: Lang.shell("clock.monthYear")
     .arg(labelLocale.standaloneMonthName(viewMonth, Locale.LongFormat))
     .arg(viewDate.toLocaleDateString(labelLocale, "yyyy"))
   readonly property string nextWeekStartLabel: labelLocale.dayName(Model.toggledWeekStart(weekStart), Locale.LongFormat)
@@ -614,7 +617,7 @@ Panel {
                   id: heroDate
                   textFormat: Text.PlainText
                   anchors.verticalCenter: parent.verticalCenter
-                  text: root.today.toLocaleDateString(root.labelLocale, Commons.I18n.t("clock.dayMonthFormat"))
+                  text: root.today.toLocaleDateString(root.labelLocale, Lang.shell("clock.dayMonthFormat"))
                   color: heroMouse.containsMouse
                     ? Style.hoverStateColor(root.contentForeground, Commons.Color.accent)
                     : root.contentForeground
@@ -637,7 +640,7 @@ Panel {
 
                 PanelToolTip {
                   visible: heroMouse.containsMouse
-                  text: Commons.I18n.t("clock.backToToday")
+                  text: Lang.shell("clock.backToToday")
                   fontFamily: root.contentFontFamily
                 }
               }
@@ -670,7 +673,7 @@ Panel {
 
                   Text {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: Commons.I18n.t("clock.born")
+                    text: Lang.shell("clock.born")
                     textFormat: Text.PlainText
                     color: Qt.darker(root.contentForeground, 1.5)
                     font.family: root.contentFontFamily
@@ -682,7 +685,7 @@ Panel {
                     id: bornField
                     width: Style.space(70)
                     anchors.verticalCenter: parent.verticalCenter
-                    placeholderText: Commons.I18n.t("clock.year")
+                    placeholderText: Lang.shell("clock.year")
                     foreground: root.contentForeground
                     font.family: root.contentFontFamily
                     inputMethodHints: Qt.ImhDigitsOnly
@@ -694,7 +697,7 @@ Panel {
                     anchors.verticalCenter: parent.verticalCenter
                     anchors.verticalCenterOffset: 0
                     leftPadding: Style.space(6)
-                    text: Commons.I18n.t("clock.liveTo")
+                    text: Lang.shell("clock.liveTo")
                     textFormat: Text.PlainText
                     color: Qt.darker(root.contentForeground, 1.5)
                     font.family: root.contentFontFamily
@@ -721,7 +724,7 @@ Panel {
                   visible: !root.editingLife
                   anchors.left: parent.left
                   anchors.verticalCenter: parent.verticalCenter
-                  text: Commons.I18n.formatNumber(root.today.getFullYear())
+                  text: Lang.formatNumber(root.today.getFullYear())
                   color: Qt.darker(root.contentForeground, 1.5)
                   font.family: root.contentFontFamily
                   font.pixelSize: Style.font.bodySmall
@@ -734,7 +737,7 @@ Panel {
                   visible: !root.editingLife
                   anchors.right: parent.right
                   anchors.verticalCenter: parent.verticalCenter
-                  text: Commons.I18n.formatNumber(root.yearDonePercent) + "%"
+                  text: Lang.formatNumber(root.yearDonePercent) + "%"
                   color: root.contentForeground
                   font.family: root.contentFontFamily
                   font.pixelSize: Style.font.bodySmall
@@ -782,7 +785,7 @@ Panel {
                   id: lifeLabel
                   anchors.left: parent.left
                   anchors.verticalCenter: parent.verticalCenter
-                  text: Commons.I18n.t("clock.life")
+                  text: Lang.shell("clock.life")
                   textFormat: Text.PlainText
                   color: Qt.darker(root.contentForeground, 1.5)
                   font.family: root.contentFontFamily
@@ -795,7 +798,7 @@ Panel {
                   textFormat: Text.PlainText
                   anchors.right: parent.right
                   anchors.verticalCenter: parent.verticalCenter
-                  text: Commons.I18n.formatNumber(root.lifeDonePercent) + "%"
+                  text: Lang.formatNumber(root.lifeDonePercent) + "%"
                   color: root.contentForeground
                   font.family: root.contentFontFamily
                   font.pixelSize: Style.font.bodySmall
@@ -882,7 +885,7 @@ Panel {
                     Text {
                       anchors.centerIn: parent
                       textFormat: Text.PlainText
-                      text: Commons.I18n.t("clock.weekShort")
+                      text: Lang.shell("clock.weekShort")
                       color: weekStartMouse.containsMouse
                         ? Style.hoverStateColor(root.contentForeground, Commons.Color.accent)
                         : Qt.darker(root.contentForeground, 1.9)
@@ -902,7 +905,7 @@ Panel {
 
                     PanelToolTip {
                       visible: weekStartMouse.containsMouse
-                      text: Commons.I18n.t("clock.startWeeksOn").arg(root.nextWeekStartLabel)
+                      text: Lang.shell("clock.startWeeksOn").arg(root.nextWeekStartLabel)
                       fontFamily: root.contentFontFamily
                     }
                   }
@@ -945,7 +948,7 @@ Panel {
                       height: root.cellHeight
                       horizontalAlignment: Text.AlignHCenter
                       verticalAlignment: Text.AlignVCenter
-                      text: Commons.I18n.formatNumber(modelData.week)
+                      text: Lang.formatNumber(modelData.week)
                       color: Qt.darker(root.contentForeground, 1.9)
                       font.family: root.contentFontFamily
                       font.pixelSize: Style.font.caption
@@ -1036,7 +1039,7 @@ Panel {
                           textFormat: Text.PlainText
                           anchors.centerIn: parent
                           anchors.verticalCenterOffset: dayCell.dots.length > 0 ? -Style.space(3) : 0
-                          text: Commons.I18n.formatNumber(modelData.day)
+                          text: Lang.formatNumber(modelData.day)
                           color: dayCell.lit ? Commons.Color.background
                             : modelData.inMonth
                             ? (modelData.weekend ? Qt.darker(root.contentForeground, 1.45) : root.contentForeground)
@@ -1106,8 +1109,8 @@ Panel {
                   anchors.leftMargin: -Style.space(8)
                   anchors.verticalCenter: parent.verticalCenter
                   // Previous points back along the reading direction.
-                  iconText: Commons.I18n.rightToLeft ? "󰅂" : "󰅁"
-                  tooltipText: Commons.I18n.t("clock.previousMonth")
+                  iconText: Lang.rightToLeft ? "󰅂" : "󰅁"
+                  tooltipText: Lang.shell("clock.previousMonth")
                   foreground: root.contentForeground
                   fontFamily: root.contentFontFamily
                   onClicked: root.moveMonth(-1)
@@ -1117,8 +1120,8 @@ Panel {
                   anchors.right: parent.right
                   anchors.rightMargin: -Style.space(8)
                   anchors.verticalCenter: parent.verticalCenter
-                  iconText: Commons.I18n.rightToLeft ? "󰅁" : "󰅂"
-                  tooltipText: Commons.I18n.t("clock.nextMonth")
+                  iconText: Lang.rightToLeft ? "󰅁" : "󰅂"
+                  tooltipText: Lang.shell("clock.nextMonth")
                   foreground: root.contentForeground
                   fontFamily: root.contentFontFamily
                   onClicked: root.moveMonth(1)

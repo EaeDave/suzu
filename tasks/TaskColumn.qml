@@ -1,6 +1,7 @@
 import QtQuick
 import qs.Commons
 import qs.Commons as Commons
+import "../i18n"
 import qs.Ui
 import "TaskStore.js" as TaskStore
 import "Repeat.js" as Repeat
@@ -125,7 +126,7 @@ Item {
     }
   }
 
-  Commons.Translations { id: strings; directory: Qt.resolvedUrl("../i18n") }
+  readonly property QtObject strings: Lang
 
   function dateOf(key) {
     var parts = String(key).split("-")
@@ -728,7 +729,7 @@ Item {
         anchors.right: parent.right
         anchors.baseline: dayTitle.baseline
         textFormat: Text.PlainText
-        text: Commons.I18n.formatNumber(root.dayDone) + "/" + Commons.I18n.formatNumber(root.dayTotal)
+        text: Lang.formatNumber(root.dayDone) + "/" + Lang.formatNumber(root.dayTotal)
         color: root.dimmed
         font.family: root.fontFamily
         font.pixelSize: Style.font.bodySmall
@@ -1007,7 +1008,7 @@ Item {
             anchors.bottom: parent.bottom
             anchors.bottomMargin: Style.space(4)
             textFormat: Text.PlainText
-            text: Commons.I18n.formatNumber(root.completedRows.length)
+            text: Lang.formatNumber(root.completedRows.length)
             color: root.dimmed
             font.family: root.fontFamily
             font.pixelSize: Style.font.caption

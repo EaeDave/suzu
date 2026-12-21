@@ -55,7 +55,7 @@ object ReminderAlarm {
   private const val EXTRA_ID = "xyz.eaedave.suzu.reminders.ID"
   private const val EXTRA_DAY = "xyz.eaedave.suzu.reminders.DAY"
   private val WATCHED = arrayOf("tasks", "habits", "habit_times", "habit_logs")
-  private val DATE = Locale.getDefault().let { DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(it, "EEEMMMd"), it) }
+  private val DATE get() = Locale.getDefault().let { DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(it, "EEEMMMd"), it) }
   private val lock = Any()
   // Room tells of writes on its own thread; the check writes too, so it runs on this one.
   private val worker = Executors.newSingleThreadExecutor()

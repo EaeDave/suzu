@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import "settings"
+import "i18n"
 
 // Drives the settings page: switches and volumes say what changed, a released
 // volume plays a sample, keys move and change, Esc and ‹ go back.
@@ -46,6 +47,7 @@ ShellRoot {
     else if (key === "reminders.on") page.remindersOn = value
     else if (key === "reminders.volume") page.reminderVolume = value
     else if (key === "sync.on") page.syncOn = value
+    else if (key === "language") Lang.choice = value
   }
 
   property var connects: []
@@ -116,14 +118,16 @@ ShellRoot {
     key(Qt.Key_Left)
     expect(page.soundVolume === 8, "← stops at the quietest segment: " + page.soundVolume)
 
-    // Tab walks the five controls (the sync switch last) and wraps.
+    // Tab walks the six controls (the language last) and wraps.
     page.cursor = 3
     key(Qt.Key_Tab)
     expect(page.cursor === 4, "Tab reaches the sync switch")
     key(Qt.Key_Tab)
+    expect(page.cursor === 5, "Tab reaches the language")
+    key(Qt.Key_Tab)
     expect(page.cursor === 0, "Tab wraps to the first control")
     key(Qt.Key_Backtab)
-    expect(page.cursor === 4, "Shift+Tab wraps back")
+    expect(page.cursor === 5, "Shift+Tab wraps back")
 
     // The bell: off, then its volume ignores input.
     page.cursor = 3
@@ -175,6 +179,20 @@ ShellRoot {
     expect(status.text === "Server unreachable" && !form.visible, "a dead server says so; the fields stay put away: " + status.text)
     findChild(page, "syncSwitch").toggled()
     expect(!page.syncOn && JSON.stringify(last()) === JSON.stringify(["sync.on", false]) && !form.visible, "the switch turns sync off again")
+
+    // Language: Auto follows Omarchy (English here); the arrows pin Suzu to
+    // another and every string follows at once, then Auto again.
+    var group = findChild(page, "languageGroup")
+    expect(Lang.choice === "" && group.value === "" && !Lang.pinned, "the language starts on Auto")
+    page.cursor = 5
+    key(Qt.Key_Right)
+    key(Qt.Key_Right)
+    expect(JSON.stringify(last()) === JSON.stringify(["language", "pt-BR"]) && group.value === "pt-BR", "→ picks the next language: " + JSON.stringify(last()))
+    expect(Lang.t("addTask") === "Adicionar tarefa" && status.text === "Servidor fora do ar", "Portuguese reaches the strings at once: " + status.text)
+    expect(Lang.formatLocale === "pt-BR" && Lang.shell("clock.backToToday") === "Voltar para hoje", "and the dates and Omarchy's clock strings: " + Lang.formatLocale)
+    expect(Lang.formatNumber(2.5) === "2,5", "numbers too: " + Lang.formatNumber(2.5))
+    key(Qt.Key_Return)
+    expect(Lang.choice === "" && Lang.t("addTask") === "Add task" && status.text === "Server unreachable", "Enter wraps around to Auto, back to English: " + status.text)
 
     // Esc and ‹ go back; the gear beside ‹ is the same button.
     key(Qt.Key_Escape)

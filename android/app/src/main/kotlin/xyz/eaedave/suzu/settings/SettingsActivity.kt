@@ -1,6 +1,11 @@
 package xyz.eaedave.suzu.settings
 
 import android.Manifest
+import android.app.LocaleManager
+import android.os.LocaleList
+import androidx.annotation.RequiresApi
+import androidx.compose.foundation.layout.Arrangement
+import java.util.Locale
 import android.appwidget.AppWidgetManager
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
@@ -257,6 +262,15 @@ private fun SettingsScreen(forceXiaomi: Boolean) {
     }
     BasicText(stringResource(R.string.sounds_note), style = SuzuText.note)
 
+    // Android 13 and up pick a language per app; older phones follow the system's.
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+      Divider()
+      BasicText(stringResource(R.string.section_language), style = SuzuText.section)
+      Spacer(Modifier.height(Spacing.l))
+      LanguageRow()
+      BasicText(stringResource(R.string.language_note), style = SuzuText.note)
+    }
+
     Divider()
     BasicText(stringResource(R.string.section_widget), style = SuzuText.section)
     Spacer(Modifier.height(Spacing.l))
@@ -367,6 +381,46 @@ private fun Divider() {
 @Composable
 private fun Glyph(glyph: String, color: Color) {
   BasicText(glyph, style = SuzuText.icon.copy(color = color), modifier = Modifier.width(28.dp))
+}
+
+/** The languages Suzu speaks, each by its own name; "" follows the phone (res/xml/locales_config.xml). */
+private val LANGUAGES = listOf("" to "Auto", "en" to "English", "pt-BR" to "Português")
+
+/**
+ * Auto, English or Português: the system keeps the choice for this app, and
+ * the activity comes back in the new language (SuzuApp redraws the widget).
+ */
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+@Composable
+private fun LanguageRow() {
+  val context = LocalContext.current
+  val manager = remember { context.getSystemService(LocaleManager::class.java) }
+  val current = remember { manager.applicationLocales.get(0) }
+  Row(
+    Modifier.fillMaxWidth().height(44.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+  ) {
+    Glyph(Glyphs.TRANSLATE, if (current == null) SuzuColors.light else SuzuColors.foreground)
+    Spacer(Modifier.weight(1f))
+    for ((tag, label) in LANGUAGES) {
+      // A language the system set some other way (pt-PT) still lights its chip.
+      val selected = if (tag.isEmpty()) current == null else current?.language == Locale.forLanguageTag(tag).language
+      Box(
+        Modifier
+          .height(28.dp)
+          .background(if (selected) SuzuColors.muted else Color.Transparent)
+          .border(1.dp, if (selected) SuzuColors.activeBorder else SuzuColors.border)
+          .clickable(enabled = !selected) {
+            manager.applicationLocales = if (tag.isEmpty()) LocaleList.getEmptyLocaleList() else LocaleList.forLanguageTags(tag)
+          }
+          .padding(horizontal = 10.dp),
+        contentAlignment = Alignment.Center,
+      ) {
+        BasicText(label, style = SuzuText.small.copy(color = if (selected) SuzuColors.foreground else SuzuColors.light))
+      }
+    }
+  }
 }
 
 @Composable
