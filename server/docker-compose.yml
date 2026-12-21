@@ -3,7 +3,7 @@
 # SQLite file in the suzu-data volume.
 # Put it behind HTTPS (a reverse proxy) before pointing the plugin at it.
 # Instant updates on the Android widget: also export the four FIREBASE_*
-# variables (all or none; see the README).
+# variables (all or none; see INSTALL.md).
 services:
   server:
     build: .
