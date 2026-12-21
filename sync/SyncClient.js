@@ -21,7 +21,8 @@ var TABLES = {
   tasks: ["id", "title", "day", "important", "done_at", "time", "repeat", "created_at", "series_id", "wont_do", "reminders", "list_id", "icon", "updated_at", "deleted_at"],
   habits: ["id", "title", "icon", "mode", "goal", "unit", "step", "days", "position", "archived_at", "created_day", "created_at", "times_since", "updated_at", "deleted_at"],
   habit_logs: ["id", "habit_id", "day", "amount", "goal", "updated_at", "deleted_at"],
-  habit_times: ["id", "habit_id", "time", "updated_at", "deleted_at"]
+  habit_times: ["id", "habit_id", "time", "updated_at", "deleted_at"],
+  custom_holidays: ["id", "day", "name", "yearly", "created_at", "updated_at", "deleted_at"]
 }
 
 // Rows per request: well under the server's 1000 and its 5 MB.

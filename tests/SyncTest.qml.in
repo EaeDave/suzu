@@ -3,6 +3,7 @@ import Quickshell
 import "file://@ROOT@/tasks/TaskStore.js" as TaskStore
 import "file://@ROOT@/lists/ListStore.js" as ListStore
 import "file://@ROOT@/habits/HabitStore.js" as HabitStore
+import "file://@ROOT@/holidays/HolidayStore.js" as HolidayStore
 import "file://@ROOT@/sync/SyncClient.js" as SyncClient
 import "file://@ROOT@/sync"
 
@@ -79,8 +80,9 @@ ShellRoot {
       var task = TaskStore.create(root.dbA, "Pagar luz", "2026-12-20", true, "", "09:00", [0], list, "home", "2026-12-17T10:00:00.000Z")
       var habit = HabitStore.create(root.dbA, { title: "Água", icon: "water", mode: "goal", goal: 8, unit: "copos", step: 1, days: HabitStore.ALL_DAYS, times: ["09:00", "15:00"] }, "2026-12-17", "2026-12-17T10:00:00.000Z")
       HabitStore.setAmount(root.dbA, habit, "2026-12-17", 3, "2026-12-17T11:00:00.000Z")
-      root.ids = { list: list, task: task, habit: habit }
-      expect(SyncClient.dirtyCount(root.dbA) === 6, "every new row is a change to send: " + SyncClient.dirtyCount(root.dbA))
+      var holiday = HolidayStore.add(root.dbA, "2026-08-15", "Folga da empresa", true, "2026-12-17T10:00:00.000Z")
+      root.ids = { list: list, task: task, habit: habit, holiday: holiday }
+      expect(SyncClient.dirtyCount(root.dbA) === 7, "every new row is a change to send: " + SyncClient.dirtyCount(root.dbA))
       expectThrows(function() { SyncClient.connect(root.dbA, "suzu.example.com", "x") }, "http(s)", "an address without http(s) is refused")
       SyncClient.connect(root.dbA, "@URL@/", "@TOKEN@")
       expect(syncA.syncNow(true), "connected, a sync starts")
@@ -88,7 +90,7 @@ ShellRoot {
     "wait",
     function() {
       expect(syncA.status === "ok" && syncA.lastAt !== "", "the sync worked: " + syncA.status + " " + syncA.error)
-      expect(root.lastBody.changes.length === 6 && root.lastBody.changes.every(function(c) { return !("notified_at" in c.row) }), "it sent the six rows, without the reminder bookkeeping")
+      expect(root.lastBody.changes.length === 7 && root.lastBody.changes.every(function(c) { return !("notified_at" in c.row) }), "it sent the seven rows, without the reminder bookkeeping")
       expect(SyncClient.dirtyCount(root.dbA) === 0, "nothing is left to send")
       expect(SyncClient.settings(root.dbA).url === "@URL@", "the address is kept without the trailing slash")
       SyncClient.connect(root.dbB, "@URL@", "@TOKEN@")
@@ -101,12 +103,15 @@ ShellRoot {
       expect(ListStore.lists(root.dbB).map(function(l) { return l.name }).join() === "Contas", "and the list")
       var habit = HabitStore.habit(root.dbB, root.ids.habit)
       expect(habit && habit.times.join() === "09:00,15:00" && HabitStore.forDay(root.dbB, "2026-12-17")[0].amount === 3, "and the habit with its times and log")
+      expect(JSON.stringify(HolidayStore.list(root.dbB)) === JSON.stringify([{ id: root.ids.holiday, day: "2026-08-15", name: "Folga da empresa", yearly: 1 }]),
+        "and the own holiday: " + JSON.stringify(HolidayStore.list(root.dbB)))
       var pending = TaskStore.pendingReminders(root.dbB).filter(function(r) { return r.id === root.ids.task })[0]
       expect(pending.since === "2026-12-17T20:00:00.000Z", "a task from elsewhere counts its reminders from when it arrived: " + pending.since)
       expect(SyncClient.dirtyCount(root.dbB) === 0, "what arrived is not sent back")
       // B edits and deletes; A gets both.
       TaskStore.update(root.dbB, root.ids.task, { title: "Pagar luz (dez)" }, "2026-12-17T12:00:00.000Z")
       ListStore.remove(root.dbB, root.ids.list, "2026-12-17T12:00:00.000Z")
+      HolidayStore.remove(root.dbB, root.ids.holiday, "2026-12-17T12:00:00.000Z")
       syncB.syncNow(true)
     },
     "wait",
@@ -118,6 +123,7 @@ ShellRoot {
       var task = root.taskOf(root.dbA, root.ids.task)
       expect(task.title === "Pagar luz (dez)" && task.listId === null, "an edit and a deleted list reach the first computer: " + JSON.stringify(task))
       expect(ListStore.lists(root.dbA).length === 0, "the deleted list is gone there too")
+      expect(HolidayStore.list(root.dbA).length === 0, "and the deleted holiday")
       // Both edit the same task offline; the later edit wins, whoever syncs first.
       TaskStore.update(root.dbA, root.ids.task, { title: "Versão A" }, "2026-12-17T13:00:00.000Z")
       TaskStore.update(root.dbB, root.ids.task, { title: "Versão B" }, "2026-12-17T13:05:00.000Z")

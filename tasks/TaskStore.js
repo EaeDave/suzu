@@ -187,8 +187,14 @@ var SCHEMA_V11 = [
   "CREATE TABLE sync_state (tbl TEXT NOT NULL, id TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY (tbl, id))"
 ]
 
+// Holidays the owner adds by hand (holidays/HolidayStore.js); yearly 1
+// repeats the day's month and day every year. Synced like the lists.
+var SCHEMA_V12 = [
+  "CREATE TABLE custom_holidays (id TEXT PRIMARY KEY, day TEXT NOT NULL, name TEXT NOT NULL, yearly INTEGER NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, deleted_at TEXT)"
+]
+
 // MIGRATIONS[i] takes the database from version i to i + 1.
-var MIGRATIONS = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7, SCHEMA_V8, SCHEMA_V9, SCHEMA_V10, SCHEMA_V11]
+var MIGRATIONS = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7, SCHEMA_V8, SCHEMA_V9, SCHEMA_V10, SCHEMA_V11, SCHEMA_V12]
 
 // A list filter: null shows every task, NO_LIST the tasks in no list, a list
 // id that list's tasks.

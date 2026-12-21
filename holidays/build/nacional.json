@@ -1,0 +1,35 @@
+{
+  "_": "Feriados nacionais, pontos facultativos federais recorrentes e datas comemorativas nacionais, escritos à mão. Os pontos facultativos de cada ano com portaria publicada vêm de phsa7/feriados-municipais-br (data/pontos-facultativos/federal.json); as regras recorrentes abaixo valem para os anos sem portaria.",
+  "feriados": [
+    {"nome": "Confraternização Universal", "data": "01-01", "fonte": {"norma": "Lei nº 662/1949, com a redação da Lei nº 10.607/2002", "url": "https://www.planalto.gov.br/ccivil_03/leis/l0662.htm"}},
+    {"nome": "Sexta-feira Santa", "pascoa": -2, "fonte": {"norma": "Lei nº 9.093/1995, art. 2º; listada como feriado nacional nas portarias anuais do MGI", "url": "https://www.planalto.gov.br/ccivil_03/leis/l9093.htm"}},
+    {"nome": "Tiradentes", "data": "04-21", "fonte": {"norma": "Lei nº 662/1949, com a redação da Lei nº 10.607/2002", "url": "https://www.planalto.gov.br/ccivil_03/leis/l0662.htm"}},
+    {"nome": "Dia do Trabalho", "data": "05-01", "fonte": {"norma": "Lei nº 662/1949, com a redação da Lei nº 10.607/2002", "url": "https://www.planalto.gov.br/ccivil_03/leis/l0662.htm"}},
+    {"nome": "Independência do Brasil", "data": "09-07", "fonte": {"norma": "Lei nº 662/1949, com a redação da Lei nº 10.607/2002", "url": "https://www.planalto.gov.br/ccivil_03/leis/l0662.htm"}},
+    {"nome": "Nossa Senhora Aparecida", "data": "10-12", "desde": 1980, "fonte": {"norma": "Lei nº 6.802/1980", "url": "https://www.planalto.gov.br/ccivil_03/leis/l6802.htm"}},
+    {"nome": "Finados", "data": "11-02", "fonte": {"norma": "Lei nº 662/1949, com a redação da Lei nº 10.607/2002", "url": "https://www.planalto.gov.br/ccivil_03/leis/l0662.htm"}},
+    {"nome": "Proclamação da República", "data": "11-15", "fonte": {"norma": "Lei nº 662/1949, com a redação da Lei nº 10.607/2002", "url": "https://www.planalto.gov.br/ccivil_03/leis/l0662.htm"}},
+    {"nome": "Dia Nacional de Zumbi e da Consciência Negra", "data": "11-20", "desde": 2024, "fonte": {"norma": "Lei nº 14.759/2023", "url": "https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2023/lei/l14759.htm"}},
+    {"nome": "Natal", "data": "12-25", "fonte": {"norma": "Lei nº 662/1949, com a redação da Lei nº 10.607/2002", "url": "https://www.planalto.gov.br/ccivil_03/leis/l0662.htm"}}
+  ],
+  "facultativos": [
+    {"nome": "Carnaval", "pascoa": -48},
+    {"nome": "Carnaval", "pascoa": -47},
+    {"nome": "Quarta-feira de Cinzas", "pascoa": -46, "periodo": {"ate": "14:00"}},
+    {"nome": "Corpus Christi", "pascoa": 60},
+    {"nome": "Dia do Servidor Público federal", "data": "10-28"},
+    {"nome": "Véspera de Natal", "data": "12-24", "periodo": {"apos": "13:00"}},
+    {"nome": "Véspera de Ano Novo", "data": "12-31", "periodo": {"apos": "13:00"}}
+  ],
+  "facultativos_fonte": {"norma": "Portaria anual do Ministério da Gestão e da Inovação (MGI), regra dos últimos anos", "url": "https://www.gov.br/gestao/pt-br/assuntos/noticias/2025/dezembro/confira-o-calendario-oficial-de-feriados-nacionais-e-pontos-facultativos-em-2026"},
+  "comemorativas": [
+    {"nome": "Dia Internacional da Mulher", "data": "03-08"},
+    {"nome": "Páscoa", "pascoa": 0},
+    {"nome": "Dia das Mães", "dia_da_semana": {"mes": 5, "dia": "domingo", "ordem": 2}},
+    {"nome": "Dia dos Namorados", "data": "06-12"},
+    {"nome": "Dia dos Avós", "data": "07-26"},
+    {"nome": "Dia dos Pais", "dia_da_semana": {"mes": 8, "dia": "domingo", "ordem": 2}},
+    {"nome": "Dia das Crianças", "data": "10-12"},
+    {"nome": "Dia do Professor", "data": "10-15"}
+  ]
+}

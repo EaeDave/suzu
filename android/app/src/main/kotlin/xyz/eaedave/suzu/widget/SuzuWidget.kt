@@ -32,6 +32,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import xyz.eaedave.suzu.data.Db
+import xyz.eaedave.suzu.data.Holidays
 import xyz.eaedave.suzu.sync.TAG
 
 /** The home-screen widget: a full page of calendar and day, or only the day when short. */
@@ -45,6 +46,9 @@ class SuzuWidget : GlanceAppWidget() {
      * Glance redraws the moment a widget's state changes, with whatever the
      * composition holds: read after that, a tap drew twice (old data, then new).
      */
+    // Without the holiday rules (an unreadable asset) the widget still draws, with no holidays.
+    private fun rules(context: Context) = runCatching { Holidays.data(context) }.onFailure { Log.w(TAG, "holiday rules unreadable", it) }.getOrNull()
+
     private val next = ConcurrentHashMap<GlanceId, Pair<Preferences, WidgetData>>()
 
     /** Reads the database again in every Suzu widget: after a write, a sync, midnight or a clock change. */
@@ -66,7 +70,7 @@ class SuzuWidget : GlanceAppWidget() {
     suspend fun redraw(context: Context, id: GlanceId) {
       val prefs = getAppWidgetState(context, PreferencesGlanceStateDefinition, id)
       try {
-        next[id] = prefs to withContext(Dispatchers.IO) { WidgetData.load(Db.get(context), prefs, LocalDate.now()) }
+        next[id] = prefs to withContext(Dispatchers.IO) { WidgetData.load(Db.get(context), prefs, LocalDate.now(), rules(context)) }
       } catch (e: CancellationException) {
         throw e
       } catch (e: RuntimeException) {
@@ -81,7 +85,7 @@ class SuzuWidget : GlanceAppWidget() {
 
   override suspend fun provideGlance(context: Context, id: GlanceId) {
     val db = Db.get(context)
-    val load = { p: Preferences -> WidgetData.load(db, p, LocalDate.now()) }
+    val load = { p: Preferences -> WidgetData.load(db, p, LocalDate.now(), rules(context)) }
     val first = withContext(Dispatchers.IO) { load(getAppWidgetState(context, PreferencesGlanceStateDefinition, id)) }
     provideContent {
       val prefs = currentState<Preferences>()

@@ -48,7 +48,10 @@ ShellRoot {
     else if (key === "reminders.volume") page.reminderVolume = value
     else if (key === "sync.on") page.syncOn = value
     else if (key === "language") Lang.choice = value
+    else if (key === "holidays.commemorative") page.holidayOptions = Object.assign({}, page.holidayOptions, { commemorative: value })
   }
+
+  property var holidays: []
 
   property var connects: []
 
@@ -65,6 +68,7 @@ ShellRoot {
       onSyncConnect: function(url, token) { root.connects.push([url, token]) }
       onBackRequested: root.backs++
       onSamplePlayed: name => root.samples.push(name)
+      onHolidayAdded: function(day, name, yearly) { root.holidays.push([day, name, yearly]) }
     }
   }
 
@@ -118,16 +122,37 @@ ShellRoot {
     key(Qt.Key_Left)
     expect(page.soundVolume === 8, "← stops at the quietest segment: " + page.soundVolume)
 
-    // Tab walks the six controls (the language last) and wraps.
+    // Tab walks the seven controls (the commemorative switch last) and wraps.
     page.cursor = 3
     key(Qt.Key_Tab)
     expect(page.cursor === 4, "Tab reaches the sync switch")
     key(Qt.Key_Tab)
     expect(page.cursor === 5, "Tab reaches the language")
     key(Qt.Key_Tab)
+    expect(page.cursor === 6, "Tab reaches the commemorative dates")
+    key(Qt.Key_Tab)
     expect(page.cursor === 0, "Tab wraps to the first control")
     key(Qt.Key_Backtab)
-    expect(page.cursor === 5, "Shift+Tab wraps back")
+    expect(page.cursor === 6, "Shift+Tab wraps back")
+
+    // Holidays: Space turns the commemorative dates off; the + form checks
+    // the date and the name before handing them over.
+    expect(findChild(page, "commemorativeSwitch").checked, "commemorative dates start on")
+    key(Qt.Key_Space)
+    expect(JSON.stringify(last()) === JSON.stringify(["holidays.commemorative", false]) && !findChild(page, "commemorativeSwitch").checked, "Space turns them off: " + JSON.stringify(last()))
+    findChild(page, "holidayAdd").children[0].clicked(null)
+    expect(findChild(page, "holidayForm").visible, "+ opens the form")
+    findChild(page, "holidayDateField").text = "31/02/2027"
+    findChild(page, "holidayNameField").text = "Folga"
+    findChild(page, "holidayConfirm").clicked()
+    expect(root.holidays.length === 0 && page.holidayFieldError === "Use a date like 15/08/2026", "a day that does not exist is not sent: " + page.holidayFieldError)
+    findChild(page, "holidayDateField").text = "15/8/2027"
+    findChild(page, "holidayNameField").text = "  Folga   da empresa "
+    findChild(page, "holidayConfirm").clicked()
+    expect(JSON.stringify(root.holidays) === JSON.stringify([["2027-08-15", "Folga da empresa", true]]) && !findChild(page, "holidayForm").visible,
+      "Add hands over the day, the cleaned name and every year, and closes: " + JSON.stringify(root.holidays))
+    page.holidayOptions = Object.assign({}, page.holidayOptions, { custom: [{ id: "x", day: "2027-08-15", name: "Folga da empresa", yearly: 0 }] })
+    expect(findChild(page, "holidayRow").text === "Folga da empresa", "the own holiday is listed")
 
     // The bell: off, then its volume ignores input.
     page.cursor = 3

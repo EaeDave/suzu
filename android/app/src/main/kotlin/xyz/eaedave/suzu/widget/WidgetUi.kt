@@ -54,6 +54,7 @@ import java.util.Locale
 import kotlin.math.roundToInt
 import xyz.eaedave.suzu.R
 import xyz.eaedave.suzu.data.Habit
+import xyz.eaedave.suzu.data.HolidayEntry
 import xyz.eaedave.suzu.data.Icons
 import xyz.eaedave.suzu.data.Task
 import xyz.eaedave.suzu.data.TaskList
@@ -265,6 +266,7 @@ private fun DayCell(data: WidgetData, day: LocalDate, modifier: GlanceModifier) 
     weekend -> Shade.weekend
     else -> SuzuColors.foreground
   }
+  val holiday = data.holidayMarks[day.toString()]
   Box(modifier.fillMaxHeight().padding(2.dp), contentAlignment = Alignment.Center) {
     Column(
       GlanceModifier.fillMaxSize()
@@ -273,7 +275,10 @@ private fun DayCell(data: WidgetData, day: LocalDate, modifier: GlanceModifier) 
       verticalAlignment = Alignment.CenterVertically,
       horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-      Text("${day.dayOfMonth}", style = style(number, 13.sp, bold = day == data.today, align = TextAlign.Center))
+      Text(
+        "${day.dayOfMonth}",
+        style = style(if (holiday == "holiday" && !lit) (if (inMonth) SuzuColors.accent else SuzuColors.accent.copy(alpha = 0.45f)) else number, 13.sp, bold = day == data.today || holiday == "holiday", align = TextAlign.Center),
+      )
       Row(GlanceModifier.height(6.dp), verticalAlignment = Alignment.CenterVertically) {
         dots.forEachIndexed { i, (list, done) ->
           if (i > 0) Spacer(GlanceModifier.width(3.dp))
@@ -286,6 +291,14 @@ private fun DayCell(data: WidgetData, day: LocalDate, modifier: GlanceModifier) 
           if (!inMonth) tint = tint.copy(alpha = 0.45f)
           if (done) Dot(tint, 6.dp, ring = cell) else Dot(tint, 4.dp)
         }
+      }
+    }
+    // A holiday's filled dot or a ring day's ring in the top-right corner.
+    if (holiday != null) {
+      Box(GlanceModifier.fillMaxSize().padding(top = 3.dp, end = 4.dp), contentAlignment = Alignment.TopEnd) {
+        var tint = if (lit) SuzuColors.background else SuzuColors.accent
+        if (!inMonth) tint = tint.copy(alpha = 0.45f)
+        if (holiday == "holiday") Dot(tint, 5.dp) else Dot(tint, 6.dp, ring = cell)
       }
     }
   }
@@ -348,6 +361,10 @@ private fun Day(data: WidgetData, modifier: GlanceModifier) {
       Text(data.day.format(DAY_TITLE), GlanceModifier.defaultWeight().clickable(stateTap(StateAction.TODAY)), style = style(SuzuColors.foreground, 17.sp, bold = true), maxLines = 1)
       if (data.dayTotal > 0) Text("${data.dayDone}/${data.dayTotal}", style = style(SuzuColors.light, 12.sp))
     }
+    if (data.holidays.isNotEmpty()) {
+      // At most 10 children per Column in Glance.
+      Column(GlanceModifier.fillMaxWidth().padding(bottom = 8.dp)) { data.holidays.take(10).forEach { HolidayRow(it) } }
+    }
     Row(
       GlanceModifier.fillMaxWidth().height(40.dp).background(ImageProvider(R.drawable.widget_outline)).padding(horizontal = 12.dp)
         .clickable(actionStartActivity(EditContract.newTask(context, data.day, data.filter?.id))),
@@ -399,6 +416,47 @@ private fun LazyListScope.dayItems(context: Context, data: WidgetData) {
       )
     }
   }
+}
+
+/** "Holiday: Name" with its scope at the right and the law under it; holidays in the accent, the rest muted with a ring. */
+@Composable
+private fun HolidayRow(entry: HolidayEntry) {
+  val context = LocalContext.current
+  val strong = entry.kind == "holiday"
+  val color = if (strong) SuzuColors.accent else Shade.dimmed
+  Row(GlanceModifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.Top) {
+    Box(GlanceModifier.size(12.dp).padding(top = 4.dp), contentAlignment = Alignment.Center) {
+      if (strong) Dot(color, 6.dp) else Dot(color, 7.dp, ring = SuzuColors.background)
+    }
+    Spacer(GlanceModifier.width(8.dp))
+    Column(GlanceModifier.defaultWeight()) {
+      Text(holidayLine(context, entry), style = style(color, 12.sp), maxLines = 2)
+      if (entry.law != "") Text(entry.law, style = style(Shade.outside, 10.sp), maxLines = 2)
+    }
+    Spacer(GlanceModifier.width(8.dp))
+    Text(context.getString(SCOPES[entry.scope] ?: R.string.holiday_scope_national), style = style(Shade.week, 11.sp))
+  }
+}
+
+private val SCOPES = mapOf(
+  "national" to R.string.holiday_scope_national, "state" to R.string.holiday_scope_state,
+  "city" to R.string.holiday_scope_city, "mine" to R.string.holiday_scope_mine,
+)
+
+/** "Holiday: Name", with a half day's period ("until 14:00"). */
+internal fun holidayLine(context: Context, entry: HolidayEntry): String {
+  val kind = context.getString(
+    when (entry.kind) {
+      "holiday" -> R.string.holiday_kind_holiday
+      "optional" -> R.string.holiday_kind_optional
+      else -> R.string.holiday_kind_commemorative
+    },
+  )
+  val period = Regex("^([<>])(\\d{1,2}):(\\d{2})$").find(entry.period)?.destructured?.let { (side, h, m) ->
+    val hour = if (m == "00") context.getString(R.string.holiday_hour_whole, h.toInt()) else context.getString(R.string.holiday_hour, h.toInt(), m.toInt())
+    " (" + context.getString(if (side == "<") R.string.holiday_until else R.string.holiday_from, hour) + ")"
+  } ?: ""
+  return "$kind: ${entry.name}$period"
 }
 
 @Composable

@@ -14,6 +14,7 @@ Omarchy shell plugin (`eaedave.suzu`): the bar clock's calendar plus the clicked
 
 ### Architecture
 - Omarchy plugin layout: manifest and entry QML stay at the root; each new feature (tasks, reminders, storage) gets its own folder with its QML, JS and tests, and the root panel only composes them.
+- Holidays: `holidays/br.json` is generated (`python3 holidays/build/build.py`, sources pinned by commit; Macaé curated in `holidays/build/macae-raw.json`), never edited by hand. It holds rules, never per-year dates. `holidays/Holidays.js` and `android/.../data/Holidays.kt` are one engine in two languages: change both together.
 - Android app: one package per feature under `xyz.eaedave.suzu` (`data`, `sync`, `widget`, `edit`, `reminders`, `settings`, shared `ui`); features read and write only through the stores `Db.get(context)` returns, which port the plugin's `*Store.js` rules one to one.
 
 ### Verify before you declare done (targeted verification)

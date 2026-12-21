@@ -22,8 +22,8 @@ android {
     applicationId = "xyz.eaedave.suzu"
     minSdk = 31
     targetSdk = 36
-    versionCode = 4
-    versionName = "0.1.3"
+    versionCode = 5
+    versionName = "0.1.4"
   }
 
   signingConfigs {
@@ -88,8 +88,27 @@ val copySounds = tasks.register<CopySounds>("copySounds") {
   sounds.set(rootProject.layout.projectDirectory.dir("../sounds"))
 }
 
+// The holiday rules (holidays/br.json) are the plugin's too, copied in the same way.
+abstract class CopyHolidays : DefaultTask() {
+  @get:InputFile abstract val rules: RegularFileProperty
+  @get:OutputDirectory abstract val assets: DirectoryProperty
+
+  @TaskAction
+  fun copy() {
+    val dir = assets.get().asFile.apply { deleteRecursively(); mkdirs() }
+    rules.get().asFile.copyTo(dir.resolve("br.json"))
+  }
+}
+
+val copyHolidays = tasks.register<CopyHolidays>("copyHolidays") {
+  rules.set(rootProject.layout.projectDirectory.file("../holidays/br.json"))
+}
+
 androidComponents {
-  onVariants { variant -> variant.sources.res?.addGeneratedSourceDirectory(copySounds, CopySounds::res) }
+  onVariants { variant ->
+    variant.sources.res?.addGeneratedSourceDirectory(copySounds, CopySounds::res)
+    variant.sources.assets?.addGeneratedSourceDirectory(copyHolidays, CopyHolidays::assets)
+  }
 }
 
 tasks.withType<Test>().configureEach {

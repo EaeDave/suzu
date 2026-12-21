@@ -161,6 +161,21 @@ class SyncServerTest : StoreTest() {
   }
 
   @Test
+  fun customHolidaysTravel() {
+    assumeTrue("needs the sync server: run android/test/run.sh", url != null)
+    val a = SyncClient(db).also { it.connect(url!!, token) }
+    val id = db.holidays.add("2026-08-15", "Folga da empresa", true, "2026-12-17T10:00:00.000Z")
+    expect(a.pending().any { it.table == "custom_holidays" && it.row["yearly"] == JsonPrimitive(1) }, "a new holiday of one's own is a change to send")
+    expect(a.sync().ok && a.dirtyCount() == 0, "it goes up")
+    val (dbB, b) = phone()
+    expect(b.sync().ok && dbB.holidays.list().any { it.id == id && it.name == "Folga da empresa" && it.yearly }, "and reaches the other phone")
+    dbB.holidays.remove(id, "2026-12-17T11:00:00.000Z")
+    b.sync()
+    a.sync()
+    expect(db.holidays.list().none { it.id == id }, "a deletion travels back")
+  }
+
+  @Test
   fun offlineChangeGoesUpWhenBack() {
     assumeTrue("needs the sync server: run android/test/run.sh", url != null)
     var offline = false

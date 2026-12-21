@@ -10,6 +10,9 @@ import "lists/ListStore.js" as ListStore
 import "sync/SyncClient.js" as SyncClient
 import "settings"
 import "habits"
+import "holidays"
+import "holidays/Holidays.js" as Holidays
+import "holidays/HolidayStore.js" as HolidayStore
 import "i18n"
 import "brand"
 
@@ -91,6 +94,26 @@ Panel {
 
   ListColors { id: listColors }
 
+  // Holidays: br.json's rules for the state and city chosen here, the
+  // commemorative dates unless turned off, and the owner's own (synced, so a
+  // sync's reload brings them in).
+  HolidayData { id: holidayFile }
+  readonly property var holidayOptions: {
+    root.taskRevision
+    return HolidayStore.options(taskDb)
+  }
+  // "holiday", "ring" or nothing per day key on screen.
+  readonly property var holidayMarks: {
+    var out = {}
+    if (!holidayFile.data && root.holidayOptions.custom.length === 0) return out
+    for (var w = 0; w < weeks.length; w++)
+      for (var d = 0; d < 7; d++) {
+        var key = weeks[w].days[d].key
+        out[key] = Holidays.markOf(Holidays.entriesOn(holidayFile.data, key, root.holidayOptions))
+      }
+    return out
+  }
+
   // A list's color by id; a task in no list takes the accent.
   function listColorFor(listId) {
     for (var i = 0; i < root.taskLists.length; i++)
@@ -127,8 +150,25 @@ Panel {
     else if (key === "reminders.on") root.remindersOn = value
     else if (key === "reminders.volume") root.reminderVolume = value
     else if (key === "language") Lang.choice = value
+    else if (key === "holidays.uf" || key === "holidays.city" || key === "holidays.commemorative") {
+      ListStore.setPref(root.taskDb, key, value)
+      // Another state's towns are not this one's.
+      if (key === "holidays.uf") ListStore.setPref(root.taskDb, "holidays.city", "")
+      root.taskRevision++
+      return
+    }
     else return
     ListStore.setPref(root.taskDb, key, value)
+  }
+
+  function addHoliday(day, name, yearly) {
+    HolidayStore.add(root.taskDb, day, name, yearly)
+    root.taskRevision++
+  }
+
+  function removeHoliday(id) {
+    HolidayStore.remove(root.taskDb, id)
+    root.taskRevision++
   }
 
   function pickListFilter(filter) {
@@ -473,6 +513,10 @@ Panel {
         syncStatus: root.syncAgent ? root.syncAgent.status : "off"
         syncLastAt: root.syncAgent ? root.syncAgent.lastAt : ""
         syncError: root.syncAgent ? root.syncAgent.error : ""
+        holidayData: holidayFile.data
+        holidayOptions: root.holidayOptions
+        onHolidayAdded: function(day, name, yearly) { root.addHoliday(day, name, yearly) }
+        onHolidayRemoved: function(id) { root.removeHoliday(id) }
         foreground: root.contentForeground
         fontFamily: root.contentFontFamily
         onChanged: function(key, value) { key === "sync.on" ? root.setSyncOn(value) : root.setSetting(key, value) }
@@ -966,6 +1010,8 @@ Panel {
                         id: dayCell
                         required property var modelData
                         readonly property var mark: root.taskMarks[modelData.key]
+                        // "holiday" (filled dot, bold accent number), "ring" or "".
+                        readonly property string holiday: root.holidayMarks[modelData.key] || ""
                         // Today is filled with the accent, its number and
                         // dots in the background color so they read on it.
                         readonly property bool lit: modelData.today && modelData.inMonth
@@ -1035,18 +1081,36 @@ Panel {
                           }
                         }
 
+                        // A holiday's filled dot or a ring, in the corner.
+                        Rectangle {
+                          objectName: dayCell.holiday === "holiday" ? "holidayDot" : "holidayRing"
+                          visible: dayCell.holiday !== ""
+                          opacity: dayCell.modelData.inMonth ? 1 : 0.45
+                          anchors.top: parent.top
+                          anchors.right: parent.right
+                          anchors.margins: Style.space(5)
+                          width: Style.space(5)
+                          height: width
+                          radius: width / 2
+                          readonly property color tint: dayCell.lit ? Commons.Color.background : Commons.Color.accent
+                          color: dayCell.holiday === "holiday" ? tint : "transparent"
+                          border.width: dayCell.holiday === "holiday" ? 0 : Style.spacing.hairline
+                          border.color: tint
+                        }
+
                         Text {
                           textFormat: Text.PlainText
                           anchors.centerIn: parent
                           anchors.verticalCenterOffset: dayCell.dots.length > 0 ? -Style.space(3) : 0
                           text: Lang.formatNumber(modelData.day)
                           color: dayCell.lit ? Commons.Color.background
+                            : dayCell.holiday === "holiday" && modelData.inMonth ? Commons.Color.accent
                             : modelData.inMonth
                             ? (modelData.weekend ? Qt.darker(root.contentForeground, 1.45) : root.contentForeground)
                             : Qt.darker(root.contentForeground, 2.2)
                           font.family: root.contentFontFamily
                           font.pixelSize: Style.font.body
-                          font.bold: modelData.today
+                          font.bold: modelData.today || dayCell.holiday === "holiday"
                         }
                       }
                     }
@@ -1154,6 +1218,7 @@ Panel {
             listColor: function(listId) { return root.listColorFor(listId) }
             onNewListRequested: listRail.startAdd()
             day: root.selectedKey
+            holidays: Holidays.entriesOn(holidayFile.data, root.selectedKey, root.holidayOptions)
             todayKey: root.todayKey
             labelLocale: root.labelLocale
             weekStart: root.weekStart

@@ -67,6 +67,7 @@ class SyncClient(
       "habits" to listOf("id", "title", "icon", "mode", "goal", "unit", "step", "days", "position", "archived_at", "created_day", "created_at", "times_since", "updated_at", "deleted_at"),
       "habit_logs" to listOf("id", "habit_id", "day", "amount", "goal", "updated_at", "deleted_at"),
       "habit_times" to listOf("id", "habit_id", "time", "updated_at", "deleted_at"),
+      "custom_holidays" to listOf("id", "day", "name", "yearly", "created_at", "updated_at", "deleted_at"),
     )
 
     /** Rows per request: well under the server's 1000 and its 5 MB. */

@@ -77,6 +77,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import xyz.eaedave.suzu.R
+import xyz.eaedave.suzu.data.CustomHoliday
+import xyz.eaedave.suzu.data.Db
+import xyz.eaedave.suzu.data.HolidayOptions
+import xyz.eaedave.suzu.data.Holidays
+import xyz.eaedave.suzu.data.StoreError
+import xyz.eaedave.suzu.widget.SuzuWidget
 import xyz.eaedave.suzu.sync.Sync
 import xyz.eaedave.suzu.sync.SyncClient
 import xyz.eaedave.suzu.sync.SyncEvents
@@ -281,6 +287,11 @@ private fun SettingsScreen(forceXiaomi: Boolean) {
     }
 
     Divider()
+    BasicText(stringResource(R.string.section_holidays), style = SuzuText.section)
+    Spacer(Modifier.height(Spacing.l))
+    HolidaysSection()
+
+    Divider()
     BasicText(stringResource(R.string.section_widget), style = SuzuText.section)
     Spacer(Modifier.height(Spacing.l))
     Box(
@@ -452,5 +463,167 @@ private fun SmallButton(text: Int, border: Color, color: Color, onClick: () -> U
     contentAlignment = Alignment.Center,
   ) {
     BasicText(stringResource(text), style = TextStyle(fontFamily = SuzuText.small.fontFamily, fontSize = SuzuText.small.fontSize, color = color, textAlign = TextAlign.Center))
+  }
+}
+
+/**
+ * State, city (searchable), commemorative dates and the user's own holidays.
+ * Every change redraws the widget; the user's holidays sync like tasks.
+ */
+@Composable
+private fun HolidaysSection() {
+  val context = LocalContext.current
+  val scope = rememberCoroutineScope()
+  val store = remember { Db.get(context).holidays }
+  var options by remember { mutableStateOf<HolidayOptions?>(null) }
+  var mine by remember { mutableStateOf(emptyList<CustomHoliday>()) }
+  var towns by remember { mutableStateOf(emptyList<Pair<String, String>>()) }
+  var picking by remember { mutableStateOf<String?>(null) } // "state" or "city"
+  var adding by remember { mutableStateOf(false) }
+
+  fun change(write: () -> Unit) {
+    scope.launch(Dispatchers.IO) {
+      runCatching(write).onFailure { if (it !is StoreError) throw it }
+      options = store.options()
+      mine = store.list()
+      towns = options!!.uf.let { uf -> if (uf == "") emptyList() else Holidays.townsOf(Holidays.data(context), uf) }
+      SuzuWidget.refresh(context)
+    }
+  }
+  LaunchedEffect(Unit) {
+    withContext(Dispatchers.IO) {
+      options = store.options()
+      mine = store.list()
+      towns = options!!.uf.let { uf -> if (uf == "") emptyList() else Holidays.townsOf(Holidays.data(context), uf) }
+    }
+  }
+  val o = options ?: return
+  val cityName = towns.firstOrNull { it.first == o.city }?.second
+
+  ChoiceRow(Glyphs.POUND, R.string.holidays_state, o.uf.ifEmpty { stringResource(R.string.holidays_none) }) { picking = "state" }
+  if (o.uf != "") ChoiceRow(Glyphs.POUND, R.string.holidays_city, cityName ?: stringResource(R.string.holidays_none)) { picking = "city" }
+  BasicText(stringResource(R.string.holidays_note), style = SuzuText.note)
+  Spacer(Modifier.height(Spacing.m))
+  Row(Modifier.fillMaxWidth().height(44.dp).clickable { change { store.setCommemorative(!o.commemorative) } }, verticalAlignment = Alignment.CenterVertically) {
+    Glyph(Glyphs.STAR_OUTLINE, if (o.commemorative) SuzuColors.foreground else SuzuColors.light)
+    BasicText(stringResource(R.string.holidays_commemorative), style = SuzuText.body, modifier = Modifier.weight(1f))
+    SmallButton(if (o.commemorative) R.string.sounds_on else R.string.sounds_off, SuzuColors.border, SuzuColors.light) { change { store.setCommemorative(!o.commemorative) } }
+  }
+  BasicText(stringResource(R.string.holidays_commemorative_note), style = SuzuText.note)
+
+  Spacer(Modifier.height(Spacing.l))
+  Row(Modifier.fillMaxWidth().height(44.dp).clickable { adding = !adding }, verticalAlignment = Alignment.CenterVertically) {
+    Glyph(Glyphs.LIST, SuzuColors.foreground)
+    BasicText(stringResource(R.string.holidays_mine), style = SuzuText.body, modifier = Modifier.weight(1f))
+    BasicText("+", style = SuzuText.icon.copy(color = SuzuColors.foreground), modifier = Modifier.semantics { contentDescription = "Add holiday" })
+  }
+  if (adding) AddHoliday(onCancel = { adding = false }) { day, name, yearly ->
+    adding = false
+    change { store.add(day, name, yearly) }
+  }
+  for (h in mine) {
+    Row(Modifier.fillMaxWidth().height(36.dp), verticalAlignment = Alignment.CenterVertically) {
+      BasicText(h.day.substring(8, 10) + "/" + h.day.substring(5, 7), style = SuzuText.body.copy(color = SuzuColors.accent), modifier = Modifier.width(64.dp))
+      // User text: BasicText draws it as plain text.
+      BasicText(h.name, style = SuzuText.body, maxLines = 1, modifier = Modifier.weight(1f))
+      BasicText(
+        if (h.yearly) stringResource(R.string.holidays_every_year) else stringResource(R.string.holidays_only_year, h.day.take(4)),
+        style = SuzuText.small,
+      )
+      val label = stringResource(R.string.holidays_delete, h.name)
+      Box(Modifier.size(36.dp).clickable { change { store.remove(h.id) } }.semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
+        BasicText(Glyphs.CLOSE, style = SuzuText.icon.copy(color = SuzuColors.light))
+      }
+    }
+  }
+
+  val none = stringResource(R.string.holidays_none)
+  when (picking) {
+    "state" -> PickDialog(listOf("" to none) + Holidays.STATES.map { it to it }, search = false, onDismiss = { picking = null }) {
+      picking = null
+      if (it != o.uf) change { store.setUf(it) }
+    }
+    "city" -> PickDialog(listOf("" to none) + towns, search = true, onDismiss = { picking = null }) {
+      picking = null
+      change { store.setCity(it) }
+    }
+  }
+}
+
+@Composable
+private fun ChoiceRow(glyph: String, label: Int, value: String, onClick: () -> Unit) {
+  Row(Modifier.fillMaxWidth().height(44.dp).clickable(onClick = onClick), verticalAlignment = Alignment.CenterVertically) {
+    Glyph(glyph, SuzuColors.light)
+    BasicText(stringResource(label), style = SuzuText.body, modifier = Modifier.weight(1f))
+    Box(Modifier.height(28.dp).border(1.dp, SuzuColors.border).padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
+      BasicText(value, style = SuzuText.small.copy(color = SuzuColors.foreground), maxLines = 1)
+    }
+  }
+}
+
+/** A list of [code, name] to pick from; with `search`, a field filters it by name ignoring accents and case. */
+@Composable
+private fun PickDialog(items: List<Pair<String, String>>, search: Boolean, onDismiss: () -> Unit, onPick: (String) -> Unit) {
+  var query by remember { mutableStateOf("") }
+  val plain = { t: String -> java.text.Normalizer.normalize(t, java.text.Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "").lowercase() }
+  val shown = if (query.isBlank()) items else plain(query.trim()).let { q -> items.filter { plain(it.second).contains(q) } }
+  androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+    Column(Modifier.fillMaxWidth().height(520.dp).background(SuzuColors.background).border(1.dp, SuzuColors.border).padding(Spacing.l)) {
+      if (search) {
+        Field(
+          value = query, onChange = { query = it }, modifier = Modifier.fillMaxWidth(),
+          hint = stringResource(R.string.holidays_search), keyboard = KeyboardOptions(imeAction = ImeAction.Search),
+        )
+        Spacer(Modifier.height(Spacing.s))
+      }
+      androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f)) {
+        items(shown.size) { i ->
+          val (code, name) = shown[i]
+          BasicText(name, style = SuzuText.body, modifier = Modifier.fillMaxWidth().clickable { onPick(code) }.padding(vertical = 12.dp))
+        }
+      }
+    }
+  }
+}
+
+/** Date (the system's date picker), name and "every year". */
+@Composable
+private fun AddHoliday(onCancel: () -> Unit, onAdd: (String, String, Boolean) -> Unit) {
+  val context = LocalContext.current
+  var day by remember { mutableStateOf(java.time.LocalDate.now()) }
+  var name by remember { mutableStateOf("") }
+  var yearly by remember { mutableStateOf(true) }
+  Column(Modifier.fillMaxWidth().padding(start = 28.dp, bottom = Spacing.s)) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+      Box(
+        Modifier.height(Spacing.field).border(1.dp, SuzuColors.border).clickable {
+          android.app.DatePickerDialog(context, { _, y, m, d -> day = java.time.LocalDate.of(y, m + 1, d) }, day.year, day.monthValue - 1, day.dayOfMonth).show()
+        }.padding(horizontal = Spacing.m),
+        contentAlignment = Alignment.Center,
+      ) {
+        BasicText("%02d/%02d/%d".format(day.dayOfMonth, day.monthValue, day.year), style = SuzuText.body)
+      }
+      Field(
+        value = name, onChange = { name = it }, modifier = Modifier.weight(1f).semantics { contentDescription = "Holiday name" },
+        hint = stringResource(R.string.holidays_name), keyboard = KeyboardOptions(imeAction = ImeAction.Done),
+        onDone = { if (name.isNotBlank()) onAdd(day.toString(), name, yearly) },
+      )
+    }
+    Spacer(Modifier.height(Spacing.s))
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+      Box(
+        Modifier.height(28.dp)
+          .background(if (yearly) SuzuColors.muted else Color.Transparent)
+          .border(1.dp, if (yearly) SuzuColors.activeBorder else SuzuColors.border)
+          .clickable { yearly = !yearly }
+          .padding(horizontal = 10.dp),
+        contentAlignment = Alignment.Center,
+      ) {
+        BasicText(stringResource(R.string.holidays_every_year), style = SuzuText.small.copy(color = if (yearly) SuzuColors.foreground else SuzuColors.light))
+      }
+      Spacer(Modifier.weight(1f))
+      SmallButton(R.string.holidays_cancel, SuzuColors.border, SuzuColors.light, onCancel)
+      SmallButton(R.string.holidays_add, SuzuColors.foreground, SuzuColors.foreground) { if (name.isNotBlank()) onAdd(day.toString(), name, yearly) }
+    }
   }
 }
