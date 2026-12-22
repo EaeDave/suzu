@@ -16,7 +16,7 @@ import xyz.eaedave.suzu.R
 
 /**
  * Glance draws text only in system fonts: the Nerd Font's icons, the boxes
- * around them and the "鈴 Month D" title are drawn here. Cached, so a redraw
+ * around them and the "Month D" title with the mark are drawn here. Cached, so a redraw
  * sends the same bitmaps again. One-color drawings are alpha masks (1 byte a
  * pixel instead of 4) that Image tints: every update carries them to the
  * launcher, and the title alone was ~380 KB in color.
@@ -96,12 +96,22 @@ internal object Bitmaps {
     }
   }
 
-  /** The mask of one line of bold text `px` tall, in the bundled font (the kanji falls back to the system's); Image tints it. */
+  /** The mask of Suzu's mark and one line of bold text, `px` tall, in the bundled font; Image tints it. */
   fun title(context: Context, text: String, px: Int): Bitmap = cached("t$text@$px") {
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = font(context, true); color = Color.WHITE; textSize = px * 0.78f }
     val metrics = paint.fontMetrics
-    blank(ceil(paint.measureText(text)).toInt(), px, Bitmap.Config.ALPHA_8).also {
-      Canvas(it).drawText(text, 0f, (px - metrics.descent - metrics.ascent) / 2, paint)
+    val baseline = (px - metrics.descent - metrics.ascent) / 2
+    // The mark stands on the baseline, a little taller than the digits, as in the panel.
+    val mark = (px * 0.78f).toInt()
+    val left = mark + px / 4
+    blank(left + ceil(paint.measureText(text)).toInt(), px, Bitmap.Config.ALPHA_8).also {
+      val canvas = Canvas(it)
+      val bottom = (baseline + px * 0.07f).toInt()
+      context.getDrawable(R.drawable.ic_mark)!!.run {
+        setBounds(0, bottom - mark, mark, bottom)
+        draw(canvas)
+      }
+      canvas.drawText(text, left.toFloat(), baseline, paint)
     }
   }
 }

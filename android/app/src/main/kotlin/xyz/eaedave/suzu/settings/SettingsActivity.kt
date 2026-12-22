@@ -91,6 +91,7 @@ import xyz.eaedave.suzu.sync.SyncEvents
 import xyz.eaedave.suzu.sync.SyncSettings
 import xyz.eaedave.suzu.sync.SyncWork
 import xyz.eaedave.suzu.ui.Glyphs
+import xyz.eaedave.suzu.ui.Mark
 import xyz.eaedave.suzu.ui.Sounds
 import xyz.eaedave.suzu.ui.Spacing
 import xyz.eaedave.suzu.ui.SuzuColors
@@ -197,7 +198,11 @@ private fun SettingsScreen(forceXiaomi: Boolean, updates: UpdateState) {
       .padding(horizontal = Spacing.page),
   ) {
     Spacer(Modifier.height(36.dp))
-    BasicText(stringResource(R.string.settings_title), style = SuzuText.title)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+      Mark(34.dp)
+      Spacer(Modifier.width(Spacing.m))
+      BasicText(stringResource(R.string.settings_title), style = SuzuText.title)
+    }
     Spacer(Modifier.height(10.dp))
     BasicText(stringResource(R.string.settings_tagline), style = SuzuText.small)
 

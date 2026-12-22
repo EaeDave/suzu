@@ -174,7 +174,7 @@ object ReminderAlarm {
         setSmallIcon(IconCompat.createWithBitmap(Bitmaps.glyph(context, glyph, px(24), 255)))
         setLargeIcon(Bitmaps.badge(context, glyph, px(48), SuzuColors.background.toArgb(), SuzuColors.foreground.toArgb()))
       } else {
-        setSmallIcon(R.drawable.ic_notification)
+        setSmallIcon(R.drawable.ic_mark)
       }
     }
     .setColor(SuzuColors.accent.toArgb())

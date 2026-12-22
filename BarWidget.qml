@@ -2,6 +2,7 @@ import QtQuick
 import qs.Commons
 import qs.Ui
 import "Model.js" as Model
+import "brand"
 import "tasks/TaskStore.js" as TaskStore
 import "reminders"
 import "sync"
@@ -37,7 +38,8 @@ BarWidget {
   readonly property string displayText: formatted(displayDate)
   readonly property var verticalLines: displayText.split("\n")
 
-  // What is left today goes after the time, faint, and red once one is late.
+  // What is left today goes after the time, beside Suzu's bell, faint, and red
+  // once one is late.
   // Recounted on the clock's tick (a new day, a task turning late) and
   // whenever the panel's tasks change, which includes rows a sync brings.
   // shortcut: another monitor's bar catches an edit at the next minute, share
@@ -50,8 +52,10 @@ BarWidget {
   }
   // The minute, so a format with seconds does not recount every second.
   readonly property string minuteStamp: Qt.formatDateTime(displayDate, "yyyy-MM-dd HH:mm")
+  readonly property int barMarkSize: Math.round(timeMetrics.tightBoundingRect("0").height) + 3
   readonly property string pendingText: pending.count > 0 ? Lang.formatNumber(pending.count) : ""
-  readonly property var stackLines: pendingText !== "" ? verticalLines.concat([pendingText]) : verticalLines
+  // In a vertical bar the bell takes a line of its own, "" here.
+  readonly property var stackLines: pendingText !== "" ? verticalLines.concat(["", pendingText]) : verticalLines
 
   function refresh() {
     displayDate = new Date()
@@ -232,7 +236,7 @@ BarWidget {
       anchors.verticalCenterOffset: root.displayText.indexOf("\n") !== -1
         ? 0
         : (timeMetrics.descent - timeMetrics.ascent + timeMetrics.tightBoundingRect("0").height) / 2
-      spacing: countLabel.visible ? timeMetrics.averageCharacterWidth : 0
+      spacing: pendingRow.visible ? timeMetrics.averageCharacterWidth : 0
 
       Text {
         id: timeLabel
@@ -245,17 +249,30 @@ BarWidget {
         horizontalAlignment: Text.AlignHCenter
       }
 
-      Text {
-        id: countLabel
+      Row {
+        id: pendingRow
         // Beside the middle of a time format that takes more than one line.
         anchors.verticalCenter: parent.verticalCenter
         visible: root.pendingText !== ""
-        textFormat: Text.PlainText
-        text: root.pendingText
-        color: root.pending.late ? button.activeColor : button.foreground
         opacity: root.pending.late ? 1 : 0.45
-        font: timeLabel.font
-        renderType: Text.NativeRendering
+        spacing: Math.round(timeMetrics.averageCharacterWidth / 2)
+
+        SuzuMark {
+          objectName: "barMark"
+          // Stands on the figures' baseline, a little taller than them.
+          size: root.barMarkSize
+          y: Math.round(countLabel.baselineOffset - size + 1)
+          color: countLabel.color
+        }
+
+        Text {
+          id: countLabel
+          textFormat: Text.PlainText
+          text: root.pendingText
+          color: root.pending.late ? button.activeColor : button.foreground
+          font: timeLabel.font
+          renderType: Text.NativeRendering
+        }
       }
     }
 
@@ -274,7 +291,7 @@ BarWidget {
         OpticalGlyph {
           required property string modelData
           required property int index
-          readonly property bool isCount: index === root.verticalLines.length
+          readonly property bool isCount: index >= root.verticalLines.length
           width: button.width
           height: Style.bar.iconSlot
           text: modelData
@@ -284,6 +301,13 @@ BarWidget {
             : button.fontSize
           color: isCount && root.pending.late ? button.activeColor : button.foreground
           opacity: isCount && !root.pending.late ? 0.45 : 1
+
+          SuzuMark {
+            visible: parent.isCount && parent.modelData === ""
+            anchors.centerIn: parent
+            size: root.barMarkSize
+            color: parent.color
+          }
         }
       }
     }
