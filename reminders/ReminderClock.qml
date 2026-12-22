@@ -26,8 +26,9 @@ Item {
   property var db: TaskStore.open()
   property string omarchyPath: Quickshell.env("OMARCHY_PATH") || "/usr/share/omarchy"
   property bool running: true
-  // Played once per check that sends anything; "" plays nothing. It ships
-  // with the plugin, at the same loudness as the task sounds.
+  // Played once per check that sends anything, by the bar when its bell rings
+  // (barChimes); "" plays nothing. It ships with the plugin, as loud as the
+  // task sounds.
   property string sound: sfx.file("reminder")
   property alias player: sfx.player
   Sfx { id: sfx }

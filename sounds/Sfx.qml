@@ -2,8 +2,8 @@ import QtQuick
 import Quickshell
 
 // Plays the plugin's own sounds, so an install needs nothing from the system
-// but the player. All are mono at the same loudness (-22 LUFS), so none is
-// louder than another; `volume` scales them all alike.
+// but the player. All are mono and equally loud (about -21 LUFS in their
+// loudest 0.4 s), so none stands out; `volume` scales them all alike.
 QtObject {
   id: root
 

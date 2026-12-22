@@ -199,7 +199,8 @@ BarWidget {
     var screen = root.QsWindow.window ? root.QsWindow.window.screen : null
     var focused = Hyprland.focusedMonitor
     if (!screen || (focused && Hyprland.monitorFor(screen) !== focused)) return false
-    if (root.bellBlocked || !pendingRow.visible || Style.duration(1) === 0) return false
+    // One still down has rung already, or is about to: this chime is its own.
+    if (root.bellBlocked || bellDrop.active || !pendingRow.visible || Style.duration(1) === 0) return false
     bellDrop.active = true
     root.chimeOwed = bellDrop.item !== null
     return root.chimeOwed
