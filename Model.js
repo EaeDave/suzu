@@ -228,6 +228,20 @@ function lifeProgressPercent(age, expectancy) {
   return Math.round(lifeProgress(age, expectancy) * 100)
 }
 
+var WEEK = 7 * 86400000
+
+// The first day of a month's grid, in UTC milliseconds.
+function gridStart(year, month, weekStart) {
+  var start = normalizedWeekStart(weekStart, 1)
+  var leading = (new Date(Date.UTC(year, month, 1)).getUTCDay() - start + 7) % 7
+  return Date.UTC(year, month, 1 - leading)
+}
+
+// Where that first week is on the tape of all weeks: the next one is one more.
+function weekIndex(year, month, weekStart) {
+  return Math.floor(gridStart(year, month, weekStart) / WEEK)
+}
+
 // Always six rows of seven days. A fixed grid keeps the popup exactly the
 // same height in every month, so stepping through the year never makes the
 // panel jump under the pointer.
@@ -238,14 +252,16 @@ function lifeProgressPercent(age, expectancy) {
 // onto the previous day while V8 resolves it forward, so the local walk repeats
 // a date in the shell and not under the tests. A grid of civil dates never
 // needed a wall clock in the first place.
-function monthGrid(year, month, weekStart, todayKey) {
-  var start = normalizedWeekStart(weekStart, 1)
-  var leading = (new Date(Date.UTC(year, month, 1)).getUTCDay() - start + 7) % 7
-  var cursor = new Date(Date.UTC(year, month, 1 - leading))
+//
+// `above` and `below` add weeks around the six, for the ones in view while the
+// grid rolls from one month to the next.
+function monthGrid(year, month, weekStart, todayKey, above, below) {
+  var before = above || 0
+  var cursor = new Date(gridStart(year, month, weekStart) - before * WEEK)
   var today = String(todayKey || "")
   var weeks = []
 
-  for (var w = 0; w < 6; w++) {
+  for (var w = 0; w < before + 6 + (below || 0); w++) {
     var days = []
     var thursday = null
     for (var d = 0; d < 7; d++) {
@@ -273,6 +289,8 @@ function monthGrid(year, month, weekStart, todayKey) {
     // weeks but shares all of Monday through Thursday with one of them.
     var anchor = thursday || days[0]
     weeks.push({
+      key: days[0].key,
+      index: weekIndex(year, month, weekStart) - before + w,
       week: isoWeek(anchor.year, anchor.month, anchor.day),
       days: days
     })
@@ -316,6 +334,7 @@ if (typeof module !== "undefined") {
     lifeProgressPercent: lifeProgressPercent,
     monthGrid: monthGrid,
     stepMonth: stepMonth,
+    weekIndex: weekIndex,
     clockFormats: clockFormats,
     clockNeedsSeconds: clockNeedsSeconds,
     clockFormatRing: clockFormatRing,

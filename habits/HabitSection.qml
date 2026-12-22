@@ -1,9 +1,11 @@
 import QtQuick
+import Quickshell
 import qs.Commons
 import qs.Commons as Commons
 import "../i18n"
 import qs.Ui
 import "HabitStore.js" as HabitStore
+import "../tasks"
 import "../tasks/Icons.js" as Icons
 import "../sounds"
 
@@ -42,6 +44,9 @@ Column {
   readonly property int doneCount: habits.filter(function(h) { return h.done }).length
   readonly property bool future: day > todayKey
   readonly property color dimmed: Qt.darker(foreground, 1.5)
+  // A step here is on its way in: the bar eases and the counts roll to it. Any
+  // other change (another day, a sync) just shows.
+  property bool stepping: false
   // The habit the right click menu is about; null while it is closed.
   property var menuHabit: null
 
@@ -55,6 +60,12 @@ Column {
   Sfx {
     id: sfx
     onPlayed: name => root.soundPlayed(name)
+  }
+
+  function changed() {
+    root.stepping = true
+    root.edited()
+    root.stepping = false
   }
 
   function amountText(value) {
@@ -73,7 +84,7 @@ Column {
     if (habit.mode === "once") HabitStore.setAmount(root.db, habit.id, root.day, undo ? 0 : 1)
     else HabitStore.add(root.db, habit.id, root.day, habit.step)
     sfx.play(undo ? "wont-do" : "complete")
-    root.edited()
+    root.changed()
   }
 
   function stepBack() {
@@ -82,7 +93,7 @@ Column {
     if (habit.mode === "once") HabitStore.setAmount(root.db, habit.id, root.day, 0)
     else HabitStore.add(root.db, habit.id, root.day, -habit.step)
     sfx.play("wont-do")
-    root.edited()
+    root.changed()
   }
 
   // Returns false (and keeps the field open) for a number that is not one.
@@ -92,7 +103,7 @@ Column {
     if (value !== root.menuHabit.amount) sfx.play(value > root.menuHabit.amount ? "complete" : "wont-do")
     HabitStore.setAmount(root.db, root.menuHabit.id, root.day, value)
     root.closeMenu()
-    root.edited()
+    root.changed()
     return true
   }
 
@@ -160,10 +171,10 @@ Column {
       }
     }
 
-    Text {
+    RollingText {
+      rolls: root.stepping
       anchors.right: parent.right
       anchors.verticalCenter: parent.verticalCenter
-      textFormat: Text.PlainText
       text: Lang.formatNumber(root.doneCount) + "/" + Lang.formatNumber(root.habits.length)
       color: root.dimmed
       font.family: root.fontFamily
@@ -178,7 +189,7 @@ Column {
   }
 
   Repeater {
-    model: root.collapsed ? [] : root.habits
+    model: ScriptModel { values: root.collapsed ? [] : root.habits; objectProp: "id" }
 
     Item {
       id: row
@@ -239,11 +250,11 @@ Column {
         anchors.verticalCenter: parent.verticalCenter
         spacing: Style.space(10)
 
-        Text {
+        RollingText {
           objectName: "habitProgress"
           visible: row.habit.mode === "goal"
+          rolls: root.stepping
           anchors.verticalCenter: parent.verticalCenter
-          textFormat: Text.PlainText
           text: root.progressText(row.habit)
           color: root.dimmed
           font.family: root.fontFamily
@@ -260,6 +271,7 @@ Column {
 
           Rectangle {
             width: parent.width * Math.min(1, row.habit.amount / row.habit.goal)
+            Behavior on width { enabled: root.stepping; NumberAnimation { duration: Style.duration(280); easing.type: Easing.OutCubic } }
             height: parent.height
             radius: parent.radius
             color: row.habit.done ? root.dimmed : Commons.Color.accent

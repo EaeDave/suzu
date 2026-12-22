@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
@@ -48,10 +49,10 @@ Panel {
   property date today: new Date()
   readonly property string todayKey: Model.keyForDate(today)
 
-  // The month on screen. Stepping moves this and nothing else: the grid is
-  // a read-out, not a picker, so there is no per-day cursor to keep in sync.
-  property int viewYear: today.getFullYear()
-  property int viewMonth: today.getMonth()
+  // The month on screen, and how many weeks past its six show above and below
+  // while the grid rolls to it. One value, so a step is one change: with the
+  // year and the month apart, January would pass through another year's.
+  property var view: ({ year: today.getFullYear(), month: today.getMonth(), above: 0, below: 0 })
   // The day whose tasks the column shows. Opening the panel goes back to today.
   property string selectedKey: todayKey
 
@@ -182,8 +183,8 @@ Panel {
 
   // Local noon, so a first of the month with no midnight (Havana, April 2012)
   // still names its own month; UTC would name the previous one west of Greenwich.
-  readonly property date viewDate: new Date(viewYear, viewMonth, 1, 12)
-  readonly property bool viewingCurrentMonth: viewYear === today.getFullYear() && viewMonth === today.getMonth()
+  readonly property date viewDate: new Date(view.year, view.month, 1, 12)
+  readonly property bool viewingCurrentMonth: view.year === today.getFullYear() && view.month === today.getMonth()
 
   // Pinned to today, not to the month being browsed — stepping through the
   // calendar does not change how much of the year is gone.
@@ -213,12 +214,58 @@ Panel {
   // in a month heading, so the title takes the standalone name ("октябрь")
   // and lets each language order it against the year.
   readonly property string monthYearLabel: Lang.shell("clock.monthYear")
-    .arg(labelLocale.standaloneMonthName(viewMonth, Locale.LongFormat))
+    .arg(labelLocale.standaloneMonthName(viewDate.getMonth(), Locale.LongFormat))
     .arg(viewDate.toLocaleDateString(labelLocale, "yyyy"))
   readonly property string nextWeekStartLabel: labelLocale.dayName(Model.toggledWeekStart(weekStart), Locale.LongFormat)
   readonly property var weekdays: Model.weekdayOrder(weekStart)
-  readonly property var weeks: Model.monthGrid(viewYear, viewMonth, weekStart, todayKey)
+  readonly property var weeks: Model.monthGrid(view.year, view.month, weekStart, todayKey, view.above, view.below)
 
+  // The weeks are one tape the view moves along. A month away, it rolls there
+  // from wherever it is, so the week two months share stays the same row;
+  // farther it jumps. `tapeAt` is the week at the top.
+  readonly property int viewWeek: Model.weekIndex(view.year, view.month, weekStart)
+  property real tapeAt: viewWeek
+  property bool rolling: false
+  property int rollDirection: 1
+  onViewWeekChanged: if (!root.rolling) root.tapeAt = root.viewWeek
+
+  function showMonth(year, month) {
+    var step = (year - root.view.year) * 12 + month - root.view.month
+    if (step === 0) return
+    var to = Model.weekIndex(year, month, root.weekStart)
+    roll.stop()
+    // Before the month changes, for what rolls or fades with it.
+    root.rolling = Math.abs(step) === 1 && root.opened && Style.duration(1) > 0
+    root.rollDirection = step > 0 ? 1 : -1
+    root.view = {
+      year: year,
+      month: month,
+      above: root.rolling ? Math.max(0, Math.ceil(to - root.tapeAt)) : 0,
+      below: root.rolling ? Math.max(0, Math.ceil(root.tapeAt - to)) : 0
+    }
+    if (root.rolling) roll.start()
+  }
+
+  NumberAnimation {
+    id: roll
+    target: root
+    property: "tapeAt"
+    to: root.viewWeek
+    duration: Style.duration(240)
+    easing.type: Easing.OutCubic
+    onFinished: {
+      root.rolling = false
+      root.tapeAt = root.viewWeek
+      root.view = { year: root.view.year, month: root.view.month, above: 0, below: 0 }
+    }
+  }
+
+  // How much of today is done: what the bell beside the date holds.
+  readonly property real dayLevel: {
+    root.taskRevision
+    var today = TaskStore.todayProgress(taskDb, todayKey)
+    return today.total > 0 ? today.done / today.total : 0
+  }
 
   // Guarded so the widget renders before the bar is injected (the bar-widget
   // contract instantiates it bare).
@@ -307,23 +354,18 @@ Panel {
   }
 
   function goToToday() {
-    root.viewYear = today.getFullYear()
-    root.viewMonth = today.getMonth()
+    root.showMonth(today.getFullYear(), today.getMonth())
     root.selectedKey = root.todayKey
   }
 
   function selectDay(day) {
     root.selectedKey = day.key
-    if (!day.inMonth) {
-      root.viewYear = day.year
-      root.viewMonth = day.month
-    }
+    root.showMonth(day.year, day.month)
   }
 
   function moveMonth(delta) {
-    var next = Model.stepMonth(viewYear, viewMonth, delta)
-    root.viewYear = next.year
-    root.viewMonth = next.month
+    var next = Model.stepMonth(view.year, view.month, delta)
+    root.showMonth(next.year, next.month)
   }
 
   function moveYear(delta) {
@@ -648,13 +690,30 @@ Panel {
                 // Suzu's mark where the clock had a calendar icon. Its box
                 // spans the date's cap height plus a little, bottom on the
                 // baseline, so it neither towers over the digits nor sits low.
-                SuzuMark {
+                // It fills as today's tasks are done and rings at the last.
+                Bell {
+                  id: heroBell
                   objectName: "heroMark"
                   size: 34
                   y: heroDate.y + heroDate.baselineOffset - size + 2
                   color: heroMouse.containsMouse
                     ? Style.hoverStateColor(root.contentForeground, Commons.Color.accent)
                     : root.contentForeground
+                  fillColor: Commons.Color.accent
+                  echoColor: Commons.Color.accent
+                  level: root.dayLevel
+                  // Only while it is watched: opened, it already stands there.
+                  Behavior on level {
+                    enabled: root.opened
+                    NumberAnimation { duration: Style.duration(280); easing.type: Easing.OutCubic }
+                  }
+
+                  // Once full.
+                  Timer {
+                    id: dayDone
+                    interval: Style.duration(280)
+                    onTriggered: heroBell.ring(27)
+                  }
                 }
 
                 Text {
@@ -979,138 +1038,157 @@ Panel {
                   }
                 }
 
-                Repeater {
-                  model: root.weeks
+                // Six rows of the tape of weeks. A row is kept by its first day
+                // and only its cells' values change, so a roll builds no more
+                // than the weeks it brings in.
+                Item {
+                  id: tape
+                  readonly property int pitch: root.cellHeight + gridColumn.spacing
+                  width: headerRow.width
+                  height: 6 * pitch - gridColumn.spacing
+                  clip: true
 
-                  Row {
-                    required property var modelData
-                    spacing: root.cellSpacing
+                  Repeater {
+                    model: ScriptModel { values: root.weeks; objectProp: "key" }
 
-                    Text {
-                      textFormat: Text.PlainText
-                      width: root.weekColumnWidth
-                      height: root.cellHeight
-                      horizontalAlignment: Text.AlignHCenter
-                      verticalAlignment: Text.AlignVCenter
-                      text: Lang.formatNumber(modelData.week)
-                      color: Qt.darker(root.contentForeground, 1.9)
-                      font.family: root.contentFontFamily
-                      font.pixelSize: Style.font.caption
-                    }
+                    Row {
+                      id: weekRow
+                      required property var modelData
+                      y: (modelData.index - root.tapeAt) * tape.pitch
+                      spacing: root.cellSpacing
 
-                    Item {
-                      width: root.gutterWidth
-                      height: root.cellHeight
-                    }
-
-                    Repeater {
-                      model: modelData.days
-
-                      Rectangle {
-                        id: dayCell
-                        required property var modelData
-                        readonly property var mark: root.taskMarks[modelData.key]
-                        // "holiday" (filled dot, bold accent number), "ring" or "".
-                        readonly property string holiday: root.holidayMarks[modelData.key] || ""
-                        // Today is filled with the accent, its number and
-                        // dots in the background color so they read on it.
-                        readonly property bool lit: modelData.today && modelData.inMonth
-                        // Up to three dots: open tasks first (filled), then
-                        // the done ones a list filter brings (hollow).
-                        readonly property var dots: mark
-                          ? mark.lists.map(function(l) { return { list: l, done: false } })
-                              .concat(mark.doneLists.map(function(l) { return { list: l, done: true } })).slice(0, 3)
-                          : []
-
-                        width: root.cellWidth
+                      Text {
+                        textFormat: Text.PlainText
+                        width: root.weekColumnWidth
                         height: root.cellHeight
-                        radius: Style.cornerRadius
-                        // The selected day is outlined, not filled, so it
-                        // stays apart from today, the one filled day.
-                        color: dayMouse.containsMouse && !lit ? Style.hoverFillFor(root.contentForeground, Commons.Color.accent) : "transparent"
-                        border.width: modelData.key === root.selectedKey ? Style.spacing.hairline : 0
-                        border.color: Style.normalBorderFor(root.contentForeground, Commons.Color.accent)
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                        text: Lang.formatNumber(modelData.week)
+                        color: Qt.darker(root.contentForeground, 1.9)
+                        font.family: root.contentFontFamily
+                        font.pixelSize: Style.font.caption
+                      }
 
-                        // Inset, so the selection outline shows around it.
+                      Item {
+                        width: root.gutterWidth
+                        height: root.cellHeight
+                      }
+
+                      Repeater {
+                        model: 7
+
                         Rectangle {
-                          objectName: "todayFill"
-                          visible: dayCell.lit
-                          anchors.fill: parent
-                          anchors.margins: Style.space(3)
+                          id: dayCell
+                          required property int index
+                          readonly property var modelData: weekRow.modelData.days[index]
+                          readonly property var mark: root.taskMarks[modelData.key]
+                          // "holiday" (filled dot, bold accent number), "ring" or "".
+                          readonly property string holiday: root.holidayMarks[modelData.key] || ""
+                          // Today is filled with the accent, its number and
+                          // dots in the background color so they read on it.
+                          readonly property bool lit: modelData.today && modelData.inMonth
+                          // Up to three dots: open tasks first (filled), then
+                          // the done ones a list filter brings (hollow).
+                          readonly property var dots: mark
+                            ? mark.lists.map(function(l) { return { list: l, done: false } })
+                                .concat(mark.doneLists.map(function(l) { return { list: l, done: true } })).slice(0, 3)
+                            : []
+
+                          width: root.cellWidth
+                          height: root.cellHeight
                           radius: Style.cornerRadius
-                          color: dayMouse.containsMouse ? Qt.lighter(Commons.Color.accent, 1.15) : Commons.Color.accent
-                        }
+                          // The selected day is outlined, not filled, so it
+                          // stays apart from today, the one filled day.
+                          color: dayMouse.containsMouse && !lit ? Style.hoverFillFor(root.contentForeground, Commons.Color.accent) : "transparent"
+                          border.width: modelData.key === root.selectedKey ? Style.spacing.hairline : 0
+                          border.color: Style.normalBorderFor(root.contentForeground, Commons.Color.accent)
 
-                        MouseArea {
-                          id: dayMouse
-                          anchors.fill: parent
-                          hoverEnabled: true
-                          cursorShape: Qt.PointingHandCursor
-                          onClicked: root.selectDay(dayCell.modelData)
-                        }
+                          // Inset, so the selection outline shows around it.
+                          Rectangle {
+                            objectName: "todayFill"
+                            visible: opacity > 0
+                            opacity: dayCell.lit ? 1 : 0
+                            Behavior on opacity { enabled: root.rolling; NumberAnimation { duration: Style.duration(200) } }
+                            anchors.fill: parent
+                            anchors.margins: Style.space(3)
+                            radius: Style.cornerRadius
+                            color: dayMouse.containsMouse ? Qt.lighter(Commons.Color.accent, 1.15) : Commons.Color.accent
+                          }
 
-                        Row {
-                          // Days of the months around show theirs too, faded
-                          // like their number, so what comes next is seen early.
-                          visible: dayCell.dots.length > 0
-                          opacity: dayCell.modelData.inMonth ? 1 : 0.45
-                          anchors.horizontalCenter: parent.horizontalCenter
-                          anchors.bottom: parent.bottom
-                          anchors.bottomMargin: Style.space(4)
-                          spacing: Style.space(3)
+                          MouseArea {
+                            id: dayMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.selectDay(dayCell.modelData)
+                          }
 
-                          Repeater {
-                            model: dayCell.dots
+                          Row {
+                            // Days of the months around show theirs too, faded
+                            // like their number, so what comes next is seen early.
+                            visible: dayCell.dots.length > 0
+                            opacity: dayCell.modelData.inMonth ? 1 : 0.45
+                            Behavior on opacity { enabled: root.rolling; NumberAnimation { duration: Style.duration(200) } }
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            anchors.bottom: parent.bottom
+                            anchors.bottomMargin: Style.space(4)
+                            spacing: Style.space(3)
 
-                            // A dot per task in its list's color; a past day's
-                            // open ones stay urgent.
-                            Rectangle {
-                              required property var modelData
-                              readonly property color tint: dayCell.lit ? Commons.Color.background
-                                : !modelData.done && dayCell.mark.overdue ? Commons.Color.urgent : root.listColorFor(modelData.list)
-                              objectName: modelData.done ? "doneDot" : "openDot"
-                              // A ring needs more room than a dot to read.
-                              anchors.verticalCenter: parent.verticalCenter
-                              width: Style.space(modelData.done ? 6 : 3)
-                              height: width
-                              radius: width / 2
-                              color: modelData.done ? "transparent" : tint
-                              border.width: modelData.done ? Style.spacing.hairline : 0
-                              border.color: tint
+                            Repeater {
+                              model: dayCell.dots
+
+                              // A dot per task in its list's color; a past day's
+                              // open ones stay urgent.
+                              Rectangle {
+                                required property var modelData
+                                readonly property color tint: dayCell.lit ? Commons.Color.background
+                                  : !modelData.done && dayCell.mark.overdue ? Commons.Color.urgent : root.listColorFor(modelData.list)
+                                objectName: modelData.done ? "doneDot" : "openDot"
+                                // A ring needs more room than a dot to read.
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: Style.space(modelData.done ? 6 : 3)
+                                height: width
+                                radius: width / 2
+                                color: modelData.done ? "transparent" : tint
+                                border.width: modelData.done ? Style.spacing.hairline : 0
+                                border.color: tint
+                              }
                             }
                           }
-                        }
 
-                        // A holiday's filled dot or a ring, in the corner.
-                        Rectangle {
-                          objectName: dayCell.holiday === "holiday" ? "holidayDot" : "holidayRing"
-                          visible: dayCell.holiday !== ""
-                          opacity: dayCell.modelData.inMonth ? 1 : 0.45
-                          anchors.top: parent.top
-                          anchors.right: parent.right
-                          anchors.margins: Style.space(5)
-                          width: Style.space(5)
-                          height: width
-                          radius: width / 2
-                          readonly property color tint: dayCell.lit ? Commons.Color.background : Commons.Color.accent
-                          color: dayCell.holiday === "holiday" ? tint : "transparent"
-                          border.width: dayCell.holiday === "holiday" ? 0 : Style.spacing.hairline
-                          border.color: tint
-                        }
+                          // A holiday's filled dot or a ring, in the corner.
+                          Rectangle {
+                            objectName: dayCell.holiday === "holiday" ? "holidayDot" : "holidayRing"
+                            visible: dayCell.holiday !== ""
+                            opacity: dayCell.modelData.inMonth ? 1 : 0.45
+                            Behavior on opacity { enabled: root.rolling; NumberAnimation { duration: Style.duration(200) } }
+                            anchors.top: parent.top
+                            anchors.right: parent.right
+                            anchors.margins: Style.space(5)
+                            width: Style.space(5)
+                            height: width
+                            radius: width / 2
+                            readonly property color tint: dayCell.lit ? Commons.Color.background : Commons.Color.accent
+                            color: dayCell.holiday === "holiday" ? tint : "transparent"
+                            border.width: dayCell.holiday === "holiday" ? 0 : Style.spacing.hairline
+                            border.color: tint
+                          }
 
-                        Text {
-                          textFormat: Text.PlainText
-                          anchors.centerIn: parent
-                          anchors.verticalCenterOffset: dayCell.dots.length > 0 ? -Style.space(3) : 0
-                          text: Lang.formatNumber(modelData.day)
-                          color: dayCell.lit ? Commons.Color.background
-                            : dayCell.holiday === "holiday" && modelData.inMonth ? Commons.Color.accent
-                            : modelData.inMonth
-                            ? (modelData.weekend ? Qt.darker(root.contentForeground, 1.45) : root.contentForeground)
-                            : Qt.darker(root.contentForeground, 2.2)
-                          font.family: root.contentFontFamily
-                          font.pixelSize: Style.font.body
-                          font.bold: modelData.today || dayCell.holiday === "holiday"
+                          Text {
+                            textFormat: Text.PlainText
+                            anchors.centerIn: parent
+                            anchors.verticalCenterOffset: dayCell.dots.length > 0 ? -Style.space(3) : 0
+                            text: Lang.formatNumber(modelData.day)
+                            color: dayCell.lit ? Commons.Color.background
+                              : dayCell.holiday === "holiday" && modelData.inMonth ? Commons.Color.accent
+                              : modelData.inMonth
+                              ? (modelData.weekend ? Qt.darker(root.contentForeground, 1.45) : root.contentForeground)
+                              : Qt.darker(root.contentForeground, 2.2)
+                            Behavior on color { enabled: root.rolling; ColorAnimation { duration: Style.duration(200) } }
+                            font.family: root.contentFontFamily
+                            font.pixelSize: Style.font.body
+                            font.bold: modelData.today || dayCell.holiday === "holiday"
+                          }
                         }
                       }
                     }
@@ -1150,15 +1228,13 @@ Panel {
                 width: gridColumn.width
                 height: monthLabel.implicitHeight + Style.space(10)
 
-                Text {
+                RollingText {
                   id: monthLabel
-                  textFormat: Text.PlainText
                   anchors.horizontalCenter: parent.horizontalCenter
                   anchors.verticalCenter: parent.verticalCenter
-                  // Fixed width so the chevrons hold still between a
-                  // "MAY 2026" and a "SEPTEMBER 2026".
-                  width: Style.space(130)
-                  horizontalAlignment: Text.AlignHCenter
+                  whole: true
+                  rolls: root.rolling
+                  direction: root.rollDirection
                   text: root.monthYearLabel.toUpperCase()
                   color: Qt.darker(root.contentForeground, 1.4)
                   font.family: root.contentFontFamily
@@ -1226,6 +1302,7 @@ Panel {
             fontFamily: root.contentFontFamily
             revision: root.taskRevision
             onEdited: root.taskRevision++
+            onDayCleared: dayDone.restart()
             onLeaveRequested: keyCatcher.forceActiveFocus()
             dialogHost: keyCatcher
             dialogScrim: root.dialogScrim

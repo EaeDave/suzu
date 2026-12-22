@@ -1,14 +1,18 @@
 import QtQuick
 import Quickshell
+import qs.Commons
 import "tasks"
 import "tasks/TaskStore.js" as TaskStore
 import "tasks/Icons.js" as Icons
 import "lists/ListStore.js" as ListStore
 
 // Drives the real TaskColumn in an offscreen window. Steps run on timers so
-// positioners have laid out a frame before each check.
+// positioners have laid out a frame before each check. Omarchy's animations are
+// off, so every change shows at once; motion-test.sh covers them on.
 ShellRoot {
   id: root
+
+  Component.onCompleted: Style.reduceMotion = true
 
   property int revision: 0
   readonly property var db: TaskStore.open("suzu-column-test")

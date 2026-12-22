@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import qs.Commons
 import qs.Commons as Commons
 import "../i18n"
@@ -56,6 +57,8 @@ Item {
   }
 
   signal edited()
+  // A check here did the last of today's tasks, in any list.
+  signal dayCleared()
   signal leaveRequested()
   // "New list" in the list menu: the rail takes the name.
   signal newListRequested()
@@ -90,6 +93,17 @@ Item {
     id: sfx
     onPlayed: name => root.soundPlayed(name)
   }
+  // Checked a moment ago and still in the list, by task id, as the id that
+  // unchecks it: the row shows done, a click takes it back, and the list closes
+  // up a little after the last check, so no row moves while several are being
+  // checked. What it shows is saved at the click.
+  property var closing: ({})
+  // Whether one of them is part of today, and how much of them is left to see.
+  property bool closingToday: false
+  property real closingOpacity: 1
+  // The list is closing up after a check: rows slide and counts roll. Any other
+  // reload (another day, another filter) just shows.
+  property bool settling: false
   // The task the right click menu is about; null while it is closed.
   property var menuTask: null
   // Where the menu was asked for; its x/y bindings clamp it with the height
@@ -165,20 +179,73 @@ Item {
   // rest check and uncheck at once.
   function toggle(task) {
     root.commitEdit()
-    if (!task.done && task.day < root.todayKey) {
-      root.lateTask = task
-      return
-    }
-    TaskStore.setDone(root.db, task.id, !task.done)
-    if (!task.done) sfx.play("complete")
-    root.edited()
+    if (root.closing[task.id] !== undefined) root.takeBack(task)
+    else if (task.done) {
+      TaskStore.setDone(root.db, task.id, false)
+      root.edited()
+    } else if (task.day < root.todayKey) root.lateTask = task
+    else root.close(task, false)
   }
 
   function finishLate(onDue) {
-    TaskStore.setDone(root.db, root.lateTask.id, true, undefined, onDue)
-    sfx.play("complete")
+    root.close(root.lateTask, onDue)
     root.lateTask = null
+  }
+
+  function close(task, onDue) {
+    var closed = TaskStore.setDone(root.db, task.id, true, undefined, onDue)
+    sfx.play("complete")
+    root.closeMenus()
+    if (task.day <= root.todayKey) root.closingToday = true
+    var next = Object.assign({}, root.closing)
+    next[task.id] = closed
+    root.closing = next
+    root.closingOpacity = 1
+    if (Style.duration(1) === 0) root.settle()
+    else leave.restart()
+  }
+
+  function takeBack(task) {
+    TaskStore.setDone(root.db, root.closing[task.id], false)
+    var next = Object.assign({}, root.closing)
+    delete next[task.id]
+    root.closing = next
+    leave.restart()
+  }
+
+  // Reloads the list without what was checked. The menus stay: one opened since
+  // the check is not about it.
+  function settle() {
+    root.settling = true
+    settled.restart()
+    root.ownChange = true
     root.edited()
+  }
+
+  // Any reload ends it: what was checked is out of the list by then.
+  function finishClosing() {
+    var today = root.closingToday
+    leave.stop()
+    root.closing = ({})
+    root.closingToday = false
+    if (!today) return
+    var progress = TaskStore.todayProgress(root.db, root.todayKey)
+    if (progress.total > 0 && progress.done === progress.total) root.dayCleared()
+  }
+
+  SequentialAnimation {
+    id: leave
+    PropertyAction { target: root; property: "closingOpacity"; value: 1 }
+    PauseAnimation { duration: Style.duration(330) }
+    NumberAnimation { target: root; property: "closingOpacity"; to: 0; duration: Style.duration(90) }
+    ScriptAction { script: root.settle() }
+  }
+
+  // Past the slide, which the list only starts when it lays itself out.
+  Timer {
+    id: settled
+    interval: Style.duration(220) + 80
+    onTriggered: root.settling = false
   }
 
   function isEditing(task) {
@@ -487,8 +554,11 @@ Item {
     timeMenu.visible = false
   }
 
-  // The repeat being set up belongs to the day it was picked on.
+  // The repeat being set up belongs to the day it was picked on. Checks still
+  // closing are done with now: the same repeating task may be open on this day.
   onDayChanged: {
+    root.settling = false
+    if (Object.keys(root.closing).length > 0) root.edited()
     closeMenus()
     stopEdit()
     root.deleteTask = null
@@ -500,6 +570,7 @@ Item {
   // edit left open goes away too; a stale confirmation would keep the
   // keyboard blocked. An edit's own save keeps all of them.
   onRevisionChanged: {
+    root.finishClosing()
     if (root.ownChange) {
       root.ownChange = false
       return
@@ -524,11 +595,26 @@ Item {
     readonly property var task: modelData
     property bool overdue: false
     readonly property bool editingThis: root.isEditing(task)
+    readonly property bool closing: root.closing[task.id] !== undefined
+    readonly property bool closed: task.done || closing
+    readonly property color doneColor: Qt.darker(root.foreground, 2)
+    // How much of the check is drawn and how far the pen is through the title.
+    property real checked: closed ? 1 : 0
+    property real struck: closed ? 1 : 0
+    Behavior on checked { NumberAnimation { duration: Style.duration(row.closed ? 160 : 120); easing.type: Easing.InOutQuad } }
+    Behavior on struck {
+      SequentialAnimation {
+        PauseAnimation { duration: Style.duration(row.closed ? 50 : 0) }
+        NumberAnimation { duration: Style.duration(row.closed ? 210 : 140); easing.type: Easing.InOutQuad }
+      }
+    }
+    onClosingChanged: if (closing && Style.duration(1) > 0) echo.restart()
     onEditingThisChanged: if (editingThis) root.editRow = row
     Component.onCompleted: if (editingThis) root.editRow = row
 
     width: parent ? parent.width : 0
     height: Style.space(30)
+    opacity: closing ? root.closingOpacity : 1
 
     Rectangle {
       anchors.fill: parent
@@ -555,33 +641,61 @@ Item {
       anchors.fill: parent
       hoverEnabled: true
       acceptedButtons: Qt.LeftButton | Qt.RightButton
-      cursorShape: row.task.done ? Qt.ArrowCursor : Qt.PointingHandCursor
+      cursorShape: row.closed ? Qt.ArrowCursor : Qt.PointingHandCursor
       onClicked: function(mouse) {
+        if (row.closing) return
         if (mouse.button === Qt.RightButton) root.openMenu(row.task, row, mouse.x, mouse.y)
         else root.startEdit(row.task)
       }
     }
 
+    // The box's own outline, going out from it once.
+    Rectangle {
+      id: echoed
+      property real gone: 1
+      readonly property real grown: Style.space(5) * (1 - Math.pow(1 - gone, 2.6))
+      visible: gone < 1
+      anchors.fill: box
+      anchors.margins: -grown
+      radius: box.radius + grown / 2
+      color: "transparent"
+      opacity: 0.75 * Math.pow(1 - gone, 1.5)
+      border.width: Style.spacing.hairline
+      border.color: box.tint
+
+      NumberAnimation { id: echo; target: echoed; property: "gone"; from: 0; to: 1; duration: Style.duration(480) }
+    }
+
     Rectangle {
       id: box
+      // Its list's color; gray in no list.
+      readonly property color tint: row.task.listId !== null ? root.listColor(row.task.listId) : Qt.darker(root.foreground, 1.6)
       anchors.left: parent.left
       anchors.verticalCenter: parent.verticalCenter
       width: Style.space(15)
       height: width
       radius: Style.space(3)
       // Done is a lighter box with ✓; Won't Do a darker one with ✕.
-      color: row.task.done ? Qt.rgba(root.foreground.r, root.foreground.g, root.foreground.b, row.task.wontDo ? 0.12 : 0.25) : "transparent"
-      border.width: row.task.done ? 0 : Style.spaceReal(1.4)
-      // Its list's color; gray in no list.
-      border.color: row.task.listId !== null ? root.listColor(row.task.listId) : Qt.darker(root.foreground, 1.6)
+      color: Qt.alpha(root.foreground, (row.task.wontDo ? 0.12 : 0.25) * row.checked)
+      border.width: row.checked < 1 ? Style.spaceReal(1.4) : 0
+      border.color: Qt.alpha(tint, tint.a * (1 - row.checked))
 
-      Text {
-        visible: row.task.done
-        anchors.centerIn: parent
-        text: row.task.wontDo ? "\u{F0156}" : "\u{F012C}"
-        color: row.task.wontDo ? root.dimmed : root.foreground
-        font.family: root.fontFamily
-        font.pixelSize: Style.font.caption
+      // Shown from the left on: a check only ever goes right, so it draws itself.
+      Item {
+        visible: row.checked > 0
+        width: parent.width * row.checked
+        height: parent.height
+        clip: row.checked < 1
+
+        Text {
+          // On a whole pixel, as a centered anchor would be, or it blurs.
+          x: Math.round((box.width - width) / 2)
+          anchors.verticalCenter: parent.verticalCenter
+          text: row.task.wontDo ? "\u{F0156}" : "\u{F012C}"
+          color: row.task.wontDo ? root.dimmed : root.foreground
+          font.family: root.fontFamily
+          font.pixelSize: Style.font.caption
+        }
       }
 
       MouseArea {
@@ -602,8 +716,8 @@ Item {
       anchors.leftMargin: Style.space(12)
       anchors.verticalCenter: parent.verticalCenter
       text: Icons.glyph(row.task.icon)
-      color: title.color
-      opacity: title.opacity
+      color: Util.mix(root.foreground, row.doneColor, row.struck)
+      opacity: row.task.wontDo ? 0.6 : 1
       font.family: root.fontFamily
       font.pixelSize: Style.font.iconLarge
     }
@@ -622,11 +736,58 @@ Item {
       textFormat: Text.PlainText
       text: row.task.title
       elide: Text.ElideRight
-      color: row.task.done ? Qt.darker(root.foreground, 2) : root.foreground
-      opacity: row.task.wontDo ? 0.6 : 1
-      font.strikeout: row.task.done && !row.task.wontDo
+      color: row.closed ? row.doneColor : root.foreground
+      opacity: pen.active ? 0 : row.task.wontDo ? 0.6 : 1
+      font.strikeout: row.closed && !row.task.wontDo
       font.family: root.fontFamily
       font.pixelSize: Style.font.body
+    }
+
+    // In the title's place while the pen goes through it: what it passed is
+    // struck and dim, what is ahead still bright.
+    Loader {
+      id: pen
+      active: row.struck > 0 && row.struck < 1
+      anchors.fill: title
+
+      sourceComponent: Item {
+        id: line
+        readonly property real at: width * row.struck
+
+        Item {
+          width: line.at
+          height: parent.height
+          clip: true
+
+          Text {
+            width: title.width
+            textFormat: Text.PlainText
+            text: title.text
+            elide: title.elide
+            color: row.doneColor
+            font.strikeout: true
+            font.family: root.fontFamily
+            font.pixelSize: Style.font.body
+          }
+        }
+        Item {
+          x: line.at
+          width: parent.width - x
+          height: parent.height
+          clip: true
+
+          Text {
+            x: -parent.x
+            width: title.width
+            textFormat: Text.PlainText
+            text: title.text
+            elide: title.elide
+            color: root.foreground
+            font.family: root.fontFamily
+            font.pixelSize: Style.font.body
+          }
+        }
+      }
     }
 
     Text {
@@ -638,7 +799,7 @@ Item {
       anchors.verticalCenter: parent.verticalCenter
       text: "\u{F04CE}"
       color: Commons.Color.accent
-      opacity: row.task.done ? 0.4 : 1
+      opacity: 1 - 0.6 * row.struck
       font.family: root.fontFamily
       font.pixelSize: Style.font.bodySmall
     }
@@ -734,11 +895,11 @@ Item {
         font.bold: true
       }
 
-      Text {
+      RollingText {
         visible: root.dayTotal > 0
+        rolls: root.settling
         anchors.right: parent.right
         anchors.baseline: dayTitle.baseline
-        textFormat: Text.PlainText
         text: Lang.formatNumber(root.dayDone) + "/" + Lang.formatNumber(root.dayTotal)
         color: root.dimmed
         font.family: root.fontFamily
@@ -1018,6 +1179,12 @@ Item {
         id: listColumn
         width: listScroll.width - listScroll.bleed * 2
         spacing: Style.space(2)
+        // The rows are kept by task id (ScriptModel), so the ones that stay
+        // slide to their new place.
+        move: Transition {
+          enabled: root.settling
+          NumberAnimation { properties: "y"; duration: Style.duration(220); easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut }
+        }
 
         Loader {
           id: listHeaderLoader
@@ -1034,7 +1201,7 @@ Item {
         }
 
         Repeater {
-          model: root.tasks.overdue
+          model: ScriptModel { values: root.tasks.overdue; objectProp: "id" }
           TaskRow { overdue: true }
         }
 
@@ -1047,11 +1214,12 @@ Item {
         }
 
         Repeater {
-          model: root.tasks.open
+          model: ScriptModel { values: root.tasks.open; objectProp: "id" }
           TaskRow {}
         }
 
         Item {
+          objectName: "completedHeader"
           visible: root.completedRows.length > 0
           width: parent.width
           height: Style.space(36)
@@ -1085,11 +1253,11 @@ Item {
             }
           }
 
-          Text {
+          RollingText {
+            rolls: root.settling
             anchors.right: parent.right
             anchors.bottom: parent.bottom
             anchors.bottomMargin: Style.space(4)
-            textFormat: Text.PlainText
             text: Lang.formatNumber(root.completedRows.length)
             color: root.dimmed
             font.family: root.fontFamily
@@ -1104,7 +1272,7 @@ Item {
         }
 
         Repeater {
-          model: root.showCompleted ? root.completedRows : []
+          model: ScriptModel { values: root.showCompleted ? root.completedRows : []; objectProp: "id" }
           TaskRow {}
         }
       }
