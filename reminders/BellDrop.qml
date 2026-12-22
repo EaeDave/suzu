@@ -29,7 +29,8 @@ PanelWindow {
 
   anchors { top: true; left: true }
   margins { top: root.barSize; left: Math.round(root.middle - root.implicitWidth / 2) }
-  implicitWidth: Style.space(400)
+  // Its tag at its widest (BellTag).
+  implicitWidth: Style.space(580)
   implicitHeight: Style.space(440)
   exclusionMode: ExclusionMode.Ignore
   color: "transparent"
@@ -42,5 +43,7 @@ PanelWindow {
     id: hanging
     anchors.fill: parent
     ready: root.drawn
+    leftEdge: -root.margins.left
+    rightEdge: root.screen.width - root.margins.left
   }
 }

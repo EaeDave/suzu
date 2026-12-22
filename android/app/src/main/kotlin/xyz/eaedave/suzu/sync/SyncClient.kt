@@ -270,17 +270,17 @@ class SyncClient(
       } catch (_: IOException) {
         return finish(errorOf(0), changed, now)
       }
-      // A server from before bell_seen refuses the whole request over it: what
-      // the bell was told stays here, and the rest goes.
-      val seen = changes.filter { it.table == "bell_seen" }
-      if (response.status == 400 && seen.isNotEmpty()) {
-        markSent(seen)
-        continue
-      }
-      if (response.status != 200) return finish(errorOf(response.status), changed, now)
+      // A server from before bell_seen refuses the whole request over it, in these words.
+      val refusesBell = response.status == 400 && """.table is \"bell_seen\"""" in response.body
+      if (response.status != 200 && !refusesBell) return finish(errorOf(response.status), changed, now)
       // Connect pointed at another server meanwhile: this answer must not
       // mark anything as held by the new one.
       if (settings().server != settings.server) return SyncResult(SyncResult.OK, changed)
+      // What the bell was told stays here, and the rest goes.
+      if (refusesBell) {
+        markSent(changes.filter { it.table == "bell_seen" })
+        continue
+      }
       val more: Boolean
       val rebuilt: Boolean
       try {

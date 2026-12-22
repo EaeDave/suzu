@@ -221,7 +221,7 @@ BarWidget {
       return { id: habit.id, day: today, title: habit.title, time: habit.time, icon: habit.icon, important: false, habit: true,
         step: goal ? "+" + Lang.formatNumber(habit.step) : "", progress: far(habit.amount), stepped: far(habit.amount + habit.step) }
     })
-    return JSON.stringify(tasks.concat(habits).sort(function(a, b) { return a.day + a.time < b.day + b.time ? -1 : 1 }))
+    return JSON.stringify(tasks.concat(habits).sort(function(a, b) { return (a.day + a.time).localeCompare(b.day + b.time) }))
   }
   readonly property var waiting: JSON.parse(waitingText)
   readonly property var starred: waiting.filter(function(task) { return task.important })

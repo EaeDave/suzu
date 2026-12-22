@@ -26,6 +26,11 @@ var TABLES = {
   bell_seen: ["id", "at", "updated_at", "deleted_at"]
 }
 
+// A server from before bell_seen refuses the whole request over it, in these words.
+function refusesBell(status, text) {
+  return status === 400 && text.indexOf('.table is \\"bell_seen\\"') !== -1
+}
+
 // Rows per request: well under the server's 1000 and its 5 MB.
 var BATCH = 200
 

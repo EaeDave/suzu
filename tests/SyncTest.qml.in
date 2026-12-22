@@ -12,7 +12,7 @@ import "file://@ROOT@/sync"
 // other gets, edits and deletions travel, the most recent change wins on
 // both, and a bad token or a dead server shows as an error. Last, a computer
 // holding the wait gets another's change at once, and stops waiting when sync
-// is off or the server has no wait.
+// is off or the server has no wait. @OLD_URL@ is a server from before the bell.
 ShellRoot {
   id: root
 
@@ -20,12 +20,14 @@ ShellRoot {
   readonly property var dbB: TaskStore.open("suzu-sync-test-b")
   readonly property var dbC: TaskStore.open("suzu-sync-test-c")
   readonly property var dbD: TaskStore.open("suzu-sync-test-d")
+  readonly property var dbE: TaskStore.open("suzu-sync-test-e")
   property var ids: ({})
   property double until: 0
   property int stepIndex: 0
   property int requestsA: 0
   property var lastBody: null
   property int sentA: 0
+  property var sentE: []
 
   function fail(message) {
     console.log("sync-test: FAIL " + message)
@@ -68,6 +70,13 @@ ShellRoot {
   }
   Sync { id: syncB; db: root.dbB; checkEvery: 600000; listen: false; now: function() { return Date.parse("2026-12-17T20:00:00.000Z") } }
   Sync { id: syncC; db: root.dbC; checkEvery: 600000; listen: false; requestTimeout: 3000 }
+  Sync {
+    id: syncE
+    db: root.dbE
+    checkEvery: 600000
+    listen: false
+    onRequested: function(body) { root.sentE = root.sentE.concat([body.changes.map(function(change) { return change.table }).join()]) }
+  }
   // The computer that holds the wait; its pull is far off, so only the wait
   // brings another's change in time.
   Sync { id: syncD; db: root.dbD; checkEvery: 200 }
@@ -201,19 +210,33 @@ ShellRoot {
     "wait",
     function() {
       expect(root.count(root.dbB, "SELECT COUNT(*) AS n FROM bell_seen WHERE id = 'bell' AND at = '2026-12-18T15:00:00.000Z'") === 1, "a bell seen here is seen there")
-      // A server that refuses it (one from before it) still gets the rest.
-      root.dbA.transaction(function(tx) { tx.executeSql("UPDATE bell_seen SET at = x'00', updated_at = '2026-12-18T16:00:00.000Z'") })
-      root.ids.after = TaskStore.create(root.dbA, "Depois do sino", "2026-12-23", false)
-      syncA.syncNow(true)
+      // A server from before it refuses the whole request over it.
+      SyncClient.connect(root.dbE, "@OLD_URL@", "@TOKEN@")
+      TaskStore.see(root.dbE, "2026-12-18T15:00:00.000Z")
+      TaskStore.create(root.dbE, "Junto do sino", "2026-12-23", false)
+      syncE.syncNow(true)
     },
     "wait",
     function() {
-      expect(syncA.status === "ok" && SyncClient.dirtyCount(root.dbA) === 0, "a refused bell does not stop the sync: " + syncA.status + " " + syncA.error + " " + SyncClient.dirtyCount(root.dbA))
-      syncB.syncNow(true)
+      expect(syncE.status === "ok" && SyncClient.dirtyCount(root.dbE) === 0, "a refused bell does not stop the sync: " + syncE.status + " " + syncE.error + " " + SyncClient.dirtyCount(root.dbE))
+      expect(root.sentE.join(" ") === "tasks,bell_seen tasks", "and what was sent with it goes: " + root.sentE.join(" "))
+      // Refused over another row, the bell is still to be told.
+      TaskStore.see(root.dbE, "2026-12-18T16:00:00.000Z")
+      HabitStore.create(root.dbE, { title: "Recusado", icon: "", mode: "goal", goal: 8, unit: "copos", step: 1, days: HabitStore.ALL_DAYS, times: [] }, "2026-12-17", "2026-12-17T10:00:00.000Z")
+      syncE.syncNow(true)
     },
     "wait",
     function() {
-      expect(root.taskOf(root.dbB, root.ids.after) !== null, "and what was sent with it arrives")
+      expect(syncE.status === "error" && syncE.error === "server" && SyncClient.dirtyCount(root.dbE) === 2, "any other refusal is an error, and marks nothing: " + syncE.status + " " + syncE.error + " " + SyncClient.dirtyCount(root.dbE))
+      // Pointed at another server while the old one answers: its refusal is
+      // not the new one's.
+      root.dbE.transaction(function(tx) { tx.executeSql("DELETE FROM habits") })
+      syncE.syncNow(true)
+      SyncClient.connect(root.dbE, "@URL@", "@TOKEN@")
+    },
+    "wait",
+    function() {
+      expect(root.count(root.dbE, "SELECT COUNT(*) AS n FROM sync_state WHERE tbl = 'bell_seen'") === 0, "another server is still to be told of the bell")
     },
     function() {
       expect(root.taskOf(root.dbB, root.ids.task) === null, "a deleted task leaves the other computer")

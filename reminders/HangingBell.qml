@@ -20,6 +20,9 @@ Item {
   property bool large: big
   function fit() { if (!tag.lingering && (big || tasks.length > 0)) large = big }
   property string fontFamily: Style.font.family
+  // Where the screen ends on each side, for the tag of a clock beside its edge.
+  property real leftEdge: 0
+  property real rightEdge: width
   // Set once it is on screen: moving before that, it would show up halfway.
   property bool ready: false
 
@@ -223,7 +226,7 @@ Item {
   BellTag {
     id: tag
     objectName: "bellTag"
-    x: Math.round((root.width - width) / 2)
+    x: Math.round(Math.max(root.leftEdge + Style.space(8), Math.min(root.rightEdge - width - Style.space(8), (root.width - width) / 2)))
     y: Math.round(bell.y + bell.size + Style.space(16))
     tasks: root.tasks
     big: root.large
@@ -242,9 +245,10 @@ Item {
   Item {
     id: reachArea
     readonly property bool on: root.tasks.length > 0 && !root.ringing && !root.leaving
-    width: !on ? 0 : root.telling ? Math.max(tag.width, bell.size) : bell.size
+    readonly property real side: (root.width - bell.size) / 2
+    x: root.telling ? Math.min(tag.x, side) : side
+    width: !on ? 0 : (root.telling ? Math.max(tag.x + tag.width, side + bell.size) : side + bell.size) - x
     height: !on ? 0 : Math.max(0, root.telling ? tag.y + tag.height : bell.y + bell.size)
-    x: (root.width - width) / 2
 
     HoverHandler {
       onHoveredChanged: {

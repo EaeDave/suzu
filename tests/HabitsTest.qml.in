@@ -216,7 +216,7 @@ ShellRoot {
     // What the bar's bell waits with: a habit that warned and got no step since.
     var bellDay = "2026-12-22"
     var bellAt = function(time) { var t = time.split(":").map(Number); return new Date(2026, 11, 22, t[0], t[1]).getTime() }
-    var thirst = HabitStore.create(db, water({ title: "Sede", times: ["09:00", "12:00", "15:00"] }), bellDay)
+    var thirst = HabitStore.create(db, water({ title: "Sede", times: ["09:00", "12:00", "15:00"] }), bellDay, new Date(bellAt("08:00")).toISOString())
     var waits = function(time, seen) {
       return HabitStore.waiting(db, bellDay, seen ? bellAt(seen) : 0, bellAt(time)).filter(function(h) { return h.id === thirst }).map(function(h) { return h.time }).join()
     }
@@ -230,6 +230,14 @@ ShellRoot {
     expect(waits("15:05") === "15:00", "the next reminder waits again: " + waits("15:05"))
     HabitStore.setAmount(db, thirst, bellDay, 999, new Date(bellAt("14:00")).toISOString())
     expect(waits("15:05") === "", "with the goal met nothing waits")
+    HabitStore.remove(db, thirst)
+    thirst = HabitStore.create(db, water({ title: "Outra", times: ["09:00"] }), bellDay, new Date(bellAt("08:00")).toISOString())
+    HabitStore.markNotified(db, thirst, bellDay, ["09:00"])
+    expect(waits("09:30") === "09:00", "one with no step yet waits: " + waits("09:30"))
+    HabitStore.update(db, thirst, water({ title: "Outra", times: ["12:00"] }), bellDay, new Date(bellAt("09:20")).toISOString())
+    expect(waits("09:30") === "", "until its times change: " + waits("09:30"))
+    HabitStore.markNotified(db, thirst, bellDay, ["12:00"])
+    expect(waits("12:30") === "12:00", "and at the new one it waits again: " + waits("12:30"))
     HabitStore.remove(db, thirst)
 
     // The last 7 days and the streak.

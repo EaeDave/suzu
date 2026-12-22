@@ -169,9 +169,12 @@ Rectangle {
 
         // How far the habit is, its step taken: "3/12 copos", then "4/12 copos".
         Text {
+          objectName: "bellProgress"
           visible: text !== ""
           anchors.verticalCenter: parent.verticalCenter
+          width: Math.min(implicitWidth, Style.space(140))
           textFormat: Text.PlainText
+          elide: Text.ElideRight
           text: (row.ticked ? row.modelData.stepped : row.modelData.progress) || ""
           color: Qt.darker(Commons.Color.foreground, 1.6)
           font.family: root.fontFamily

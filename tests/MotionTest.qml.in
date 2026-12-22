@@ -381,6 +381,29 @@ ShellRoot {
     }],
     [900, function() {
       root.expect(hanging.at === hanging.up, "till it goes too: " + hanging.at)
+      // A clock 60 px from the screen's edge: the tag stays inside it. A habit
+      // on it takes a step, however long its unit.
+      root.told = []
+      hanging.leftEdge = -1000
+      hanging.rightEdge = hanging.width / 2 + 60
+      hanging.tasks = [{ id: "h", title: "Beber água", time: "16:00", icon: "", habit: true, step: "+1", progress: "3/8 copos bem cheios de água fresca", stepped: "4/8 copos bem cheios de água fresca" }]
+      hanging.pointed = true
+    }],
+    [900, function() {
+      var tag = root.tag()
+      var reach = hanging.reach
+      root.expect(hanging.telling && tag.x + tag.width < hanging.rightEdge && tag.x + tag.width > hanging.width / 2, "the tag stays on the screen, under its bell: " + tag.x + " " + tag.width)
+      root.expect(reach.x === tag.x && reach.x + reach.width === tag.x + tag.width, "and is where the pointer finds it: " + reach.x + " " + reach.width)
+      var progress = root.find(hanging, "bellProgress")
+      root.expect(progress.truncated && progress.width === Style.space(140) && progress.text.indexOf("3/8") === 0, "a long unit is cut short: " + progress.width)
+      tag.check(hanging.tasks[0])
+      root.expect(root.told.join() === "done h" && root.find(hanging, "bellProgress").text.indexOf("4/8") === 0, "a step shows at the click: " + root.told)
+    }],
+    [1500, function() {
+      root.expect(hanging.at === hanging.up, "then the bell goes: " + hanging.at)
+      hanging.pointed = false
+      hanging.leftEdge = 0
+      hanging.rightEdge = hanging.width
       // With the animations off it is just there, and just gone.
       Style.reduceMotion = true
       root.told = []

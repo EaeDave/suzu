@@ -322,9 +322,9 @@ function remindersForDay(db, day) {
   return out
 }
 
-// The habits that warned on `day` after `since` (ms) and got no step from then
-// on, each once, at its latest time: what the bar's bell waits with, besides the
-// tasks (TaskStore.waiting).
+// The habits that warned on `day` after `since` (ms) and got no step, nor other
+// times, from then on, each once, at its latest time: what the bar's bell waits
+// with, besides the tasks (TaskStore.waiting).
 function waiting(db, day, since, nowMs) {
   var key = checkDay(day)
   var parts = key.split("-").map(Number)
@@ -337,7 +337,7 @@ function waiting(db, day, since, nowMs) {
       var minutes = minutesOf(last)
       var at = new Date(parts[0], parts[1] - 1, parts[2], Math.floor(minutes / 60), minutes % 60).getTime()
       var log = tx.executeSql("SELECT updated_at FROM habit_logs WHERE id = ?", [open[i].id + ":" + key]).rows
-      if (at <= since || at > nowMs || (log.length > 0 && Date.parse(log.item(0).updated_at) >= at)) continue
+      if (at <= since || at > nowMs || at <= Date.parse(open[i].timesSince) || (log.length > 0 && Date.parse(log.item(0).updated_at) >= at)) continue
       open[i].time = last
       out.push(open[i])
     }
