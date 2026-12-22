@@ -85,6 +85,9 @@ var tables = []Table{
 	table("custom_holidays",
 		Column{"day", Text, true}, Column{"name", Text, true}, Column{"yearly", Int, true},
 		Column{"created_at", Text, true}),
+	// Until when the bell that waits was seen: one row, "bell".
+	table("bell_seen",
+		Column{"at", Text, true}),
 }
 
 // Tables returns every synced table, in a fixed order.

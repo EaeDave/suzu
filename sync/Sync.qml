@@ -166,6 +166,13 @@ Item {
       if (xhr.readyState !== XMLHttpRequest.DONE || done) return
       done = true
       watchdog.destroy()
+      // A server from before bell_seen refuses the whole request over it: what
+      // the bell was told stays here, and the rest goes.
+      var seen = changes.filter(function(change) { return change.table === "bell_seen" })
+      if (xhr.status === 400 && seen.length > 0) {
+        SyncClient.markSent(root.db, seen)
+        return root.step(settings, round + 1)
+      }
       if (xhr.status !== 200) return root.finish(SyncClient.errorOf(xhr.status))
       try {
         // Connect pointed at another server meanwhile: this answer is the old

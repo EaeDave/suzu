@@ -322,6 +322,29 @@ function remindersForDay(db, day) {
   return out
 }
 
+// The habits that warned on `day` after `since` (ms) and got no step from then
+// on, each once, at its latest time: what the bar's bell waits with, besides the
+// tasks (TaskStore.waiting).
+function waiting(db, day, since, nowMs) {
+  var key = checkDay(day)
+  var parts = key.split("-").map(Number)
+  var open = forDay(db, key).filter(function(h) { return !h.done })
+  var out = []
+  db.readTransaction(function(tx) {
+    for (var i = 0; i < open.length; i++) {
+      var last = tx.executeSql("SELECT MAX(time) AS time FROM habit_notified WHERE habit_id = ? AND day = ? AND time <> ''", [open[i].id, key]).rows.item(0).time
+      if (!last) continue
+      var minutes = minutesOf(last)
+      var at = new Date(parts[0], parts[1] - 1, parts[2], Math.floor(minutes / 60), minutes % 60).getTime()
+      var log = tx.executeSql("SELECT updated_at FROM habit_logs WHERE id = ?", [open[i].id + ":" + key]).rows
+      if (at <= since || at > nowMs || (log.length > 0 && Date.parse(log.item(0).updated_at) >= at)) continue
+      open[i].time = last
+      out.push(open[i])
+    }
+  })
+  return out
+}
+
 // Marks `times` of `day` as handled, so no check sends them again.
 function markNotified(db, id, day, times) {
   var key = checkId(id)

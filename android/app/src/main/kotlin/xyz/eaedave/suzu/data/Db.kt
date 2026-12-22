@@ -21,10 +21,11 @@ import java.time.format.DateTimeFormatter
   entities = [
     TaskEntity::class, ListEntity::class, HabitEntity::class, HabitLogEntity::class, HabitTimeEntity::class,
     HabitNotifiedEntity::class, PrefEntity::class, SyncStateEntity::class, CustomHolidayEntity::class,
+    BellSeenEntity::class,
   ],
-  version = 2,
-  // 2: custom_holidays (the user's own holidays).
-  autoMigrations = [AutoMigration(from = 1, to = 2)],
+  version = 3,
+  // 2: custom_holidays (the user's own holidays). 3: bell_seen (what the bell was seen for).
+  autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
 )
 abstract class SuzuDatabase : RoomDatabase()
 

@@ -213,6 +213,25 @@ ShellRoot {
     HabitStore.update(db, cycled, water({ title: "Ciclo", times: ["07:00"] }), today, "2026-12-15T13:00:00.000Z")
     expect(count(db, "SELECT COUNT(*) AS n FROM habit_times WHERE habit_id = ? AND deleted_at IS NULL", [cycled]) === 0, "editing a deleted habit brings back no reminder time")
 
+    // What the bar's bell waits with: a habit that warned and got no step since.
+    var bellDay = "2026-12-22"
+    var bellAt = function(time) { var t = time.split(":").map(Number); return new Date(2026, 11, 22, t[0], t[1]).getTime() }
+    var thirst = HabitStore.create(db, water({ title: "Sede", times: ["09:00", "12:00", "15:00"] }), bellDay)
+    var waits = function(time, seen) {
+      return HabitStore.waiting(db, bellDay, seen ? bellAt(seen) : 0, bellAt(time)).filter(function(h) { return h.id === thirst }).map(function(h) { return h.time }).join()
+    }
+    expect(waits("09:30") === "", "one that did not warn does not wait: " + waits("09:30"))
+    HabitStore.markNotified(db, thirst, bellDay, ["09:00", "12:00"])
+    expect(waits("12:30") === "12:00", "it waits once, at its latest reminder: " + waits("12:30"))
+    expect(waits("12:30", "11:00") === "12:00" && waits("12:30", "12:10") === "", "until it is seen after that")
+    HabitStore.setAmount(db, thirst, bellDay, 1, new Date(bellAt("12:20")).toISOString())
+    expect(waits("12:30") === "", "or gets a step: " + waits("12:30"))
+    HabitStore.markNotified(db, thirst, bellDay, ["15:00"])
+    expect(waits("15:05") === "15:00", "the next reminder waits again: " + waits("15:05"))
+    HabitStore.setAmount(db, thirst, bellDay, 999, new Date(bellAt("14:00")).toISOString())
+    expect(waits("15:05") === "", "with the goal met nothing waits")
+    HabitStore.remove(db, thirst)
+
     // The last 7 days and the streak.
     var streakId = HabitStore.create(db, { title: "Sequência", mode: "goal", goal: 2, unit: "", step: 1, days: [1, 2, 3, 4, 5, 6] }, "2026-12-08")
     HabitStore.setAmount(db, streakId, "2026-12-09", 2)

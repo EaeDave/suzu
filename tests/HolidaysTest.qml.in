@@ -83,7 +83,7 @@ ShellRoot {
 
     // The store: v12 on a fresh database, add/list/remove.
     var db = TaskStore.open("suzu-holidays-test")
-    expect(Number(db.version) === TaskStore.MIGRATIONS.length && TaskStore.MIGRATIONS.length === 12, "a fresh database reaches v12: " + db.version)
+    expect(Number(db.version) === TaskStore.MIGRATIONS.length && TaskStore.MIGRATIONS.length === 13, "a fresh database reaches v13: " + db.version)
     expectThrows(function() { HolidayStore.add(db, "2026-02-30", "x", false) }, "expected a date", "a day that does not exist")
     expectThrows(function() { HolidayStore.add(db, "2026-08-15", "  ", false) }, "empty", "a blank name")
     expectThrows(function() { HolidayStore.add(db, "2026-08-15", new Array(62).join("a"), false) }, "at most 60", "a long name")

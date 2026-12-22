@@ -260,6 +260,38 @@ ShellRoot {
     expect(TaskStore.find(db, daily).day === "2020-02-12" && progress("2020-02-12") === "0/1", "unchecking the copy brings it back: " + progress("2020-02-12"))
     expect(TaskStore.setDone(db, second = TaskStore.create(db, "Avulsa", "2020-02-12", false), true) === second, "a one-off task keeps its own id")
 
+    // What the bell waits with: what rang here at its own time and nobody saw.
+    var moment = function(day, time) { var d = day.split("-").map(Number), t = time.split(":").map(Number); return new Date(d[0], d[1] - 1, d[2], t[0], t[1]) }
+    var bellTask = function(title, time, reminders, star, notified, made) {
+      var id = TaskStore.create(db, title, "2020-03-10", star, "", time, reminders, null, "", moment(made ? "2020-03-10" : "2020-03-09", made || "08:00").toISOString())
+      if (notified) TaskStore.markNotified(db, id, moment("2020-03-10", notified).toISOString())
+      return id
+    }
+    var waits = function(day, time) { return titles(TaskStore.waiting(db, moment(day, time).getTime())) }
+    bellTask("Três da tarde", "15:00", [0, 10], false, "15:00")
+    var four = bellTask("Quatro", "16:00", [0], true, "16:00")
+    bellTask("Só avisa antes", "15:30", [30], false, "15:00")
+    bellTask("Só avisa antes e avisou tarde", "15:35", [30], false, "15:36")
+    bellTask("Dormia na hora", "15:45", [0, 10], false, "15:35")
+    bellTask("Ainda não avisou", "15:40", [0], false, "")
+    bellTask("Criada depois da hora", "15:20", [0], false, "15:45", "15:45")
+    expect(waits("2020-03-10", "14:59") === "", "nothing waits before its time: " + waits("2020-03-10", "14:59"))
+    expect(waits("2020-03-10", "15:00") === "Três da tarde", "it waits from its time on: " + waits("2020-03-10", "15:00"))
+    expect(waits("2020-03-10", "16:05") === "Três da tarde|Quatro", "oldest first; one that only warns ahead, did not ring at its time yet or was made after it does not wait: " + waits("2020-03-10", "16:05"))
+    expect(TaskStore.waiting(db, moment("2020-03-10", "16:05").getTime())[1].important === true, "and says which is starred")
+    TaskStore.update(db, bellTask("Mudou para uma hora que passou", "18:00", [0], true, ""), { time: "15:50" }, moment("2020-03-10", "16:02").toISOString())
+    var late = TaskStore.create(db, "Todo dia, feita tarde", "2020-03-09", true, "daily", "10:00", [0], null, "", moment("2020-03-08", "08:00").toISOString())
+    TaskStore.markNotified(db, late, moment("2020-03-09", "10:00").toISOString())
+    TaskStore.setDone(db, late, true, moment("2020-03-10", "16:03").toISOString())
+    expect(TaskStore.find(db, late).day === "2020-03-10" && waits("2020-03-10", "16:05") === "Três da tarde|Quatro", "nor one that got a time already gone, by an edit or a repeat done late: " + waits("2020-03-10", "16:05"))
+    db.transaction(function(tx) { tx.executeSql("INSERT INTO tasks (id, title, day, time, important, wont_do, reminders, notified_at, created_at, updated_at) VALUES ('torta', 'Hora torta', '2020-03-10', '15h', 0, 0, '0', '2020-03-10T23:00:00.000Z', '2020-03-09T00:00:00.000Z', '2020-03-09T00:00:00.000Z')") })
+    expect(waits("2020-03-10", "16:05") === "Três da tarde|Quatro", "one with a malformed synced time is left out: " + waits("2020-03-10", "16:05"))
+    TaskStore.see(db, moment("2020-03-10", "15:30").toISOString())
+    expect(waits("2020-03-10", "16:05") === "Quatro", "what rang until it was seen is seen, what rings later is not: " + waits("2020-03-10", "16:05"))
+    expect(waits("2020-03-11", "15:59") === "Quatro" && waits("2020-03-11", "16:01") === "", "it waits overnight, a day at most: " + waits("2020-03-11", "16:01"))
+    TaskStore.setDone(db, four, true)
+    expect(waits("2020-03-10", "16:05") === "", "a done one waits no more")
+
     var reopened = TaskStore.open("suzu-test")
     expect(TaskStore.listDay(reopened, today, today).open.length === 2, "tasks persist across a reopen")
     expect(TaskStore.listDay(reopened, "2026-12-18", today).open.filter(function(t) { return t.title === "Academia às 18" })[0].reminders.join(",") === "0,5,10", "the reminders persist across a reopen")

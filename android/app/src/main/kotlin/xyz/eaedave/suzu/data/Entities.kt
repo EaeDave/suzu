@@ -103,6 +103,15 @@ data class CustomHolidayEntity(
   val deleted_at: String?,
 )
 
+// Until when the bell that waits was seen: one row, "bell".
+@Entity(tableName = "bell_seen")
+data class BellSeenEntity(
+  @PrimaryKey val id: String,
+  val at: String,
+  val updated_at: String,
+  val deleted_at: String?,
+)
+
 // Local only: small choices as JSON (sync settings, the widget's list filter).
 @Entity(tableName = "prefs")
 data class PrefEntity(

@@ -193,8 +193,15 @@ var SCHEMA_V12 = [
   "CREATE TABLE custom_holidays (id TEXT PRIMARY KEY, day TEXT NOT NULL, name TEXT NOT NULL, yearly INTEGER NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, deleted_at TEXT)"
 ]
 
+// Until when the bell that waits was seen (waiting, see), in one row, "bell".
+// Synced, so a click on one device puts the bell away on the others; apart from
+// the tasks, or seeing one here could undo an edit made elsewhere.
+var SCHEMA_V13 = [
+  "CREATE TABLE bell_seen (id TEXT PRIMARY KEY, at TEXT NOT NULL, updated_at TEXT NOT NULL, deleted_at TEXT)"
+]
+
 // MIGRATIONS[i] takes the database from version i to i + 1.
-var MIGRATIONS = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7, SCHEMA_V8, SCHEMA_V9, SCHEMA_V10, SCHEMA_V11, SCHEMA_V12]
+var MIGRATIONS = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7, SCHEMA_V8, SCHEMA_V9, SCHEMA_V10, SCHEMA_V11, SCHEMA_V12, SCHEMA_V13]
 
 // A list filter: null shows every task, NO_LIST the tasks in no list, a list
 // id that list's tasks.
@@ -298,10 +305,14 @@ function checkRepeat(repeat) {
   return String(repeat)
 }
 
-function dueStamp(row) {
+function dueAt(row) {
   var day = row.day.split("-").map(Number)
   var time = row.time ? row.time.split(":").map(Number) : [12, 0]
-  return new Date(day[0], day[1] - 1, day[2], time[0], time[1]).toISOString()
+  return new Date(day[0], day[1] - 1, day[2], time[0], time[1])
+}
+
+function dueStamp(row) {
+  return dueAt(row).toISOString()
 }
 
 // The day `n` days after `key` (both "YYYY-MM-DD").
@@ -565,10 +576,10 @@ function update(db, id, fields, now) {
 function pendingReminders(db) {
   var out = []
   db.readTransaction(function(tx) {
-    var result = tx.executeSql("SELECT id, title, day, time, reminders, icon, notified_at, created_at FROM tasks WHERE done_at IS NULL AND deleted_at IS NULL AND time IS NOT NULL AND reminders IS NOT NULL")
+    var result = tx.executeSql("SELECT id, title, day, time, important, reminders, icon, notified_at, created_at FROM tasks WHERE done_at IS NULL AND deleted_at IS NULL AND time IS NOT NULL AND reminders IS NOT NULL")
     for (var i = 0; i < result.rows.length; i++) {
       var row = result.rows.item(i)
-      out.push({ id: row.id, title: row.title, day: row.day, time: row.time, reminders: remindersOf(row.reminders), icon: Icons.has(row.icon) ? row.icon : "", since: row.notified_at || row.created_at })
+      out.push({ id: row.id, title: row.title, day: row.day, time: row.time, important: row.important === 1, reminders: remindersOf(row.reminders), icon: Icons.has(row.icon) ? row.icon : "", since: row.notified_at || row.created_at })
     }
   })
   return out
@@ -580,6 +591,48 @@ function markNotified(db, id, firedAt) {
   var key = checkId(id)
   db.transaction(function(tx) {
     tx.executeSql("UPDATE tasks SET notified_at = ? WHERE id = ?", [firedAt, key])
+  })
+}
+
+// How long a task waits to be seen; past it, being late says enough.
+var WAIT_MS = 24 * 60 * 60 * 1000
+
+// The moment (ms) what rang until then is seen or too old to wait.
+function waitsSince(db, nowMs) {
+  var since = nowMs - WAIT_MS
+  db.readTransaction(function(tx) {
+    var seen = tx.executeSql("SELECT at FROM bell_seen WHERE id = 'bell' AND deleted_at IS NULL").rows
+    if (seen.length > 0) since = Math.max(since, Date.parse(seen.item(0).at) || 0)
+  })
+  return since
+}
+
+// The open tasks whose own time came and was warned here, and that were not
+// seen yet: what the bell waits with, oldest first. That warning leaves the very
+// time in notified_at (markNotified). An edit, a sync or a repeat leaves when it
+// came: a task that got a time already gone never rang here, and does not wait.
+function waiting(db, nowMs) {
+  var out = []
+  var today = doneOnOf(new Date(nowMs).toISOString())
+  var since = waitsSince(db, nowMs)
+  db.readTransaction(function(tx) {
+    var rows = tx.executeSql("SELECT * FROM tasks WHERE done_at IS NULL AND deleted_at IS NULL AND time IS NOT NULL AND notified_at IS NOT NULL AND day BETWEEN ? AND ? ORDER BY day, time, rowid",
+      [shiftDay(today, -1), today]).rows
+    for (var i = 0; i < rows.length; i++) {
+      var row = rows.item(i)
+      // NaN for a malformed synced day or time, which then never waits.
+      var at = dueAt(row).getTime()
+      if (at > since && at <= nowMs && Date.parse(row.notified_at) === at) out.push(taskOf(row))
+    }
+  })
+  return out
+}
+
+// Everything that rang until now is seen.
+function see(db, now) {
+  var stamp = nowIso(now)
+  db.transaction(function(tx) {
+    tx.executeSql("INSERT INTO bell_seen (id, at, updated_at) VALUES ('bell', ?, ?) ON CONFLICT (id) DO UPDATE SET at = excluded.at, updated_at = excluded.updated_at, deleted_at = NULL", [stamp, stamp])
   })
 }
 

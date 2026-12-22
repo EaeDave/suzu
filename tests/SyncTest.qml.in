@@ -155,6 +155,10 @@ ShellRoot {
         created_at: "2026-12-17T10:00:00.000Z", series_id: null, wont_do: 0, reminders: "0", list_id: null, icon: "home", updated_at: "2026-12-17T14:10:00.000Z", deleted_at: null } }
       expect(SyncClient.apply(root.dbB, [stale]) === 0 && root.taskOf(root.dbB, root.ids.task).title === "Editada agora", "an older row from the server does not undo a newer edit here")
       expect(SyncClient.dirtyCount(root.dbB) === 1, "and the newer edit is still to send")
+      // One that arrives with its time already gone never rang here: the bell does not wait with it.
+      var gone = { table: "tasks", row: Object.assign({}, stale.row, { id: "6f1c2a3b-0000-4000-8000-00000000be11", title: "Já passou", day: "2026-12-16", updated_at: "2026-12-16T01:00:00.000Z", created_at: "2026-12-16T01:00:00.000Z" }) }
+      expect(SyncClient.apply(root.dbB, [gone], new Date(2026, 11, 16, 9, 20).toISOString()) === 1 && TaskStore.waiting(root.dbB, new Date(2026, 11, 16, 9, 25).getTime()).length === 0, "a task that arrives late does not wait to be seen")
+      root.dbB.transaction(function(tx) { tx.executeSql("DELETE FROM tasks WHERE id = ?", [gone.row.id]) })
       // A deletion travels.
       TaskStore.remove(root.dbA, root.ids.task, "2026-12-17T15:00:00.000Z")
       syncA.syncNow(true)
@@ -186,6 +190,30 @@ ShellRoot {
     "wait",
     function() {
       expect(root.taskOf(root.dbB, root.ids.lost) !== null, "the other computer gets the row back")
+      // What the bell was seen for goes to the other devices.
+      TaskStore.see(root.dbA, "2026-12-18T15:00:00.000Z")
+      syncA.syncNow(true)
+    },
+    "wait",
+    function() {
+      syncB.syncNow(true)
+    },
+    "wait",
+    function() {
+      expect(root.count(root.dbB, "SELECT COUNT(*) AS n FROM bell_seen WHERE id = 'bell' AND at = '2026-12-18T15:00:00.000Z'") === 1, "a bell seen here is seen there")
+      // A server that refuses it (one from before it) still gets the rest.
+      root.dbA.transaction(function(tx) { tx.executeSql("UPDATE bell_seen SET at = x'00', updated_at = '2026-12-18T16:00:00.000Z'") })
+      root.ids.after = TaskStore.create(root.dbA, "Depois do sino", "2026-12-23", false)
+      syncA.syncNow(true)
+    },
+    "wait",
+    function() {
+      expect(syncA.status === "ok" && SyncClient.dirtyCount(root.dbA) === 0, "a refused bell does not stop the sync: " + syncA.status + " " + syncA.error + " " + SyncClient.dirtyCount(root.dbA))
+      syncB.syncNow(true)
+    },
+    "wait",
+    function() {
+      expect(root.taskOf(root.dbB, root.ids.after) !== null, "and what was sent with it arrives")
     },
     function() {
       expect(root.taskOf(root.dbB, root.ids.task) === null, "a deleted task leaves the other computer")

@@ -74,6 +74,7 @@ class SyncClient(
       "habit_logs" to listOf("id", "habit_id", "day", "amount", "goal", "updated_at", "deleted_at"),
       "habit_times" to listOf("id", "habit_id", "time", "updated_at", "deleted_at"),
       "custom_holidays" to listOf("id", "day", "name", "yearly", "created_at", "updated_at", "deleted_at"),
+      "bell_seen" to listOf("id", "at", "updated_at", "deleted_at"),
     )
 
     /** Rows per request: well under the server's 1000 and its 5 MB. */
@@ -268,6 +269,13 @@ class SyncClient(
         transport.request("POST", address, settings.token, body.toString())
       } catch (_: IOException) {
         return finish(errorOf(0), changed, now)
+      }
+      // A server from before bell_seen refuses the whole request over it: what
+      // the bell was told stays here, and the rest goes.
+      val seen = changes.filter { it.table == "bell_seen" }
+      if (response.status == 400 && seen.isNotEmpty()) {
+        markSent(seen)
+        continue
       }
       if (response.status != 200) return finish(errorOf(response.status), changed, now)
       // Connect pointed at another server meanwhile: this answer must not
