@@ -158,6 +158,19 @@ class UpdatesTest {
     assertEquals(listOf("Suzu 99.0.2 is out"), titles())
   }
 
+  // Opening the app asks GitHub and syncs at once; the server looks at GitHub only every 10 minutes.
+  @Test
+  fun aServerThatIsBehindDoesNotReplaceTheNewestRelease() {
+    answer = github("v99.0.1")
+    assertEquals("99.0.1", io { Updates.check(context, url) }.newer?.version)
+    io { Updates.announce(context, github("v99.0.0")) }
+    assertEquals("99.0.1", io { Updates.known(context) }?.version)
+    assertEquals(0, context.getSystemService(android.app.NotificationManager::class.java).activeNotifications.size)
+    // Once it catches up it counts again.
+    io { Updates.announce(context, github("v99.0.2")) }
+    assertEquals("99.0.2", io { Updates.known(context) }?.version)
+  }
+
   @Test
   fun aBlockedChannelLeavesTheVersionToBeTold() {
     val notices = context.getSystemService(android.app.NotificationManager::class.java)

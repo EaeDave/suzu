@@ -33,7 +33,7 @@ object Updates {
   private const val SKIPPED = "update.skipped"
   private const val MAX_NOTES = 5
 
-  /** Held while telling of a version, so a sync and the open app never both do. */
+  /** Held while keeping or telling of a release, so a sync and the open app never cross. */
   private val telling = Any()
 
   /**
@@ -77,7 +77,7 @@ object Updates {
    */
   fun check(context: Context, url: String = LATEST_URL): Status {
     val asked = fetch(url)?.let { parse(it) }
-    if (asked != null) Db.get(context).lists.setPref(LATEST, stored(asked))
+    if (asked != null) synchronized(telling) { Db.get(context).lists.setPref(LATEST, stored(asked)) }
     return Status(installed(context).orEmpty(), known(context), asked != null)
   }
 
@@ -98,6 +98,8 @@ object Updates {
   fun announce(context: Context, json: String): Unit = synchronized(telling) {
     val prefs = Db.get(context).lists
     val release = toOffer(installed(context).orEmpty(), parse(json), skipped(context)) ?: return@synchronized
+    // The server looks at GitHub now and then: the newer one this phone heard of from GitHub itself stands.
+    if (known(context)?.let { isNewer(release.version, it.version) } == true) return@synchronized
     prefs.setPref(LATEST, stored(release))
     if ((prefs.pref(NOTIFIED) as? JsonPrimitive)?.contentOrNull == release.version) return@synchronized
     if (UpdateNotice.show(context, release)) told(context, release.version)
