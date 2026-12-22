@@ -8,6 +8,7 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.media.AudioAttributes
 import android.util.Log
@@ -52,6 +53,7 @@ object ReminderAlarm {
   private const val TASK = "task:"
   private const val HABIT = "habit:"
   private const val MISSED = "missed"
+  private const val GROUP = "reminders"
   private const val EXTRA_ID = "xyz.eaedave.suzu.reminders.ID"
   private const val EXTRA_DAY = "xyz.eaedave.suzu.reminders.DAY"
   private val WATCHED = arrayOf("tasks", "habits", "habit_times", "habit_logs")
@@ -80,11 +82,28 @@ object ReminderAlarm {
     val notices = app.getSystemService(NotificationManager::class.java)
     notices.createNotificationChannel(channel(app))
     notices.deleteNotificationChannel(OLD_CHANNEL)
+    // The group's summary before what goes in it.
+    group(app, notices, sweep(db, notices) || check.tasks.isNotEmpty() || check.habits.isNotEmpty())
     if (check.missed) notices.notify(MISSED, ID, missed(app, check))
     else check.tasks.forEach { notices.notify(TASK + it.task.id, ID, task(app, db, it, now)) }
     check.habits.forEach { notices.notify(HABIT + it.habit.id, ID, habit(app, it.habit, check.day, it.latest + progress(app, it.habit, " · "), true)) }
-    sweep(db, notices)
     schedule(app, Reminders.next(db, now))
+  }
+
+  /**
+   * Android 16 bundles an app's loose notices as soon as there are two, and
+   * mutes the ones that come after: no sound, no showing at the top. A bundle of
+   * the app's own, with its summary, leaves each of them as loud as the first.
+   * `any`: it has something in it.
+   */
+  private fun group(context: Context, notices: NotificationManager, any: Boolean) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.BAKLAVA || any == notices.activeNotifications.any { it.tag == GROUP }) return
+    if (!any) return notices.cancel(GROUP, ID)
+    notices.notify(
+      GROUP, ID,
+      NotificationCompat.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_mark).setColor(SuzuColors.accent.toArgb())
+        .setGroup(GROUP).setGroupSummary(true).setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN).build(),
+    )
   }
 
   /** The Done button: the task closes and its notice goes. */
@@ -116,8 +135,9 @@ object ReminderAlarm {
   }
 
   // A task done, deleted or moved to another day (a repeating one checked
-  // elsewhere), or a habit met: on this phone or through a sync.
-  private fun sweep(db: Db, notices: NotificationManager) {
+  // elsewhere), or a habit met: on this phone or through a sync. True when one is left.
+  private fun sweep(db: Db, notices: NotificationManager): Boolean {
+    var left = false
     for (shown in notices.activeNotifications) {
       val tag = shown.tag ?: continue
       val day = shown.notification.extras.getString(EXTRA_DAY)
@@ -130,8 +150,9 @@ object ReminderAlarm {
         tag.startsWith(HABIT) && day != null -> db.habits.forDay(day).firstOrNull { it.id == tag.removePrefix(HABIT) }?.done != false
         else -> false
       }
-      if (settled) notices.cancel(tag, shown.id)
+      if (settled) notices.cancel(tag, shown.id) else if (shown.notification.group == GROUP && tag != GROUP) left = true
     }
+    return left
   }
 
   private fun schedule(context: Context, next: Next?) {
@@ -179,6 +200,7 @@ object ReminderAlarm {
     }
     .setColor(SuzuColors.accent.toArgb())
     .setContentTitle(title)
+    .setGroup(if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) GROUP else null)
     .setCategory(NotificationCompat.CATEGORY_REMINDER)
     .setPriority(NotificationCompat.PRIORITY_HIGH)
 
