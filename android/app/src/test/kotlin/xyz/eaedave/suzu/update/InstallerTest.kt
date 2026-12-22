@@ -48,6 +48,7 @@ class InstallerTest {
   private var knowsRanges = true
   /** Once set and the cuts are over, calls are taken and get no answer until it is released, then drop. */
   private var silence: CountDownLatch? = null
+  private var whenAsked = {}
 
   @Before
   fun serve() {
@@ -58,6 +59,7 @@ class InstallerTest {
     server.createContext("/suzu.apk") { exchange ->
       val range = exchange.requestHeaders.getFirst("Range")
       asked += range
+      whenAsked()
       val from = if (knowsRanges && range != null) range.removePrefix("bytes=").removeSuffix("-").toInt() else 0
       val cut = cuts.removeFirstOrNull()
       if (cut == null && silence != null) {
@@ -162,6 +164,28 @@ class InstallerTest {
     withTimeout(5000) { job.join() }
     assertEquals(Step.Offered, Installer.step.value)
     assertEquals(1000, part.length())
+  }
+
+  // The sheet is back in the offer before the job hears of it, with the last bytes on their way.
+  @Test
+  fun canceledWithTheLastBytesNothingIsInstalled() {
+    whenAsked = {
+      Installer.fail(0)
+      Installer.forgetFailure()
+    }
+    run()
+    assertEquals(Step.Offered, Installer.step.value)
+    assertEquals(0, context.packageManager.packageInstaller.allSessions.size)
+  }
+
+  @Test
+  fun anotherVersionsLeftoversMakeRoom() {
+    half(ByteArray(10))
+    val old = listOf("98.0.0.apk", "98.0.0.apk.part").map { part.resolveSibling(it).apply { writeBytes(ByteArray(10)) } }
+    whenAsked = { assertEquals(listOf(part.name), part.parentFile!!.list()!!.toList()) }
+    run()
+    assertTrue(old.none { it.exists() })
+    assertEquals(listOf<String?>("bytes=10-"), asked)
   }
 
   // Android ends the app to replace it, so the job comes back in the new version;

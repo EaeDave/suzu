@@ -76,6 +76,9 @@ class UpdatesTest {
     assertNull(Updates.parse(github("nightly")))
     assertNull(Updates.parse("""{"tag_name":"v0.1.4","assets":[1],"html_url":"https://github.com/EaeDave/suzu"}"""))
     assertNull(Updates.parse(github("v0.1.4").replace("https://github.com/", "https://evil.example/")))
+    // Out of Suzu's own releases, by the way back: the browser would follow it.
+    assertNull(Updates.parse(github("v0.1.4").replace("/suzu/releases/", "/suzu/../../evil/app/releases/")))
+    assertNull(Updates.parse(github("v0.1.4").replace("/suzu/releases/", "/suzu/%2e%2E/%2e%2e/evil/app/releases/")))
   }
 
   @Test

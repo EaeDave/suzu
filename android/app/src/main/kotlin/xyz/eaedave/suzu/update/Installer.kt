@@ -97,17 +97,21 @@ object Installer {
    */
   internal suspend fun run(context: Context, waitMs: Long = 1000): Unit = withContext(Dispatchers.IO) {
     running.withLock {
-      val release = Updates.known(context)
-      if (release == null) {
-        state.value = Step.Offered
-        return@withLock
-      }
-      val apk = apk(context, release.version)
-      state.value = Step.Downloading()
       try {
+        val release = Updates.known(context)
+        if (release == null) {
+          state.value = Step.Offered
+          return@withLock
+        }
+        val apk = apk(context, release.version)
+        state.value = Step.Downloading()
+        // What another version left makes room for this one.
+        folder(context).listFiles()?.forEach { if (!it.name.startsWith(apk.name)) it.delete() }
         download(release.url, apk, waitMs)
         ensureActive()
-        state.value = Step.Installing
+        // Canceled with the last bytes: the sheet offers again before the job hears of it.
+        val now = state.value
+        if (now !is Step.Downloading || !state.compareAndSet(now, Step.Installing)) return@withLock
         handOver(context, apk)
       } catch (e: CancellationException) {
         state.value = Step.Offered

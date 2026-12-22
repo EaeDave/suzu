@@ -244,6 +244,7 @@ fun UpdateSheet(
         is Step.Confirming -> {
           BasicText(stringResource(R.string.update_confirm), style = SuzuText.body)
           Main(R.string.update_install, confirm)
+          Other(R.string.edit_cancel, cancel)
         }
         is Step.Failed -> {
           BasicText(stringResource(step.why), style = SuzuText.body.copy(color = SuzuColors.red))
