@@ -18,16 +18,12 @@ data class Release(val version: String, val notes: List<String>, val url: String
 /** What a check found: the installed version, a release newer than it (or null), and whether GitHub answered now. */
 data class Status(val installed: String, val newer: Release?, val answered: Boolean)
 
-/**
- * The app does not install anything (an app that installs itself is flagged as
- * harmful by Play Protect): it offers the newest release, and its button opens the
- * APK in the browser, where Android asks to install it.
- */
+/** Finds the newest release and tells of it once; [Installer] puts it in. */
 object Updates {
   const val LATEST_URL = "https://api.github.com/repos/EaeDave/suzu/releases/latest"
 
-  /** Where a release and its APK live; a link to anywhere else is refused. */
-  private const val HOME = "https://github.com/EaeDave/suzu/"
+  /** Where a release and its APK live; a link to anywhere else is refused, or one that climbs out of it (".." or "%2e%2e"). */
+  private val HOME = Regex("https://github\\.com/EaeDave/suzu/(?!.*\\.\\.)[\\w./-]+")
 
   /** Coming back to the open app asks again only after this long; opening it always asks. */
   const val AGAIN_MS = 5 * 60 * 1000L
@@ -37,7 +33,7 @@ object Updates {
   private const val SKIPPED = "update.skipped"
   private const val MAX_NOTES = 5
 
-  /** Held while telling of a version, so a sync and the open app never both do. */
+  /** Held while keeping or telling of a release, so a sync and the open app never cross. */
   private val telling = Any()
 
   /**
@@ -48,7 +44,7 @@ object Updates {
     val release = Json.parseToJsonElement(json).jsonObject
     val version = release.text("tag_name")?.removePrefix("v")?.takeIf { numbers(it) != null }
     val apk = (release["assets"] as? JsonArray)?.map { it.jsonObject }?.firstOrNull { it.text("name")?.endsWith(".apk") == true }
-    val url = (apk?.text("browser_download_url") ?: release.text("html_url"))?.takeIf { it.startsWith(HOME) }
+    val url = (apk?.text("browser_download_url") ?: release.text("html_url"))?.takeIf { HOME.matches(it) }
     val notes = release.text("body").orEmpty().lines().map { it.trim() }.filter { it.startsWith("- ") }.map { it.drop(2).trim() }.take(MAX_NOTES)
     if (version == null || url == null) null else Release(version, notes, url)
   } catch (_: IllegalArgumentException) {
@@ -80,13 +76,14 @@ object Updates {
    * earlier check or from the server. Never throws.
    */
   fun check(context: Context, url: String = LATEST_URL): Status {
-    val installed = installed(context).orEmpty()
-    val prefs = Db.get(context).lists
     val asked = fetch(url)?.let { parse(it) }
-    if (asked != null) prefs.setPref(LATEST, stored(asked))
-    val latest = asked ?: (prefs.pref(LATEST) as? JsonObject)?.release()
-    return Status(installed, latest?.takeIf { isNewer(installed, it.version) }, asked != null)
+    if (asked != null) synchronized(telling) { Db.get(context).lists.setPref(LATEST, stored(asked)) }
+    return Status(installed(context).orEmpty(), known(context), asked != null)
   }
+
+  /** Blocking (database): the last release heard of, while it is newer than the installed version. */
+  fun known(context: Context): Release? =
+    (Db.get(context).lists.pref(LATEST) as? JsonObject)?.release()?.takeIf { isNewer(installed(context).orEmpty(), it.version) }
 
   /** Blocking: the release to offer without being asked, or null: newer and not skipped. */
   fun pending(context: Context, url: String = LATEST_URL): Release? = offer(context, check(context, url))
@@ -101,6 +98,8 @@ object Updates {
   fun announce(context: Context, json: String): Unit = synchronized(telling) {
     val prefs = Db.get(context).lists
     val release = toOffer(installed(context).orEmpty(), parse(json), skipped(context)) ?: return@synchronized
+    // The server looks at GitHub now and then: the newer one this phone heard of from GitHub itself stands.
+    if (known(context)?.let { isNewer(release.version, it.version) } == true) return@synchronized
     prefs.setPref(LATEST, stored(release))
     if ((prefs.pref(NOTIFIED) as? JsonPrimitive)?.contentOrNull == release.version) return@synchronized
     if (UpdateNotice.show(context, release)) told(context, release.version)

@@ -76,6 +76,9 @@ class UpdatesTest {
     assertNull(Updates.parse(github("nightly")))
     assertNull(Updates.parse("""{"tag_name":"v0.1.4","assets":[1],"html_url":"https://github.com/EaeDave/suzu"}"""))
     assertNull(Updates.parse(github("v0.1.4").replace("https://github.com/", "https://evil.example/")))
+    // Out of Suzu's own releases, by the way back: the browser would follow it.
+    assertNull(Updates.parse(github("v0.1.4").replace("/suzu/releases/", "/suzu/../../evil/app/releases/")))
+    assertNull(Updates.parse(github("v0.1.4").replace("/suzu/releases/", "/suzu/%2e%2E/%2e%2e/evil/app/releases/")))
   }
 
   @Test
@@ -153,6 +156,19 @@ class UpdatesTest {
     assertEquals("a skipped version stays quiet", emptyList<String>(), titles())
     announce(github("v99.0.2"))
     assertEquals(listOf("Suzu 99.0.2 is out"), titles())
+  }
+
+  // Opening the app asks GitHub and syncs at once; the server looks at GitHub only every 10 minutes.
+  @Test
+  fun aServerThatIsBehindDoesNotReplaceTheNewestRelease() {
+    answer = github("v99.0.1")
+    assertEquals("99.0.1", io { Updates.check(context, url) }.newer?.version)
+    io { Updates.announce(context, github("v99.0.0")) }
+    assertEquals("99.0.1", io { Updates.known(context) }?.version)
+    assertEquals(0, context.getSystemService(android.app.NotificationManager::class.java).activeNotifications.size)
+    // Once it catches up it counts again.
+    io { Updates.announce(context, github("v99.0.2")) }
+    assertEquals("99.0.2", io { Updates.known(context) }?.version)
   }
 
   @Test
