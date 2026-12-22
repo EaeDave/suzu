@@ -117,7 +117,7 @@ Check: the server logs `push on`. On the phone, tap **Connect** again; the line 
 - **Tasks:** type in **Add task** and press Enter. The buttons next to the field set the time, up to 3 reminders, a repeat, the star (starred tasks go to the top) and the list. The face at the start picks one of 48 icons. Click a task to edit it; right click for **Won't do** and **Delete**. Click the box to complete it.
 - **Lists:** the rail left of the calendar. » expands it, + adds a list. Click one to filter tasks and calendar dots; right click to rename, recolor or delete it (its tasks stay, in no list).
 - **Settings** (the gear): task sound and volume, reminder sound and volume (off means no notice), sync, the language (Auto follows Omarchy), and holidays: state and city (Brazil), commemorative dates on or off, and your own holidays, which sync. The Android app has the same holiday settings.
-- **Reminders** arrive as Omarchy notifications with a sound. Do Not Disturb silences them. The bar's bell then stays out, for a day at most, until what rang is seen: a click on it, the panel opened, or the task or habit done, here or on another synced device.
+- **Reminders** arrive as Omarchy notifications with a sound. Do Not Disturb silences them. At the task's or habit's own time the bar's bell then stays out, for a day at most, until it is seen (a warning ahead of time only rings): a click on it, the panel opened, or the task or habit done, here or on another synced device.
 - **Keyboard**, with the calendar focused: ← → or `[` `]` change the month, ↑ ↓ or `{` `}` change the year, Enter or `t` jumps to today, `w` toggles the week start, Esc closes.
 
 Sounds play through `pw-play` (PipeWire, part of Omarchy).
