@@ -159,44 +159,66 @@ BarWidget {
   // Here and not in the panel, so reminders fire with the panel never opened.
   ReminderClock {
     id: reminderClock
+    barChimes: true
     onStruck: quiet.running = true
   }
 
   // At a task's own time the bar's bell comes down and rings, unless Do Not
   // Disturb hides the notice. Every bar runs a clock and only the first to
-  // check strikes, so it asks them all: the one on the screen in use lets it down.
+  // check strikes, so it asks them all: the one on the screen in use lets it
+  // down and chimes as it rings. With none, the chime is right away.
   Process {
     id: quiet
     command: [reminderClock.omarchyPath + "/bin/omarchy-shell", "notifications", "isDnd"]
-    stdout: StdioCollector { onStreamFinished: if (text.trim() !== "on") root.broadcast("dropBell") }
+    stdout: StdioCollector {
+      onStreamFinished: {
+        if (text.trim() === "on") return
+        var bars = root.bar && typeof root.bar.moduleWidgets === "function" ? root.bar.moduleWidgets(root.moduleName) : [root]
+        if (!bars.some(function(widget) { return widget.dropBell() })) reminderClock.chime()
+      }
+    }
   }
 
   // Asks the bar to say when a fullscreen window covers it (underFullscreen).
   readonly property bool acceptsUnderFullscreen: true
   // 1 while the bell is down, on its way to the bar's little one.
-  property real bellAway: bellDrop.item && bellDrop.item.falling ? 1 : 0
-  Behavior on bellAway { NumberAnimation { duration: Style.duration(bellDrop.item ? 130 : 200); easing.type: Easing.OutCubic } }
+  property real bellAway: bellDrop.item && bellDrop.item.out ? 1 : 0
+  Behavior on bellAway { NumberAnimation { duration: Style.duration(280); easing.type: Easing.InOutSine } }
 
   // Nowhere to hang from, or something in its place: the panel opens right there.
   readonly property bool bellBlocked: !root.bar || root.bar.position !== "top" || root.bar.barHidden === true
     || root.bar.sessionLocked === true || root.underFullscreen || root.opened
   onBellBlockedChanged: if (root.bellBlocked) bellDrop.active = false
 
+  // The notice's chime waits for the bell to ring; a bell taken away before
+  // that leaves it to play right then.
+  property bool chimeOwed: false
+
+  // Whether this bar let its bell down.
   function dropBell() {
     var screen = root.QsWindow.window ? root.QsWindow.window.screen : null
     var focused = Hyprland.focusedMonitor
-    if (!screen || (focused && Hyprland.monitorFor(screen) !== focused)) return
-    if (root.bellBlocked || !pendingRow.visible || Style.duration(1) === 0) return
+    if (!screen || (focused && Hyprland.monitorFor(screen) !== focused)) return false
+    if (root.bellBlocked || !pendingRow.visible || Style.duration(1) === 0) return false
     bellDrop.active = true
+    root.chimeOwed = bellDrop.item !== null
+    return root.chimeOwed
+  }
+
+  function payChime() {
+    if (root.chimeOwed) reminderClock.chime()
+    root.chimeOwed = false
   }
 
   LazyLoader {
     id: bellDrop
+    onActiveChanged: if (!active) root.payChime()
 
     BellDrop {
       screen: root.QsWindow.window.screen
       middle: barMark.mapToItem(null, barMark.width / 2, 0).x
       barSize: root.barSize
+      onRang: root.payChime()
       // Not while its own animation or timer is still running this.
       onDone: Qt.callLater(function() { bellDrop.active = false })
     }

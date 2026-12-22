@@ -287,6 +287,20 @@ ShellRoot {
     clock.started = false
     expect(strikes(clock, bday, "16:00") === 0, "nor the ones gathered as missed when the shell starts")
 
+    // A bar with a bell plays the chime of a task's own time itself; every
+    // other notice still chimes from here.
+    function heard(time) {
+      root.chimes = 0
+      return "struck " + strikes(clock, bday, time) + ", chimed " + root.chimes
+    }
+    clock.barChimes = true
+    TaskStore.create(db, "Com sino", bday, false, "", "20:00", [0, 10], null, null, bmade)
+    expect(heard("19:50") === "struck 0, chimed 1", "a warning ahead chimes, bell or not: " + root.chimes)
+    expect(heard("20:00") === "struck 1, chimed 0", "the task's own time is left to the bar: " + root.chimes)
+    TaskStore.create(db, "Tarde", bday, false, "", "20:30", [0], null, null, bmade)
+    expect(heard("20:32") === "struck 0, chimed 1", "one found late has no bell, so it chimes: " + root.chimes)
+    clock.barChimes = false
+
     root.waterId = water
     root.stepperId = stepper
     root.habitDay = hday

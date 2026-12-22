@@ -41,6 +41,8 @@ Item {
   // A task's own time came just now: not a warning ahead of it, not a habit,
   // not one found late (after a sleep) or gathered as missed.
   signal struck()
+  // The bar plays the chime of that one, in time with its bell.
+  property bool barChimes: false
   // A sound played for a step from a notice's button.
   signal stepSounded(string name)
 
@@ -189,8 +191,9 @@ Item {
     // Reminders off in the settings: marked as handled, so turning them back
     // on does not bring a pile of old ones, and nothing is shown or played.
     if (ListStore.pref(root.db, "reminders.on", true) === false) return
-    if (due.length > 0 || habitNotices.length > 0) root.chime()
-    if (!missed && due.some(function(entry) { return entry.fireAt === entry.at && nowMs - entry.at < 60000 })) root.struck()
+    var own = !missed && due.some(function(entry) { return entry.fireAt === entry.at && nowMs - entry.at < 60000 })
+    if ((due.length > 0 || habitNotices.length > 0) && !(own && root.barChimes)) root.chime()
+    if (own) root.struck()
     habitNotices.forEach(function(entry) {
       var progress = root.habitProgress(entry.habit)
       var last = HabitStore.lastNotificationId(root.db, entry.habit.id, today, Reminders.SESSION)
