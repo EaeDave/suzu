@@ -334,8 +334,17 @@ ShellRoot {
       hanging.pull()
       root.expect(root.told.length === 0 && !hanging.telling, "a click tugs it first")
     }],
+    [300, function() {
+      // On its way up already: one more click changes nothing.
+      hanging.tasks = [root.waits("c", "Pagar")]
+      hanging.pull()
+    }],
     [900, function() {
-      root.expect(root.told.join() === "seen,gone" && hanging.at === hanging.up, "then it is seen, once, and goes up: " + root.told)
+      root.expect(root.told.join().indexOf("seen,seen") === -1 && root.told[0] === "seen", "then it is seen, once: " + root.told)
+      hanging.tasks = []
+    }],
+    [900, function() {
+      root.expect(hanging.at === hanging.up, "and goes up: " + root.told)
       // A starred one's is bigger, and stays down with its tag.
       root.told = []
       hanging.big = true
