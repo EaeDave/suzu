@@ -6,16 +6,20 @@ import java.time.Instant
 import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
 import xyz.eaedave.suzu.data.Db
 import xyz.eaedave.suzu.data.HabitFields
 import xyz.eaedave.suzu.data.StoreTest
 import xyz.eaedave.suzu.data.TaskReminder
 import xyz.eaedave.suzu.data.TaskStore
 import xyz.eaedave.suzu.data.isoOf
+import xyz.eaedave.suzu.data.wipe
 
 /** tests/RemindersTest.qml.in, ported: the same clock ticks against the phone's stores. */
 @RunWith(RobolectricTestRunner::class)
@@ -29,6 +33,10 @@ class RemindersTest : StoreTest() {
   private fun tick(day: String, time: String) = Reminders.check(db, at(day, time), zone)
   private fun names(check: Check) = check.tasks.joinToString("|") { it.task.title }
   private fun rel(check: Check, day: String, time: String) = check.tasks.map { Reminders.relative(it.at, at(day, time), zone) }
+
+  @Before
+  @After
+  fun cleanAppDb() = runBlocking(Dispatchers.IO) { Db.get(ApplicationProvider.getApplicationContext()).wipe() }
 
   @Test
   fun tasks() {
@@ -169,6 +177,34 @@ class RemindersTest : StoreTest() {
     expect(amount() == 2.0 && shown() == null, "at the goal the notice goes")
     ReminderAlarm.step(context, id, today)
     expect(amount() == 2.0, "a click after the goal adds nothing")
+  }
+
+  /** Android 16 mutes an app's notices from the second on, unless they are a group of its own with a summary. */
+  @Test
+  @Config(sdk = [36])
+  fun noticesAreAGroupOfTheirOwn() = runBlocking(Dispatchers.IO) {
+    val context = ApplicationProvider.getApplicationContext<android.app.Application>()
+    val shared = Db.get(context)
+    val notices = shadowOf(context.getSystemService(NotificationManager::class.java))
+    fun shown() = notices.activeNotifications.filter { it.notification.group == "reminders" }
+    fun summaries() = shown().count { it.notification.flags and android.app.Notification.FLAG_GROUP_SUMMARY != 0 }
+    val at = java.time.LocalDateTime.now()
+    val ids = listOf("Um", "Dois").map { title ->
+      shared.tasks.create(
+        title, at.toLocalDate().toString(), time = "%02d:%02d".format(at.hour, at.minute), reminders = listOf(0),
+        now = isoOf(Instant.now().minusSeconds(3600)),
+      ).also { ReminderAlarm.update(context) }
+    }
+    expect(ids.all { id -> shown().any { it.tag == "task:$id" } } && summaries() == 1, "both in the group, with its one summary: ${shown().map { it.tag }}")
+    fun alerts(tag: String) = shown().first { it.tag == tag }.notification.groupAlertBehavior
+    expect(alerts("task:${ids[1]}") != android.app.Notification.GROUP_ALERT_SUMMARY && alerts("reminders") == android.app.Notification.GROUP_ALERT_CHILDREN, "and each rings by itself, never the summary")
+    ReminderAlarm.done(context, ids[0])
+    ReminderAlarm.update(context)
+    expect(shown().map { it.tag }.toSet() == setOf("task:${ids[1]}", "reminders"), "one done, the other stays with it: ${shown().map { it.tag }}")
+    // Done on the computer: a sync brings it, no button here.
+    shared.tasks.setDone(ids[1], true)
+    ReminderAlarm.update(context)
+    expect(shown().isEmpty(), "with the last one gone nothing is left: ${shown().map { it.tag }}")
   }
 
   @Test

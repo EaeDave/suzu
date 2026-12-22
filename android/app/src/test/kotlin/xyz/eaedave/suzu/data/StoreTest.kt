@@ -36,3 +36,8 @@ abstract class StoreTest {
 
   fun count(sql: String, vararg args: Any?): Long = db.read { it.first(sql, *args)!!.values.first() as Long }
 }
+
+/** The app's own database (Db.get) is one for the whole test process: a test that writes to it leaves it empty. */
+fun Db.wipe() = write { tx ->
+  listOf("tasks", "lists", "habits", "habit_times", "habit_logs", "habit_notified", "custom_holidays", "bell_seen", "prefs", "sync_state").forEach { tx.exec("DELETE FROM $it") }
+}
