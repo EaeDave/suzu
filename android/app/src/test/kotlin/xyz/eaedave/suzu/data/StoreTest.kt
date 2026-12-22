@@ -39,5 +39,5 @@ abstract class StoreTest {
 
 /** The app's own database (Db.get) is one for the whole test process: a test that writes to it leaves it empty. */
 fun Db.wipe() = write { tx ->
-  listOf("tasks", "habits", "habit_times", "habit_logs", "habit_notified", "bell_seen").forEach { tx.exec("DELETE FROM $it") }
+  listOf("tasks", "lists", "habits", "habit_times", "habit_logs", "habit_notified", "custom_holidays", "bell_seen", "prefs", "sync_state").forEach { tx.exec("DELETE FROM $it") }
 }

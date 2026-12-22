@@ -196,7 +196,8 @@ class RemindersTest : StoreTest() {
       ).also { ReminderAlarm.update(context) }
     }
     expect(ids.all { id -> shown().any { it.tag == "task:$id" } } && summaries() == 1, "both in the group, with its one summary: ${shown().map { it.tag }}")
-    expect(shown().first { it.tag == "task:${ids[1]}" }.notification.groupAlertBehavior != android.app.Notification.GROUP_ALERT_SUMMARY, "and each rings by itself")
+    fun alerts(tag: String) = shown().first { it.tag == tag }.notification.groupAlertBehavior
+    expect(alerts("task:${ids[1]}") != android.app.Notification.GROUP_ALERT_SUMMARY && alerts("reminders") == android.app.Notification.GROUP_ALERT_CHILDREN, "and each rings by itself, never the summary")
     ReminderAlarm.done(context, ids[0])
     ReminderAlarm.update(context)
     expect(shown().map { it.tag }.toSet() == setOf("task:${ids[1]}", "reminders"), "one done, the other stays with it: ${shown().map { it.tag }}")
