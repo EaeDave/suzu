@@ -119,9 +119,21 @@
 
     <string name="update_title">Atualização disponível</string>
     <string name="update_changes">O QUE MUDOU</string>
-    <string name="update_how">Baixa o APK pelo navegador; o Android pede para confirmar a instalação.</string>
+    <string name="update_how">Baixa e instala aqui mesmo. Na primeira vez, o Android pede para permitir.</string>
     <string name="update_now">Atualizar agora</string>
     <string name="update_skip">Pular esta versão</string>
+    <string name="update_downloading">Baixando…</string>
+    <string name="update_bytes">%1$d de %2$d MB</string>
+    <string name="update_installing">Instalando…</string>
+    <string name="update_confirm">O Android pede para confirmar.</string>
+    <string name="update_install">Instalar</string>
+    <string name="update_retry">Tentar de novo</string>
+    <string name="update_browser">Baixar pelo navegador</string>
+    <string name="update_offline">A conexão caiu. Tentar de novo continua de onde parou.</string>
+    <string name="update_no_space">Falta espaço no celular.</string>
+    <string name="update_not_allowed">O Suzu precisa da sua permissão no Android para instalar atualizações.</string>
+    <string name="update_blocked">O Android bloqueou a instalação.</string>
+    <string name="update_failed">O Android não aceitou o arquivo.</string>
 
     <string name="holiday_kind_holiday">Feriado</string>
     <string name="holiday_kind_optional">Ponto facultativo</string>
@@ -153,6 +165,9 @@
     <string name="updates_channel">Versões novas</string>
     <string name="update_notice">Suzu %1$s disponível</string>
     <string name="update_notice_tap">Toque para ver o que mudou e atualizar</string>
+    <string name="updates_installed_channel">Versões instaladas</string>
+    <string name="update_installed">Suzu %1$s instalado</string>
+    <string name="update_installed_tap">Toque para abrir</string>
     <string name="section_version">VERSÃO</string>
     <string name="version_checking">Procurando versão nova…</string>
     <string name="version_newest">Em dia · conferido às %1$s</string>

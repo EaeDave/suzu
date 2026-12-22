@@ -18,11 +18,7 @@ data class Release(val version: String, val notes: List<String>, val url: String
 /** What a check found: the installed version, a release newer than it (or null), and whether GitHub answered now. */
 data class Status(val installed: String, val newer: Release?, val answered: Boolean)
 
-/**
- * The app does not install anything (an app that installs itself is flagged as
- * harmful by Play Protect): it offers the newest release, and its button opens the
- * APK in the browser, where Android asks to install it.
- */
+/** Finds the newest release and tells of it once; [Installer] puts it in. */
 object Updates {
   const val LATEST_URL = "https://api.github.com/repos/EaeDave/suzu/releases/latest"
 
@@ -80,13 +76,14 @@ object Updates {
    * earlier check or from the server. Never throws.
    */
   fun check(context: Context, url: String = LATEST_URL): Status {
-    val installed = installed(context).orEmpty()
-    val prefs = Db.get(context).lists
     val asked = fetch(url)?.let { parse(it) }
-    if (asked != null) prefs.setPref(LATEST, stored(asked))
-    val latest = asked ?: (prefs.pref(LATEST) as? JsonObject)?.release()
-    return Status(installed, latest?.takeIf { isNewer(installed, it.version) }, asked != null)
+    if (asked != null) Db.get(context).lists.setPref(LATEST, stored(asked))
+    return Status(installed(context).orEmpty(), known(context), asked != null)
   }
+
+  /** Blocking (database): the last release heard of, while it is newer than the installed version. */
+  fun known(context: Context): Release? =
+    (Db.get(context).lists.pref(LATEST) as? JsonObject)?.release()?.takeIf { isNewer(installed(context).orEmpty(), it.version) }
 
   /** Blocking: the release to offer without being asked, or null: newer and not skipped. */
   fun pending(context: Context, url: String = LATEST_URL): Release? = offer(context, check(context, url))

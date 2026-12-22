@@ -71,7 +71,7 @@ Android 12 or newer. The app is only a home-screen widget plus a settings screen
 3. Grant everything in the permissions list: notifications, alarms at the exact minute, battery without restrictions. Check: the list shows 3/3.
 4. Tap **Add the widget to the home screen** and stretch it to a whole page.
 
-Updates: the server looks for a new release on GitHub every 10 minutes and the phone shows a notification, once per version; with part 4 it arrives right away, without it at the next sync. Opening the app also checks GitHub at once: the **Version** section at the top shows the installed version and the result, and a newer release opens with what changed and a button that downloads the APK. Installing it over the old one keeps the data, since every release is signed with the same key.
+Updates: the server looks for a new release on GitHub every 10 minutes and the phone shows a notification, once per version; with part 4 it arrives right away, without it at the next sync. Opening the app also checks GitHub at once: the **Version** section at the top shows the installed version and the result, and a newer release opens with what changed and a button that downloads and installs it right there. The first time, Android asks to allow installs from Suzu; Google Play Protect may offer to scan each new version. The data stays, since every release is signed with the same key.
 
 Without part 4, the phone sends its own changes at once and fetches the others when the widget is used, when the app opens, and every 15 minutes.
 

@@ -121,9 +121,21 @@
 
     <string name="update_title">Update available</string>
     <string name="update_changes">WHAT\'S NEW</string>
-    <string name="update_how">Downloads the APK in the browser; Android asks to confirm the install.</string>
+    <string name="update_how">Downloads and installs right here. The first time, Android asks you to allow it.</string>
     <string name="update_now">Update now</string>
     <string name="update_skip">Skip this version</string>
+    <string name="update_downloading">Downloading…</string>
+    <string name="update_bytes">%1$d of %2$d MB</string>
+    <string name="update_installing">Installing…</string>
+    <string name="update_confirm">Android asks you to confirm.</string>
+    <string name="update_install">Install</string>
+    <string name="update_retry">Try again</string>
+    <string name="update_browser">Download in the browser</string>
+    <string name="update_offline">The connection dropped. Trying again goes on from where it stopped.</string>
+    <string name="update_no_space">Not enough space on the phone.</string>
+    <string name="update_not_allowed">Suzu needs your permission in Android to install updates.</string>
+    <string name="update_blocked">Android blocked the install.</string>
+    <string name="update_failed">Android did not accept the file.</string>
 
     <string name="holiday_kind_holiday">Holiday</string>
     <string name="holiday_kind_optional">Optional day off</string>
@@ -155,6 +167,9 @@
     <string name="updates_channel">New versions</string>
     <string name="update_notice">Suzu %1$s is out</string>
     <string name="update_notice_tap">Tap to see what changed and update</string>
+    <string name="updates_installed_channel">Installed versions</string>
+    <string name="update_installed">Suzu %1$s installed</string>
+    <string name="update_installed_tap">Tap to open</string>
     <string name="section_version">VERSION</string>
     <string name="version_checking">Looking for a new version…</string>
     <string name="version_newest">Up to date · checked at %1$s</string>
