@@ -6,8 +6,9 @@ import qs.Commons as Commons
 import "../brand"
 
 // The bar's bell let down on a thread: it comes from behind the bar, rings and
-// goes back up, in about two seconds. A window of its own just under the bar,
-// there only for that; clicks go through it and a fullscreen window covers it.
+// goes back up once quiet, in under five seconds. A window of its own just under
+// the bar, there only for that; clicks go through it and a fullscreen window
+// covers it.
 PanelWindow {
   id: root
 
@@ -15,8 +16,12 @@ PanelWindow {
   required property real middle
   required property int barSize
 
-  // On its way down: the bar's little bell leaves with it.
-  property bool falling: false
+  // Its rim is below the bar: the bar's little bell is away meanwhile.
+  readonly property bool out: bell.y > -0.8 * bell.size
+  // How far under the bar it comes to hang.
+  readonly property real depth: Style.space(72)
+  // Time for the chime, so it is heard as the clapper first hits.
+  signal rang()
   signal done()
 
   // Drawing a new window takes a while, and by the clock the bell would show up
@@ -42,7 +47,7 @@ PanelWindow {
   // way down hours later.
   Timer {
     running: true
-    interval: 4000
+    interval: 8000
     onTriggered: root.done()
   }
 
@@ -51,16 +56,19 @@ PanelWindow {
 
     // Hyprland fades a new window in; the bell waits behind the bar till then.
     PauseAnimation { duration: Style.duration(140) }
-    ScriptAction { script: root.falling = true }
     ParallelAnimation {
-      NumberAnimation { target: bell; property: "y"; from: -bell.size - Style.space(6); to: Style.space(32); duration: Style.duration(420); easing.type: Easing.OutBack; easing.overshoot: 0.8 }
+      NumberAnimation { target: bell; property: "y"; from: -bell.size - Style.space(6); to: root.depth; duration: Style.duration(1250); easing.type: Easing.OutSine }
       SequentialAnimation {
-        PauseAnimation { duration: Style.duration(230) }
+        PauseAnimation { duration: Style.duration(800) }
         ScriptAction { script: bell.ring(25) }
+        // The first hit is 70 ms from the push, and a sound takes 30 to be heard.
+        PauseAnimation { duration: Style.duration(40) }
+        ScriptAction { script: root.rang() }
       }
     }
-    PauseAnimation { duration: Style.duration(1480) }
-    NumberAnimation { target: bell; property: "y"; to: -bell.size - Style.space(14); duration: Style.duration(300); easing.type: Easing.InQuad }
+    // Till its last echo is gone and it hardly swings.
+    PauseAnimation { duration: Style.duration(2050) }
+    NumberAnimation { target: bell; property: "y"; to: -bell.size - Style.space(14); duration: Style.duration(1100); easing.type: Easing.InSine }
     ScriptAction { script: root.done() }
   }
 
@@ -81,7 +89,7 @@ PanelWindow {
   Bell {
     id: bell
     // A bell swings about its weight, so its ring gives to the other side.
-    readonly property real give: -0.0022 * size * angle * Math.max(0, Math.min(1, y / Style.space(32)))
+    readonly property real give: -0.0022 * size * angle * Math.max(0, Math.min(1, y / root.depth))
     x: (root.width - size) / 2 + give
     y: -size - Style.space(6)
     size: Style.space(76)
