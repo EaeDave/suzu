@@ -15,6 +15,7 @@ Omarchy shell plugin (`eaedave.suzu`): the bar clock's calendar plus the clicked
 ### Architecture
 - Omarchy plugin layout: manifest and entry QML stay at the root; each new feature (tasks, reminders, storage) gets its own folder with its QML, JS and tests, and the root panel only composes them.
 - Holidays: `holidays/br.json` is generated (`python3 holidays/build/build.py`, sources pinned by commit; Macaé curated in `holidays/build/macae-raw.json`), never edited by hand. It holds rules, never per-year dates. `holidays/Holidays.js` and `android/.../data/Holidays.kt` are one engine in two languages: change both together.
+- The mark's drawing lives in `brand/BellShape.js` (`SuzuMark` still, `Bell` swinging and filling), `assets/suzu-mark.svg`, the app's `ic_mark.xml` and the mold in `update/CastingBell.kt`: change them together.
 - Android app: one package per feature under `xyz.eaedave.suzu` (`data`, `sync`, `widget`, `edit`, `reminders`, `settings`, shared `ui`); features read and write only through the stores `Db.get(context)` returns, which port the plugin's `*Store.js` rules one to one.
 
 ### Verify before you declare done (targeted verification)
@@ -26,6 +27,7 @@ Omarchy shell plugin (`eaedave.suzu`): the bar clock's calendar plus the clicked
 - Refactors go in their own commit, never mixed into a fix or feature.
 
 ### Non-standard practices in this repo
+- Motion: everything goes through `Style.duration(ms)`, 0 with Omarchy's animations off, and then every change shows at once. The existing QML tests run that way (`Style.reduceMotion`); `tests/motion-test.sh` runs them on. A check is saved at the click and only the list's reload waits.
 - This repo is the live plugin folder, but the shell keeps edited QML cached: after a change run `omarchy-restart-shell` before looking, or the bar shows the old code.
 - Work is tracked in Trail (project SUZU). Every change is tried live here first so the owner tests it on screen; commit, push and open the PR only after the owner approves it in chat.
 - Root QML is a copy of Omarchy's clock (`$OMARCHY_PATH/shell/plugins/panels/clock`). `omarchy.clonedFrom` makes enabling Suzu replace the built-in clock and routes the `omarchy.clock` IPC target here; keep it.

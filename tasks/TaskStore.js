@@ -400,6 +400,24 @@ function pendingCount(db, todayKey) {
   return out
 }
 
+// How much of today is done, across every list: what the panel's bell holds.
+// Today's own tasks and the late ones, open or done today; Won't Do ones leave
+// both sides, and one of another day done today is not part of today.
+function todayProgress(db, todayKey) {
+  var key = checkDay(todayKey)
+  var out = { done: 0, total: 0 }
+  db.readTransaction(function(tx) {
+    var open = tx.executeSql("SELECT COUNT(*) AS n FROM tasks WHERE day <= ? AND done_at IS NULL AND deleted_at IS NULL", [key]).rows.item(0).n
+    // done_at is a UTC stamp: the window takes the day either side of a late
+    // one, then the local day decides (as in listDay).
+    var closed = tx.executeSql("SELECT day, done_at FROM tasks WHERE done_at IS NOT NULL AND wont_do = 0 AND deleted_at IS NULL AND (day = ? OR (day < ? AND done_at >= ? AND done_at < ?))", [key, key, shiftDay(key, -1), shiftDay(key, 2)]).rows
+    for (var i = 0; i < closed.length; i++)
+      if (closed.item(i).day === key || doneOnOf(closed.item(i).done_at) === key) out.done++
+    out.total = open + out.done
+  })
+  return out
+}
+
 // Open tasks per day between two keys, for the dots under the calendar days:
 // the count, whether the day is past with one still open, and the list of
 // each task (null for none), so a dot can take its list's color. `filter`
@@ -455,14 +473,17 @@ function isClosed(row) {
 // TickTick does), so an overdue one shows once instead of piling up.
 // `doneAt` is when it was done (now, or its due day for a late one marked
 // done on time); everything else is stamped with `stamp`, the real now.
+// Returns the closed row's id: the task's own, or its copy's.
 function closeRow(tx, row, stamp, wontDo, doneAt) {
   var closed = doneAt || stamp
   if (!row.repeat) {
     tx.executeSql("UPDATE tasks SET done_at = ?, wont_do = ?, updated_at = ? WHERE id = ?", [closed, wontDo ? 1 : 0, stamp, row.id])
-    return
+    return row.id
   }
-  tx.executeSql("INSERT INTO tasks (id, title, day, important, done_at, wont_do, repeat, time, reminders, list_id, icon, series_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", [Ids.newId(), row.title, row.day, row.important, closed, wontDo ? 1 : 0, row.repeat, row.time, row.reminders, row.list_id, row.icon, row.id, stamp, stamp])
+  var copy = Ids.newId()
+  tx.executeSql("INSERT INTO tasks (id, title, day, important, done_at, wont_do, repeat, time, reminders, list_id, icon, series_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", [copy, row.title, row.day, row.important, closed, wontDo ? 1 : 0, row.repeat, row.time, row.reminders, row.list_id, row.icon, row.id, stamp, stamp])
   tx.executeSql("UPDATE tasks SET day = ?, notified_at = ?, updated_at = ? WHERE id = ?", [nextOpenDate(tx, row.id, row.day, row.repeat), stamp, stamp, row.id])
+  return copy
 }
 
 // Reopening a closed copy of a repeating task undoes it: the copy goes and the
@@ -480,14 +501,18 @@ function reopenRow(tx, row, stamp) {
 // Checks or unchecks a task; unchecking also reopens a Won't Do one.
 // `onDue` true marks a late task done on its due day (at its time, or noon
 // local without one) instead of now: it was done then, only checked late.
+// Returns the id that unchecks it again: a repeating task's closed copy has
+// one of its own.
 function setDone(db, id, done, now, onDue) {
   var key = checkId(id)
   var stamp = nowIso(now)
+  var closed = key
   db.transaction(function(tx) {
     var row = rowById(tx, key)
-    if (done && !isClosed(row)) closeRow(tx, row, stamp, false, onDue ? dueStamp(row) : null)
+    if (done && !isClosed(row)) closed = closeRow(tx, row, stamp, false, onDue ? dueStamp(row) : null)
     else if (!done && isClosed(row)) reopenRow(tx, row, stamp)
   })
+  return closed
 }
 
 // Closes an open task without counting it as done (TickTick's Won't Do).

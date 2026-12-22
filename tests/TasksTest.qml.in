@@ -227,6 +227,39 @@ ShellRoot {
     expect(left("2020-01-10") === "1 late", "a late task counts and makes it late: " + left("2020-01-10"))
     expect(left("2020-01-11") === "2 late", "on the next day today's task and the late one count: " + left("2020-01-11"))
 
+    // How much of today is done (the panel's bell), on days no other check uses.
+    var progress = function(day) { var p = TaskStore.todayProgress(db, day); return p.done + "/" + p.total }
+    // Local noon: the day a task is done on is the local one, anywhere.
+    var noon = function(day) { var d = day.split("-").map(Number); return new Date(d[0], d[1] - 1, d[2], 12).toISOString() }
+    TaskStore.remove(db, TaskStore.listDay(db, "2020-01-09", "2020-01-09").open[0].id)
+    TaskStore.remove(db, TaskStore.listDay(db, "2020-01-11", "2020-01-11").open[0].id)
+    expect(progress("2020-02-10") === "0/0", "a day with nothing is 0 of 0: " + progress("2020-02-10"))
+    var first = TaskStore.create(db, "Uma", "2020-02-10", false)
+    var second = TaskStore.create(db, "Duas", "2020-02-10", false)
+    var late = TaskStore.create(db, "De ontem", "2020-02-09", false)
+    var later = TaskStore.create(db, "De amanhã", "2020-02-11", false)
+    expect(progress("2020-02-10") === "0/3", "today's and the late ones count, tomorrow's does not: " + progress("2020-02-10"))
+    TaskStore.setDone(db, first, true, noon("2020-02-10"))
+    TaskStore.setDone(db, late, true, noon("2020-02-10"))
+    expect(progress("2020-02-10") === "2/3", "a late one done today counts as done: " + progress("2020-02-10"))
+    TaskStore.setDone(db, later, true, noon("2020-02-10"))
+    expect(progress("2020-02-10") === "2/3", "another day's task done today changes nothing: " + progress("2020-02-10"))
+    TaskStore.setDone(db, late, false)
+    TaskStore.setDone(db, late, true, noon("2020-02-10"), true)
+    expect(progress("2020-02-10") === "1/2", "a late one done on its own day is that day's: " + progress("2020-02-10"))
+    TaskStore.setWontDo(db, second)
+    expect(progress("2020-02-10") === "1/1", "won't do leaves both sides: " + progress("2020-02-10"))
+    TaskStore.remove(db, first)
+    expect(progress("2020-02-10") === "0/0", "so does a deleted one: " + progress("2020-02-10"))
+
+    // What setDone returns unchecks it, a repeating task's closed copy too.
+    var daily = TaskStore.create(db, "Todo dia", "2020-02-12", false, "daily")
+    var copy = TaskStore.setDone(db, daily, true, noon("2020-02-12"))
+    expect(copy !== daily && TaskStore.find(db, daily).day === "2020-02-13" && progress("2020-02-12") === "1/1", "a repeating task closes a copy and moves on: " + progress("2020-02-12"))
+    TaskStore.setDone(db, copy, false)
+    expect(TaskStore.find(db, daily).day === "2020-02-12" && progress("2020-02-12") === "0/1", "unchecking the copy brings it back: " + progress("2020-02-12"))
+    expect(TaskStore.setDone(db, second = TaskStore.create(db, "Avulsa", "2020-02-12", false), true) === second, "a one-off task keeps its own id")
+
     var reopened = TaskStore.open("suzu-test")
     expect(TaskStore.listDay(reopened, today, today).open.length === 2, "tasks persist across a reopen")
     expect(TaskStore.listDay(reopened, "2026-12-18", today).open.filter(function(t) { return t.title === "Academia às 18" })[0].reminders.join(",") === "0,5,10", "the reminders persist across a reopen")

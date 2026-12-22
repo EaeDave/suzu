@@ -1,6 +1,8 @@
 package xyz.eaedave.suzu.widget
 
+import android.app.Activity
 import android.content.Context
+import android.graphics.drawable.Animatable
 import android.widget.CheckBox
 import android.widget.FrameLayout
 import android.widget.RadioButton
@@ -21,8 +23,11 @@ import androidx.glance.text.EmittableText
 import androidx.glance.text.TextDecoration
 import androidx.test.core.app.ApplicationProvider
 import java.time.LocalDate
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import xyz.eaedave.suzu.data.HabitFields
@@ -56,6 +61,25 @@ class WidgetTest : StoreTest() {
   }
 
   private fun habit(title: String) = db.habits.create(HabitFields(title, "goal", (0..6).toList(), goal = 12.0, unit = "copos", step = 1.0), today.toString())
+
+  @Test
+  fun boxDrawsItsCheckOnlyWhenTapped() {
+    val id = db.tasks.create("Academia", today.toString())
+    // On a screen, as the launcher has it: a view just put there shows its state at once.
+    fun onScreen(task: Task) = box(task).also { Robolectric.buildActivity(Activity::class.java).setup().get().setContentView(it) }
+    val open = onScreen(db.tasks.find(id))
+    // The box shows the animated check only on its way there.
+    fun drawing(box: CheckBox) = box.buttonDrawable!!.current is Animatable
+    assertFalse("an open box stands still", drawing(open))
+    open.isChecked = true
+    assertTrue("a tap draws the check", drawing(open))
+    db.tasks.setDone(id, true)
+    val done = onScreen(db.tasks.find(id))
+    assertTrue(done.isChecked)
+    assertFalse("a widget redrawn with it done just shows it", drawing(done))
+    done.isChecked = false
+    assertFalse("unchecking just shows", drawing(done))
+  }
 
   @Test
   fun overdueShowsOnlyOnToday() {

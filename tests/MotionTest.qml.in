@@ -1,0 +1,318 @@
+import QtQuick
+import Quickshell
+import qs.Commons
+import "brand"
+import "brand/Swing.js" as Swing
+import "tasks"
+import "tasks/TaskStore.js" as TaskStore
+import "lists/ListStore.js" as ListStore
+
+// What moves, with Omarchy's animations on: the bell's swing, the task list
+// closing up after a check, and the counts that roll. Steps are [how long to
+// wait before it, what to do and check].
+ShellRoot {
+  id: root
+
+  Component.onCompleted: Style.reduceMotion = false
+
+  readonly property var db: TaskStore.open("suzu-motion-test")
+  readonly property string today: "2026-12-15"
+  property string day: today
+  property var filter: null
+  property int revision: 0
+  property int cleared: 0
+  property var sounds: []
+  property var ids: ({})
+  property var rowBefore: null
+  property real yBefore: 0
+  property int revisionBefore: 0
+  property int stepIndex: 0
+  property bool failed: false
+
+  function fail(message) {
+    root.failed = true
+    console.log("motion-test: FAIL " + message)
+    Qt.quit()
+    throw new Error(message)
+  }
+
+  function expect(condition, message) {
+    if (!condition) fail(message)
+  }
+
+  function add(title, dayKey, repeat, listId) {
+    root.ids[title] = TaskStore.create(root.db, title, dayKey || root.today, false, repeat || "", "", [], listId || null, "")
+  }
+
+  function done(title) { return TaskStore.find(root.db, root.ids[title]).done }
+
+  // The row of a task on screen, or null.
+  function row(title) {
+    var found = null
+    var walk = function(item) {
+      if (item.objectName === "taskTitle" && item.text === title) found = item.parent
+      for (var i = 0; i < item.children.length; i++) walk(item.children[i])
+    }
+    walk(column)
+    return found
+  }
+
+  function rowY(title) { return row(title).mapToItem(column, 0, 0).y }
+
+  function find(item, name) {
+    for (var i = 0; i < item.children.length; i++) {
+      if (item.children[i].objectName === name) return item.children[i]
+      var found = find(item.children[i], name)
+      if (found) return found
+    }
+    return null
+  }
+
+  function check(title) { column.toggle(row(title).task) }
+
+  // Swings a bell of `size` pushed `degrees`, in frames of `seconds`, until it
+  // rests: how hard and when each hit was, when it first came back, when it stopped.
+  function swing(size, degrees, seconds) {
+    var state = Swing.still(), w = Swing.speed(size), out = { hits: [], times: [], back: 0, rest: 0 }
+    Swing.strike(state, degrees, w)
+    for (var at = 0; state.moving && at < 20; ) {
+      var was = state.bell
+      at += seconds
+      Swing.move(state, seconds, w).forEach(function(force) { out.hits.push(force); out.times.push(at) })
+      if (!out.back && was > 0 && state.bell <= 0) out.back = at
+    }
+    out.rest = at
+    out.end = state
+    return out
+  }
+
+  // Whether a bell pushed, and pushed again `gap` seconds later, rests in 12 s.
+  function rests(degrees, gap) {
+    var state = Swing.still(), w = Swing.speed(34)
+    Swing.strike(state, degrees, w)
+    for (var at = 0; at < gap; at += 0.1) Swing.move(state, 0.1, w)
+    if (gap > 0) Swing.strike(state, 27, w)
+    for (at = 0; state.moving && at < 12; at += 0.1) Swing.move(state, 0.1, w)
+    return !state.moving
+  }
+
+  readonly property var steps: [
+    [0, function() {
+      // A push rings it a few times, weaker each time, and it comes to rest.
+      var slow = root.swing(34, 27, 1 / 60)
+      root.expect(slow.hits.length >= 3 && slow.hits.every(function(h, i) { return i === 0 || h < slow.hits[i - 1] }), "each hit is weaker: " + slow.hits)
+      root.expect(slow.rest < 5 && slow.end.bell === 0 && slow.end.clapper === 0, "it rests straight within 5 s: " + slow.rest)
+      // The screen's frame rate changes nothing.
+      var fast = root.swing(34, 27, 1 / 200)
+      root.expect(fast.hits.length === slow.hits.length && Math.abs(fast.rest - slow.rest) < 0.05, "the same swing at 60 and 200 Hz: " + slow.rest + " " + fast.rest)
+      // A bigger bell is slower.
+      root.expect(root.swing(136, 27, 1 / 200).back > fast.back * 1.9, "four times the size takes twice as long: " + root.swing(136, 27, 1 / 200).back + " " + fast.back)
+      // Whatever the push, and a second one at any moment of the first, it
+      // comes to rest: one that does not would keep the screen drawing.
+      for (var push = 2; push <= 40; push++)
+        for (var gap = 0; gap <= 3; gap += 0.1)
+          root.expect(root.rests(push, gap), "pushed " + push + " degrees, again after " + gap.toFixed(1) + " s, it never rests")
+      root.expect(!bell.swinging && bell.angle === 0, "a bell nobody struck is still")
+      bell.ring(27)
+      root.expect(bell.swinging, "ring() swings it")
+    }],
+    [300, function() {
+      root.expect(bell.angle !== 0, "and it leaves its place")
+      Style.reduceMotion = true
+      quiet.ring(27)
+      root.expect(!quiet.swinging, "with animations off it does not swing")
+    }],
+    [60, function() {
+      root.expect(!bell.swinging && bell.angle === 0, "and one caught swinging stops: " + bell.angle)
+      Style.reduceMotion = false
+      ;["Uma", "Duas", "Três", "Quatro"].forEach(function(title) { root.add(title) })
+      root.revision++
+    }],
+    // A check is saved at once; the row stays, shown done, and nothing moves.
+    [100, function() {
+      root.yBefore = root.rowY("Quatro")
+      root.rowBefore = root.row("Quatro")
+      root.revisionBefore = root.revision
+      root.check("Uma")
+      root.expect(root.done("Uma") && root.sounds.join() === "complete", "a check is saved and heard at the click: " + root.sounds)
+    }],
+    [200, function() {
+      root.expect(root.row("Uma").closed && root.row("Uma").checked > 0, "its row stays and shows it done")
+      root.check("Duas")
+    }],
+    [300, function() {
+      root.expect(root.row("Uma") !== null && root.rowY("Quatro") === root.yBefore && root.revision === root.revisionBefore, "a second check holds the list still: " + root.rowY("Quatro") + " " + root.yBefore)
+      root.check("Três")
+      root.check("Três")
+      root.expect(!root.done("Três") && root.row("Três").closed === false, "a second click takes it back")
+      root.expect(root.sounds.length === 3, "taking back is quiet: " + root.sounds)
+    }],
+    // A little after the last click the list closes up once, sliding.
+    [480, function() {
+      root.expect(root.row("Uma") === null && root.row("Duas") === null && root.row("Três") !== null, "then the checked rows leave together")
+      root.expect(root.revision === root.revisionBefore + 1, "in one reload: " + (root.revision - root.revisionBefore))
+      root.expect(root.row("Quatro") === root.rowBefore, "the rows that stay are the same ones")
+      var y = root.rowY("Quatro")
+      root.expect(y < root.yBefore && y > root.yBefore - 64, "and slide up instead of jumping: " + y + " from " + root.yBefore)
+    }],
+    [400, function() {
+      root.expect(Math.abs(root.rowY("Quatro") - (root.yBefore - 64)) < 0.5, "to two rows higher: " + root.rowY("Quatro") + " from " + root.yBefore)
+      root.expect(root.cleared === 0, "with tasks left the day is not cleared")
+      // Another day just shows: no slide, no roll.
+      root.add("Outra", "2026-12-16")
+      root.add("Repete", root.today, "daily")
+      root.revision++
+    }],
+    [100, function() {
+      // A repeating task checked and taken back stays on its day.
+      root.check("Repete")
+      root.expect(TaskStore.find(root.db, root.ids["Repete"]).day === "2026-12-16", "a repeating task moves on at the click")
+      root.check("Repete")
+      root.expect(TaskStore.find(root.db, root.ids["Repete"]).day === root.today && !root.done("Repete"), "and comes back when taken back")
+      // Checked again, then on to the day it moved to: open there.
+      root.check("Repete")
+      root.revisionBefore = root.revision
+      root.day = "2026-12-16"
+      root.expect(root.revision === root.revisionBefore + 1, "changing day closes the list at once")
+    }],
+    [40, function() {
+      root.expect(root.row("Repete") !== null && !root.row("Repete").closed, "the same task is open on its next day")
+      // A task of another day clears nothing.
+      root.check("Repete")
+      root.check("Outra")
+    }],
+    [600, function() {
+      root.expect(root.cleared === 0 && root.done("Outra"), "checking all of tomorrow does not clear today")
+      root.day = root.today
+    }],
+    [60, function() {
+      root.expect(!column.settling && root.row("Três") !== null, "back on today")
+      root.yBefore = root.find(column, "completedHeader").y
+    }],
+    [250, function() {
+      root.expect(root.find(column, "completedHeader").y === root.yBefore, "another day is in place at once, nothing slides: " + root.yBefore + " then " + root.find(column, "completedHeader").y)
+      // A task in another list keeps the day open even when a filter hides it.
+      var list = ListStore.create(root.db, "Trabalho")
+      root.add("Da lista", root.today, "", list)
+      root.check("Três")
+      root.check("Quatro")
+      root.filter = ListStore.create(root.db, "Casa")
+      root.add("Da casa", root.today, "", root.filter)
+      root.revision++
+    }],
+    [60, function() {
+      root.expect(root.row("Da lista") === null, "the filter hides the other list")
+      root.check("Da casa")
+    }],
+    [600, function() {
+      root.expect(root.done("Da casa") && root.cleared === 0, "one left in any list keeps the day open")
+      root.filter = null
+    }],
+    [60, function() {
+      root.expect(root.row("Da lista") !== null, "and shows without the filter")
+      root.check("Da lista")
+      root.expect(root.cleared === 0, "the day clears when the list closes up, not at the click")
+    }],
+    [600, function() {
+      root.expect(root.cleared === 1, "the last check of today clears it, once: " + root.cleared)
+      // Won't do empties the day too, but is not a day done.
+      root.add("Pular")
+      root.revision++
+    }],
+    [60, function() {
+      column.openMenu(root.row("Pular").task, column, 10, 10)
+      column.wontDoMenuTask()
+      root.add("Sincronizada")
+      root.revision++
+    }],
+    [60, function() {
+      root.expect(root.cleared === 1, "won't do does not clear it")
+      // A sync's reload in the middle ends the closing without losing it.
+      root.check("Sincronizada")
+      root.revision++
+      root.expect(root.row("Sincronizada") === null && Object.keys(column.closing).length === 0, "a reload from elsewhere takes the row at once")
+      root.expect(root.cleared === 2, "and the day still clears: " + root.cleared)
+    }],
+    // Nothing left because the last one was done on another day: no day done here.
+    [500, function() {
+      root.day = root.today
+      TaskStore.listDay(root.db, root.today, root.today).done.forEach(function(t) { TaskStore.remove(root.db, t.id) })
+      root.add("Atrasada", "2026-12-10")
+      root.revision++
+    }],
+    [60, function() {
+      root.cleared = 0
+      root.check("Atrasada")
+      column.finishLate(true)
+    }],
+    [600, function() {
+      root.expect(root.done("Atrasada") && root.cleared === 0, "a day with nothing of its own done is not cleared: " + root.cleared)
+      root.cleared = 2
+    }],
+    // Counts roll only when told to.
+    [500, function() {
+      root.expect(root.cleared === 2, "nothing fires twice: " + root.cleared)
+      root.add("De amanhã", "2026-12-16")
+      root.day = "2026-12-16"
+    }],
+    [60, function() { root.check("De amanhã") }],
+    [600, function() {
+      root.expect(root.done("De amanhã") && root.cleared === 2, "with today clear, tomorrow's check does not clear it again: " + root.cleared)
+      number.text = "10/12"
+      root.expect(number.rolling && number.way === 1, "a count that grew rolls up")
+      number.text = "8/12"
+      root.expect(number.way === -1, "one that fell rolls down")
+      number.text = "1,5/2"
+      number.text = "1/2"
+      root.expect(number.way === -1, "half a glass less too, with a decimal comma")
+      number.rolls = false
+      number.text = "3/4"
+      root.expect(!number.rolling && number.text === "3/4", "and just shows when it should not roll")
+      console.log("motion-test: ok")
+      Qt.quit()
+    }]
+  ]
+
+  FloatingWindow {
+    implicitWidth: 620
+    implicitHeight: 480
+
+    Bell { id: bell }
+    Bell { id: quiet; x: 60 }
+    RollingText { id: number; x: 120; text: "9/12" }
+
+    TaskColumn {
+      id: column
+      x: 200
+      width: 420
+      height: parent.height
+      db: root.db
+      day: root.day
+      todayKey: root.today
+      listFilter: root.filter
+      lists: { root.revision; return ListStore.lists(root.db) }
+      revision: root.revision
+      dialogHost: column
+      onEdited: root.revision++
+      onDayCleared: root.cleared++
+      soundPlayer: "true"
+      onSoundPlayed: name => root.sounds.push(name)
+    }
+  }
+
+  Timer {
+    running: true
+    interval: 200
+    onTriggered: {
+      if (root.failed) return
+      try {
+        root.steps[root.stepIndex++][1]()
+      } catch (e) {
+        if (!root.failed) root.fail("step " + (root.stepIndex - 1) + " threw: " + e)
+      }
+      if (root.failed || root.stepIndex >= root.steps.length) return
+      interval = Math.max(1, root.steps[root.stepIndex][0])
+      start()
+    }
+  }
+}
