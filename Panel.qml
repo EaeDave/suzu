@@ -160,6 +160,8 @@ Panel {
     }
     else return
     ListStore.setPref(root.taskDb, key, value)
+    // What came due while they were off never rang: none of it waits to be seen.
+    if (key === "reminders.on" && value) TaskStore.see(root.taskDb)
   }
 
   function addHoliday(day, name, yearly) {

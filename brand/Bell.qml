@@ -27,6 +27,8 @@ Item {
   property real angle: 0
   property real clapperAngle: 0
   readonly property bool swinging: frames.running
+  // The clapper hit it this hard, 1 being a full one.
+  signal hit(real force)
 
   readonly property real unit: size / 100
   readonly property var motion: Swing.still()
@@ -54,6 +56,7 @@ Item {
       for (var i = 0; i < hits.length; i++) {
         echoes.itemAt(root.nextEcho).send(hits[i])
         root.nextEcho = (root.nextEcho + 1) % echoes.count
+        root.hit(hits[i])
       }
       if (!root.motion.moving) stop()
     }

@@ -2,11 +2,14 @@ import QtQuick
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
+import Quickshell.Wayland
 import qs.Commons
 import qs.Ui
 import "Model.js" as Model
 import "brand"
 import "tasks/TaskStore.js" as TaskStore
+import "lists/ListStore.js" as ListStore
+import "habits/HabitStore.js" as HabitStore
 import "reminders"
 import "sync"
 import "i18n"
@@ -160,68 +163,246 @@ BarWidget {
   ReminderClock {
     id: reminderClock
     barChimes: true
-    onStruck: quiet.running = true
+    habitsStay: !root.bar || root.bar.position !== "top" || root.bar.barHidden === true
+    onStruck: important => {
+      strike.important = important
+      strike.running = true
+    }
   }
 
-  // At a task's own time the bar's bell comes down and rings, unless Do Not
-  // Disturb hides the notice. Every bar runs a clock and only the first to
-  // check strikes, so it asks them all: the one on the screen in use lets it
-  // down and chimes as it rings. With none, the chime is right away.
+  // ---- The bell that tells. Every notice lets the bar's bell down to ring, and
+  //      it stays out while a task that rang waits to be seen (HangingBell).
+
+  function bars() {
+    return root.bar && typeof root.bar.moduleWidgets === "function" ? root.bar.moduleWidgets(root.moduleName) : [root]
+  }
+
+  // Every bar runs a clock and only the first to check strikes, so it asks them
+  // all, unless Do Not Disturb hides the notice: the one on the screen in use
+  // rings its bell and chimes with it. With none, the chime is right away.
   Process {
-    id: quiet
+    id: strike
+    property bool important: false
     command: [reminderClock.omarchyPath + "/bin/omarchy-shell", "notifications", "isDnd"]
     stdout: StdioCollector {
       onStreamFinished: {
-        if (text.trim() === "on") return
-        var bars = root.bar && typeof root.bar.moduleWidgets === "function" ? root.bar.moduleWidgets(root.moduleName) : [root]
-        if (!bars.some(function(widget) { return widget.dropBell() })) reminderClock.chime()
+        var quiet = text.trim() === "on"
+        root.bars().forEach(function(widget) { widget.quiet = quiet })
+        if (quiet) return
+        // What just rang is on every bar before any of them moves.
+        root.broadcast("reload")
+        var rung = root.bars().filter(function(widget) { return widget.ringBell(strike.important) })
+        if (rung.length > 0) rung[0].oweChime(strike.important)
+        else reminderClock.chime(strike.important)
       }
     }
   }
 
+  // What rang and nobody saw: the tasks, each with its list's name, and today's
+  // habits, with their step and how far they are. As text first, so the same
+  // ones counted again move nothing.
+  readonly property string waitingText: {
+    var panel = panelLoader.item
+    if (!panel) return "[]"
+    panel.taskRevision
+    root.minuteStamp
+    var db = panel.taskDb
+    if (ListStore.pref(db, "reminders.on", true) === false) return "[]"
+    var lists = ListStore.lists(db)
+    var now = Date.now()
+    var today = root.minuteStamp.slice(0, 10)
+    var tasks = TaskStore.waiting(db, now).map(function(task) {
+      var list = lists.filter(function(l) { return l.id === task.listId })[0]
+      return { id: task.id, day: task.day, title: task.title, time: task.time, icon: task.icon, important: task.important, list: list ? list.name : "" }
+    })
+    var habits = HabitStore.waiting(db, today, TaskStore.waitsSince(db, now), now).map(function(habit) {
+      var goal = habit.mode === "goal"
+      var far = function(amount) { return goal ? Lang.formatNumber(amount) + "/" + Lang.formatNumber(habit.goal) + (habit.unit ? " " + habit.unit : "") : "" }
+      return { id: habit.id, day: today, title: habit.title, time: habit.time, icon: habit.icon, important: false, habit: true,
+        step: goal ? "+" + Lang.formatNumber(habit.step) : "", progress: far(habit.amount), stepped: far(habit.amount + habit.step) }
+    })
+    return JSON.stringify(tasks.concat(habits).sort(function(a, b) { return (a.day + a.time).localeCompare(b.day + b.time) }))
+  }
+  readonly property var waiting: JSON.parse(waitingText)
+  readonly property var starred: waiting.filter(function(task) { return task.important })
+
+  // Do Not Disturb, asked again while something waits: the bell comes out once
+  // it is off. Quiet till the first answer.
+  property bool quiet: true
+  Timer {
+    running: root.waiting.length > 0
+    repeat: true
+    triggeredOnStart: true
+    interval: 15000
+    onTriggered: askQuiet.running = true
+  }
+  Process {
+    id: askQuiet
+    command: strike.command
+    stdout: StdioCollector { onStreamFinished: root.quiet = text.trim() === "on" }
+  }
+
+  // Seen: here or in the panel, on every bar and, by syncing, everywhere else.
+  function see() {
+    TaskStore.see(reminderClock.db)
+    root.broadcast("reload")
+  }
+  readonly property bool seeing: root.opened && root.waiting.length > 0
+  onSeeingChanged: if (root.seeing) Qt.callLater(root.see)
+
+  // On the tag: a habit takes a step, a task is done.
+  function answer(item) {
+    if (item.habit) root.stepHabit(item.id, item.day)
+    else root.complete(item.id)
+  }
+  function stepHabit(id, day) {
+    if (reminderClock.stepHabit(id, day)) root.broadcast("reload")
+  }
+  function complete(id) {
+    try {
+      TaskStore.setDone(reminderClock.db, id, true)
+      reminderClock.soundDone()
+    } catch (e) {
+      // Deleted meanwhile, by a sync: it only leaves the tag.
+      console.log("suzu bell: " + e.message)
+    }
+    root.broadcast("reload")
+  }
+
+  // The chime waits for the bell to ring; one taken away before that leaves it
+  // to play right then.
+  property bool chimeOwed: false
+  property bool chimeImportant: false
+  function oweChime(important) {
+    root.chimeImportant = important
+    root.chimeOwed = true
+  }
+  function payChime() {
+    if (root.chimeOwed) reminderClock.chime(root.chimeImportant)
+    root.chimeOwed = false
+  }
+
+  // Whether this bar's bell rings: on the screen in use, or on every screen that
+  // a starred task took.
+  function ringBell(important) {
+    if (Style.duration(1) === 0) return false
+    if (root.curtained) {
+      if (important) curtain.item.ring()
+      return important
+    }
+    var screen = root.QsWindow.window ? root.QsWindow.window.screen : null
+    if (!screen || root.bellBlocked || !root.focusedHere) return false
+    bellDrop.active = true
+    if (!bellDrop.item || bellDrop.item.bell.ringing) return false
+    bellDrop.item.bell.ring()
+    return true
+  }
+  readonly property bool focusedHere: {
+    var screen = root.QsWindow.window ? root.QsWindow.window.screen : null
+    return !Hyprland.focusedMonitor || (screen !== null && Hyprland.monitorFor(screen) === Hyprland.focusedMonitor)
+  }
+
   // Asks the bar to say when a fullscreen window covers it (underFullscreen).
   readonly property bool acceptsUnderFullscreen: true
-  // 1 while the bell is down, on its way to the bar's little one.
-  property real bellAway: bellDrop.item && bellDrop.item.out ? 1 : 0
+  // 1 while the bell is out, on its way to the bar's little one.
+  property real bellAway: root.curtained || (bellDrop.item && bellDrop.item.bell.out) ? 1 : 0
   Behavior on bellAway { NumberAnimation { duration: Style.duration(280); easing.type: Easing.InOutSine } }
 
   // Nowhere to hang from, or something in its place: the panel opens right there.
   readonly property bool bellBlocked: !root.bar || root.bar.position !== "top" || root.bar.barHidden === true
     || root.bar.sessionLocked === true || root.underFullscreen || root.opened
   onBellBlockedChanged: if (root.bellBlocked) bellDrop.active = false
+  readonly property bool bellWaits: root.waiting.length > 0 && !root.quiet && !root.bellBlocked && !root.curtained
+  onBellWaitsChanged: if (root.bellWaits) bellDrop.active = true
 
-  // The notice's chime waits for the bell to ring; a bell taken away before
-  // that leaves it to play right then.
-  property bool chimeOwed: false
-
-  // Whether this bar let its bell down.
-  function dropBell() {
-    var screen = root.QsWindow.window ? root.QsWindow.window.screen : null
-    var focused = Hyprland.focusedMonitor
-    if (!screen || (focused && Hyprland.monitorFor(screen) !== focused)) return false
-    // One still down has rung already, or is about to: this chime is its own.
-    if (root.bellBlocked || bellDrop.active || !pendingRow.visible || Style.duration(1) === 0) return false
-    bellDrop.active = true
-    root.chimeOwed = bellDrop.item !== null
-    return root.chimeOwed
-  }
-
-  function payChime() {
-    if (root.chimeOwed) reminderClock.chime()
-    root.chimeOwed = false
+  // Under the bar's bell, or under the clock when it shows none. Placed again
+  // as the clock's text moves it.
+  readonly property real bellMiddle: {
+    root.displayText
+    root.pendingText
+    root.width
+    root.minuteStamp
+    bellDrop.active
+    curtain.active
+    var from = pendingRow.visible ? barMark : button
+    return from.mapToItem(null, from.width / 2, 0).x
   }
 
   LazyLoader {
     id: bellDrop
-    onActiveChanged: if (!active) root.payChime()
+    onActiveChanged: if (!active && !root.curtained) root.payChime()
 
     BellDrop {
+      id: drop
       screen: root.QsWindow.window.screen
-      middle: barMark.mapToItem(null, barMark.width / 2, 0).x
+      middle: root.bellMiddle
       barSize: root.barSize
+      bell.tasks: root.bellWaits ? root.waiting : []
+      bell.big: root.bellWaits && root.starred.length > 0
+      bell.fontFamily: button.fontFamily
+      bell.onRang: root.payChime()
+      bell.onHit: force => { if (waves.item) waves.item.send(force) }
+      bell.onSeen: root.see()
+      bell.onAnswered: item => root.answer(item)
+      // Not while its own animation is still running this.
+      bell.onGone: Qt.callLater(function() { if (!root.bellWaits && !drop.bell.ringing) bellDrop.active = false })
+    }
+  }
+
+  // A starred one's waves, and the line around the screen while it waits.
+  LazyLoader {
+    id: waves
+    active: root.bellWaits && root.starred.length > 0
+
+    BellWaves {
+      screen: root.QsWindow.window.screen
+      middle: root.bellMiddle
+      from: bellDrop.item ? bellDrop.item.bell.middle : 0
+      barSize: root.barSize
+    }
+  }
+
+  // Two minutes without a touch, and nothing playing: nobody is at the
+  // computer, so a starred one takes the whole screen, over a fullscreen window
+  // too, and keeps it till someone answers. The lock screen covers it all.
+  IdleMonitor {
+    id: idle
+    timeout: 120
+    respectInhibitors: true
+  }
+  readonly property bool curtainWanted: root.starred.length > 0 && !root.quiet && !!root.bar && root.bar.position === "top"
+    && root.bar.barHidden !== true && root.bar.sessionLocked !== true && !root.opened
+  readonly property bool curtainDue: root.curtainWanted && idle.isIdle
+  property bool curtained: false
+  onCurtainDueChanged: if (root.curtainDue) root.hangCurtain()
+  function hangCurtain() {
+    curtain.active = true
+    root.curtained = curtain.item !== null
+  }
+  onCurtainWantedChanged: {
+    if (root.curtained && !root.curtainWanted) curtain.item.close()
+  }
+
+  LazyLoader {
+    id: curtain
+    onActiveChanged: if (!active) root.payChime()
+
+    BellCurtain {
+      screen: root.QsWindow.window.screen
+      middle: root.bellMiddle
+      barSize: root.barSize
+      tasks: root.starred
+      primary: root.focusedHere
+      fontFamily: button.fontFamily
       onRang: root.payChime()
-      // Not while its own animation or timer is still running this.
-      onDone: Qt.callLater(function() { bellDrop.active = false })
+      onSeen: root.see()
+      onCompleted: id => root.complete(id)
+      onGone: Qt.callLater(function() {
+        root.curtained = false
+        curtain.active = false
+        // Due again while it was closing.
+        if (root.curtainDue) root.hangCurtain()
+      })
     }
   }
 
@@ -268,9 +449,7 @@ BarWidget {
     function hide(): void { root.close() }
     function toggle(): void { root.togglePanel() }
     // A habit notice's button: one step on the notice's day.
-    function habitStep(id: string, day: string): void {
-      if (reminderClock.stepHabit(id, day)) root.broadcast("reload")
-    }
+    function habitStep(id: string, day: string): void { root.stepHabit(id, day) }
   }
 
   WidgetButton {

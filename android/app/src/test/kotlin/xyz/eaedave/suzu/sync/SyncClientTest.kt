@@ -64,6 +64,26 @@ class SyncClientTest : StoreTest() {
       expect(client.sync().let { it.ok && it.release == null }, "no release, or an odd one, is a normal sync")
     }
   }
+
+  @Test
+  fun aServerFromBeforeTheBell() {
+    val bodies = mutableListOf<String>()
+    // What v0.1.10 answers.
+    var refusal = """{"error":"changes[1].table is \"bell_seen\", expected one of tasks, lists, habits, habit_logs, habit_times, custom_holidays"}"""
+    val client = SyncClient(db, { _, _, _, body ->
+      bodies += body!!
+      if ("bell_seen" in body) Response(400, refusal) else Response(200, """{"rev":1,"more":false,"changes":[]}""")
+    })
+    client.connect("http://127.0.0.1:1", "secret")
+    db.tasks.create("Pagar luz", "2026-12-20", now = "2026-12-18T10:00:00.000Z")
+    db.write { it.exec("INSERT INTO bell_seen (id, at, updated_at) VALUES ('bell', '2026-12-18T15:00:00.000Z', '2026-12-18T15:00:00.000Z')") }
+    expect(client.sync().ok && client.dirtyCount() == 0, "a refused bell does not stop the sync")
+    expect(bodies.size == 2 && "Pagar luz" in bodies[1], "and what was sent with it goes: $bodies")
+    // Refused over another row, the bell is still to be told.
+    refusal = """{"error":"changes[0].tasks.title is missing, expected text"}"""
+    db.write { it.exec("UPDATE bell_seen SET at = '2026-12-18T16:00:00.000Z', updated_at = '2026-12-18T16:00:00.000Z'") }
+    expect(!client.sync().ok && client.dirtyCount() == 1, "any other refusal is an error, and marks nothing")
+  }
 }
 
 /**
@@ -188,6 +208,16 @@ class SyncServerTest : StoreTest() {
     b.sync()
     a.sync()
     expect(db.holidays.list().none { it.id == id }, "a deletion travels back")
+  }
+
+  @Test
+  fun aSeenBellTravels() {
+    assumeTrue("needs the sync server: run android/test/run.sh", url != null)
+    val a = SyncClient(db).also { it.connect(url!!, token) }
+    db.write { it.exec("INSERT INTO bell_seen (id, at, updated_at) VALUES ('bell', '2026-12-18T15:00:00.000Z', '2026-12-18T15:00:01.000Z')") }
+    expect(a.sync().ok && a.dirtyCount() == 0, "a bell seen here goes up")
+    val (dbB, b) = phone()
+    expect(b.sync().ok && dbB.read { it.first("SELECT at FROM bell_seen WHERE id = 'bell'") }?.get("at") == "2026-12-18T15:00:00.000Z", "and is seen on the other phone")
   }
 
   @Test

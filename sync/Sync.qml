@@ -166,11 +166,17 @@ Item {
       if (xhr.readyState !== XMLHttpRequest.DONE || done) return
       done = true
       watchdog.destroy()
-      if (xhr.status !== 200) return root.finish(SyncClient.errorOf(xhr.status))
+      var refusesBell = SyncClient.refusesBell(xhr.status, xhr.responseText)
+      if (xhr.status !== 200 && !refusesBell) return root.finish(SyncClient.errorOf(xhr.status))
       try {
         // Connect pointed at another server meanwhile: this answer is the old
         // server's and must not mark anything as held by the new one.
         if (SyncClient.settings(root.db).server !== settings.server) return root.finish("")
+        // What the bell was told stays here, and the rest goes.
+        if (refusesBell) {
+          SyncClient.markSent(root.db, changes.filter(function(change) { return change.table === "bell_seen" }))
+          return root.step(settings, round + 1)
+        }
         var answer = JSON.parse(xhr.responseText)
         var rev = Number(answer.rev) || 0
         var rebuilt = rev < settings.rev

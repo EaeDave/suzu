@@ -27,9 +27,10 @@ Item {
   property string omarchyPath: Quickshell.env("OMARCHY_PATH") || "/usr/share/omarchy"
   property bool running: true
   // Played once per check that sends anything, by the bar when its bell rings
-  // (barChimes); "" plays nothing. It ships with the plugin, as loud as the
-  // task sounds.
+  // (barChimes); "" plays nothing. They ship with the plugin, as loud as the
+  // task sounds: a starred task at its own time has a bigger, lower bell.
   property string sound: sfx.file("reminder")
+  property string importantSound: sfx.file("important")
   property alias player: sfx.player
   Sfx { id: sfx }
   // Tests swap these for a fixed clock and a recorder.
@@ -39,11 +40,13 @@ Item {
   // The arguments of each notification, just before it is sent.
   signal sent(var args)
   signal chimed()
-  // A task's own time came just now: not a warning ahead of it, not a habit,
-  // not one found late (after a sleep) or gathered as missed.
-  signal struck()
-  // The bar plays the chime of that one, in time with its bell.
+  // A notice goes out now, for the bar's bell to ring and chime (barChimes);
+  // important when it is a starred task's own time.
+  signal struck(bool important)
   property bool barChimes: false
+  // A habit's notice stays till its step or ✕, as fetching the water takes longer
+  // than a notice does; not where the bar's bell waits with it.
+  property bool habitsStay: true
   // A sound played for a step from a notice's button.
   signal stepSounded(string name)
 
@@ -61,12 +64,21 @@ Item {
   // hides the notice and silences it too; the check runs in the spawned shell,
   // which gets only fixed paths, never task text. No -q: it hides the answer.
   // The volume comes from the settings (0 to 100), read at each chime.
-  function chime() {
-    if (root.sound === "") return
+  function chime(important) {
+    var sound = important ? root.importantSound : root.sound
+    if (sound === "") return
     root.chimed()
     var volume = (Number(ListStore.pref(root.db, "reminders.volume", 100)) / 100).toFixed(2)
     Quickshell.execDetached(["sh", "-c", '[ "$("$1" notifications isDnd 2>/dev/null)" = on ] || exec "$2" --volume "$4" "$3"', "suzu-chime",
-      root.omarchyPath + "/bin/omarchy-shell", root.player, root.sound, volume])
+      root.omarchyPath + "/bin/omarchy-shell", root.player, sound, volume])
+  }
+
+  // The panel's sound for something done from a notice or the bell's tag, under
+  // the panel's settings: the click is yours, Do Not Disturb or not.
+  function soundDone() {
+    if (ListStore.pref(root.db, "sound.on", true) === false) return
+    root.stepSounded("complete")
+    Quickshell.execDetached(sfx.command("complete", Number(ListStore.pref(root.db, "sound.volume", 100)) / 100))
   }
 
   function notice(entry, nowMs) {
@@ -98,11 +110,10 @@ Item {
 
   // A notice for a habit, new or replacing `replaceId`; -p prints its id
   // (a replaced notice that already closed comes back under a new one).
-  // A reminder is `sticky`: it waits for the step or ✕, as fetching the water
-  // takes longer than a notice stays; the update after a step confirms and
-  // leaves on its own. While the goal is not met, a button adds a step through
-  // the clock's IPC; its words are fixed, the habit's text never reaches a
-  // command.
+  // A reminder can be `sticky` (habitsStay); the update after a step confirms
+  // and leaves on its own. While the goal is not met, a button adds a step
+  // through the clock's IPC; its words are fixed, the habit's text never reaches
+  // a command.
   function habitArgs(habit, body, replaceId, day, sticky) {
     var args = [root.omarchyPath + "/bin/omarchy-notification-send", "-p"]
     if (replaceId > 0) args.push("-r", String(replaceId))
@@ -166,13 +177,7 @@ Item {
     }
     var habit = HabitStore.step(root.db, id, dayKey)
     if (!habit) return false
-    // The same sound as + in the panel, under the same settings: the click
-    // is yours, so it plays like the panel's, Do Not Disturb or not.
-    if (ListStore.pref(root.db, "sound.on", true) !== false) {
-      var volume = Number(ListStore.pref(root.db, "sound.volume", 100)) / 100
-      root.stepSounded("complete")
-      Quickshell.execDetached(sfx.command("complete", volume))
-    }
+    root.soundDone()
     var notice = HabitStore.lastNotificationId(root.db, habit.id, dayKey, Reminders.SESSION)
     root.sendHabit(root.habitArgs(habit, root.habitProgress(habit), notice, dayKey), habit.id, dayKey, "")
     return true
@@ -192,13 +197,15 @@ Item {
     // Reminders off in the settings: marked as handled, so turning them back
     // on does not bring a pile of old ones, and nothing is shown or played.
     if (ListStore.pref(root.db, "reminders.on", true) === false) return
-    var own = !missed && due.some(function(entry) { return entry.fireAt === entry.at && nowMs - entry.at < 60000 })
-    if ((due.length > 0 || habitNotices.length > 0) && !(own && root.barChimes)) root.chime()
-    if (own) root.struck()
+    if (due.length > 0 || habitNotices.length > 0) {
+      var important = due.some(function(entry) { return entry.task.important && entry.fireAt === entry.at })
+      if (root.barChimes) root.struck(important)
+      else root.chime(important)
+    }
     habitNotices.forEach(function(entry) {
       var progress = root.habitProgress(entry.habit)
       var last = HabitStore.lastNotificationId(root.db, entry.habit.id, today, Reminders.SESSION)
-      root.sendHabit(root.habitArgs(entry.habit, entry.latest + (progress !== "" ? " · " + progress : ""), last, today, true), entry.habit.id, today, entry.latest)
+      root.sendHabit(root.habitArgs(entry.habit, entry.latest + (progress !== "" ? " · " + progress : ""), last, today, root.habitsStay), entry.habit.id, today, entry.latest)
     })
     if (!missed) {
       due.forEach(function(entry) { root.notice(entry, nowMs) })

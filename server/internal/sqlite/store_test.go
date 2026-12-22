@@ -189,6 +189,7 @@ func TestEveryTableKeepsItsValues(t *testing.T) {
 		{"habit_logs", map[string]any{"id": "h-1:2026-12-17", "habit_id": "h-1", "day": "2026-12-17", "amount": 2.5, "goal": float64(12), "updated_at": stamp, "deleted_at": nil}},
 		{"habit_times", map[string]any{"id": "h-1:09:00", "habit_id": "h-1", "time": "09:00", "updated_at": stamp, "deleted_at": nil}},
 		{"custom_holidays", map[string]any{"id": "c-1", "day": "2026-06-05", "name": "Ponte", "yearly": float64(0), "created_at": stamp, "updated_at": stamp, "deleted_at": nil}},
+		{"bell_seen", map[string]any{"id": "bell", "at": stamp, "updated_at": stamp, "deleted_at": nil}},
 	}
 	doSync(t, store, 0, changes...)
 	got := rowsOf(t, doSync(t, store, 0))
