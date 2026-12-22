@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- From widget_check_off to widget_check_on: the outline gives way to the fill while the check is drawn, a stroke as wide as the finished check's own shape. -->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector
+            android:width="18dp"
+            android:height="18dp"
+            android:viewportWidth="18"
+            android:viewportHeight="18">
+            <path
+                android:name="fill"
+                android:fillAlpha="0"
+                android:fillColor="#40FAFCFB"
+                android:pathData="M2.435,0.635 H15.565 A1.8,1.8 0 0 1 17.365,2.435 V15.565 A1.8,1.8 0 0 1 15.565,17.365 H2.435 A1.8,1.8 0 0 1 0.635,15.565 V2.435 A1.8,1.8 0 0 1 2.435,0.635 Z" />
+            <path
+                android:name="outline"
+                android:pathData="M2.435,0.635 H15.565 A1.8,1.8 0 0 1 17.365,2.435 V15.565 A1.8,1.8 0 0 1 15.565,17.365 H2.435 A1.8,1.8 0 0 1 0.635,15.565 V2.435 A1.8,1.8 0 0 1 2.435,0.635 Z"
+                android:strokeWidth="1.27"
+                android:strokeColor="#8A8588" />
+            <group
+                android:scaleX="0.478"
+                android:scaleY="0.478"
+                android:translateX="3.145"
+                android:translateY="3.123">
+                <path
+                    android:name="check"
+                    android:pathData="M4.205,12.795 L9,17.585 L20.295,6.295"
+                    android:strokeWidth="2"
+                    android:strokeColor="#FAFCFB"
+                    android:trimPathEnd="0" />
+            </group>
+        </vector>
+    </aapt:attr>
+    <target android:name="fill">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:duration="180" android:propertyName="fillAlpha" android:valueFrom="0" android:valueTo="1" android:valueType="floatType" />
+        </aapt:attr>
+    </target>
+    <target android:name="outline">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:duration="180" android:propertyName="strokeAlpha" android:valueFrom="1" android:valueTo="0" android:valueType="floatType" />
+        </aapt:attr>
+    </target>
+    <target android:name="check">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:duration="180" android:interpolator="@android:interpolator/fast_out_slow_in" android:propertyName="trimPathEnd" android:valueFrom="0" android:valueTo="1" android:valueType="floatType" />
+        </aapt:attr>
+    </target>
+</animated-vector>

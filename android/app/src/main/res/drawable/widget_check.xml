@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The widget's task box: a real CheckBox, so the launcher flips it on the tap itself. -->
-<selector xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="@drawable/widget_check_on" android:state_checked="true" />
-    <item android:drawable="@drawable/widget_check_off" />
-</selector>
+<!--
+  The widget's task box: a real CheckBox, so the launcher flips it on the tap
+  itself, and draws the check as it does. Only that way: unchecking, and a
+  widget redrawn with the box already checked, just show.
+-->
+<animated-selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@+id/widget_check_done" android:drawable="@drawable/widget_check_on" android:state_checked="true" />
+    <item android:id="@+id/widget_check_open" android:drawable="@drawable/widget_check_off" />
+    <transition android:drawable="@drawable/widget_check_draw" android:fromId="@id/widget_check_open" android:toId="@id/widget_check_done" />
+</animated-selector>

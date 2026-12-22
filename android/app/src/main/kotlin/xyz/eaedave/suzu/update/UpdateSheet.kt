@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -233,14 +234,25 @@ fun UpdateSheet(
           Main(R.string.update_now, update)
           Other(R.string.update_skip, skip)
         }
-        is Step.Downloading -> {
+        // One branch for both, so the bell that filled is the one that cools.
+        is Step.Downloading, Step.Installing -> {
+          val download = step as? Step.Downloading
           Going(
-            if (step.total > 0) stringResource(R.string.update_bytes, megabytes(step.bytes), megabytes(step.total)) else stringResource(R.string.update_downloading),
-            if (step.total > 0) step.bytes.toFloat() / step.total else 0f,
+            when {
+              download == null -> stringResource(R.string.update_installing)
+              download.total > 0 -> stringResource(R.string.update_bytes, megabytes(download.bytes), megabytes(download.total))
+              else -> stringResource(R.string.update_downloading)
+            },
+            when {
+              download == null -> 1f
+              download.total > 0 -> download.bytes.toFloat() / download.total
+              else -> null
+            },
+            whole = download == null,
           )
-          Other(R.string.edit_cancel, cancel)
+          // Its room stays, or the sheet would shrink and drop the bell as it cools.
+          if (download != null) Other(R.string.edit_cancel, cancel) else Spacer(Modifier.height(54.dp))
         }
-        Step.Installing -> Going(stringResource(R.string.update_installing), 1f)
         is Step.Confirming -> {
           BasicText(stringResource(R.string.update_confirm), style = SuzuText.body)
           Main(R.string.update_install, confirm)
@@ -259,11 +271,12 @@ fun UpdateSheet(
 private fun megabytes(bytes: Long) = (bytes / 1e6).roundToInt()
 
 @Composable
-private fun Going(text: String, fraction: Float) {
-  BasicText(text, style = SuzuText.body)
-  Spacer(Modifier.height(12.dp))
-  Box(Modifier.fillMaxWidth().height(4.dp).background(SuzuColors.divider).progressSemantics(fraction)) {
-    Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).height(4.dp).background(SuzuColors.accent))
+private fun Going(text: String, fraction: Float?, whole: Boolean) {
+  Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+    Spacer(Modifier.height(10.dp))
+    CastingBell(fraction, whole, Modifier.size(112.dp).then(if (fraction == null) Modifier.progressSemantics() else Modifier.progressSemantics(fraction)))
+    Spacer(Modifier.height(20.dp))
+    BasicText(text, style = SuzuText.body)
   }
 }
 
