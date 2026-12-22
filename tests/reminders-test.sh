@@ -83,8 +83,10 @@ run_case off
 # Each chime played the plugin's own sound once, a file that is there, at the
 # settings' volume: full, but one at 50. Each step from a notice's button
 # played the complete sound.
-[[ "$(grep -cx -- "--volume [01]\.[0-9][0-9] $tmp/config/sounds/reminder.wav" "$tmp/played")" -eq "$chimes" ]] ||
-  fail "the reminder sound played $(grep -c reminder.wav "$tmp/played") times, expected $chimes: $(sort -u "$tmp/played")"
+[[ "$(grep -cxE -- "--volume [01]\.[0-9][0-9] $tmp/config/sounds/(reminder|important).wav" "$tmp/played")" -eq "$chimes" ]] ||
+  fail "the reminder sounds played $(grep -cE '(reminder|important).wav' "$tmp/played") times, expected $chimes: $(sort -u "$tmp/played")"
+# A starred task at its own time, once here, has a sound of its own.
+[[ "$(grep -c important.wav "$tmp/played")" -eq 1 && -s "$tmp/config/sounds/important.wav" ]] || fail "the starred sound played $(grep -c important.wav "$tmp/played") times, expected 1"
 [[ "$(grep -cx -- "--volume [01]\.[0-9][0-9] $tmp/config/sounds/complete.wav" "$tmp/played")" -eq "$steps" && "$(wc -l <"$tmp/played")" -eq "$((chimes + steps))" ]] ||
   fail "the player ran $(wc -l <"$tmp/played") times, expected $chimes chimes and $steps steps: $(sort | uniq -c <"$tmp/played")"
 [[ "$(grep -c -- "--volume 0.50 .*reminder.wav" "$tmp/played")" -eq 1 ]] || fail "the reminders volume did not reach the player: $(sort | uniq -c <"$tmp/played")"
@@ -95,7 +97,7 @@ run_case off
 # not; a step clicked on a notice still answers with its sound.
 run_case on
 [[ "$(wc -c <"$tmp/calls")" -eq "$sent" ]] || fail "with Do Not Disturb the notifier ran $(wc -c <"$tmp/calls") times, expected $sent"
-! grep -q reminder.wav "$tmp/played" || fail "the reminder sound played with Do Not Disturb on"
+! grep -qE '(reminder|important).wav' "$tmp/played" || fail "the reminder sound played with Do Not Disturb on"
 [[ "$(wc -l <"$tmp/played")" -eq "$steps" ]] || fail "with Do Not Disturb the steps played $(wc -l <"$tmp/played") sounds, expected $steps"
 
 printf '%s\n' 'reminders-test: ok'

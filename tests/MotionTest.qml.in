@@ -4,6 +4,7 @@ import qs.Commons
 import "brand"
 import "brand/Swing.js" as Swing
 import "tasks"
+import "reminders"
 import "tasks/TaskStore.js" as TaskStore
 import "lists/ListStore.js" as ListStore
 
@@ -94,6 +95,16 @@ ShellRoot {
     if (gap > 0) Swing.strike(state, 27, w)
     for (at = 0; state.moving && at < 12; at += 0.1) Swing.move(state, 0.1, w)
     return !state.moving
+  }
+
+  // What the bar's bell said, in order.
+  property var told: []
+  property int bellHits: 0
+  function waits(id, title) { return { id: id, title: title, time: "15:00", icon: "" } }
+  function tag() { return find(hanging, "bellTag") }
+  function answered(word, left) {
+    root.told = root.told.concat([word])
+    hanging.tasks = left
   }
 
   readonly property var steps: [
@@ -268,6 +279,110 @@ ShellRoot {
       number.rolls = false
       number.text = "3/4"
       root.expect(!number.rolling && number.text === "3/4", "and just shows when it should not roll")
+      // The bar's bell. With nothing waiting it rings and goes back up.
+      hanging.ready = true
+      root.expect(root.told.join() === "gone", "one with nothing to tell says so: " + root.told)
+      root.told = []
+      hanging.ring()
+    }],
+    [1500, function() {
+      root.expect(root.told.join() === "rang" && root.bellHits > 0 && hanging.at === hanging.down, "it comes down and rings once: " + root.told + " at " + hanging.at)
+      root.expect(hanging.reach.width === 0, "and lets the pointer through")
+    }],
+    [3400, function() {
+      root.expect(root.told.join() === "rang,gone" && hanging.at === hanging.up, "then it goes back up: " + root.told + " at " + hanging.at)
+      // With a task waiting it stays.
+      root.told = []
+      hanging.tasks = [root.waits("a", "Revisar"), root.waits("b", "Ligar")]
+    }],
+    [900, function() {
+      root.expect(hanging.at === hanging.peeking && !hanging.telling, "a task that waits keeps it peeking, its tag away: " + hanging.at)
+      hanging.ring()
+    }],
+    [3800, function() {
+      root.expect(root.told.join() === "rang" && hanging.at === hanging.down, "rung, it stays down for a while: " + root.told + " at " + hanging.at)
+      hanging.held = false
+    }],
+    [900, function() {
+      root.expect(hanging.at === hanging.peeking, "then draws back to peek: " + hanging.at)
+      hanging.pointed = true
+    }],
+    [500, function() {
+      root.expect(hanging.at === hanging.near && hanging.telling && root.tag().opacity === 1 && hanging.reach.height > root.tag().y, "the pointer brings it down with its tag: " + hanging.at)
+      root.tag().check(hanging.tasks[0])
+      root.expect(root.told.join() === "rang,done a" && hanging.tasks.length === 1, "a check on the tag is saved at the click: " + root.told)
+      root.expect(root.tag().shown.length === 2, "and the row stays a moment")
+      root.tag().check(root.tag().shown[0])
+      root.expect(root.told.join() === "rang,done a", "one check only")
+    }],
+    [700, function() {
+      root.expect(root.tag().shown.length === 1 && hanging.at === hanging.near, "then the row leaves and the other still waits")
+      root.tag().check(hanging.tasks[0])
+      root.expect(hanging.tasks.length === 0 && hanging.telling, "the last one's check shows too")
+    }],
+    [250, function() {
+      root.expect(hanging.at === hanging.near && hanging.telling, "and stays a moment before it all goes up: " + hanging.at)
+    }],
+    [1300, function() {
+      root.expect(root.told.join() === "rang,done a,done b,gone" && hanging.at === hanging.up, "with none left it goes up: " + root.told)
+      hanging.pointed = false
+      root.told = []
+      hanging.tasks = [root.waits("c", "Pagar")]
+    }],
+    [900, function() {
+      hanging.pull()
+      hanging.pull()
+      root.expect(root.told.length === 0 && !hanging.telling, "a click tugs it first")
+    }],
+    [900, function() {
+      root.expect(root.told.join() === "seen,gone" && hanging.at === hanging.up, "then it is seen, once, and goes up: " + root.told)
+      // A starred one's is bigger, and stays down with its tag.
+      root.told = []
+      hanging.big = true
+      hanging.tasks = [root.waits("d", "Entregar")]
+    }],
+    [1000, function() {
+      root.expect(hanging.at === hanging.down && hanging.telling && root.tag().alone, "a starred one hangs with its tag open: " + hanging.at)
+      hanging.tasks = []
+      hanging.big = false
+      root.expect(hanging.large, "and leaves as big as it came")
+    }],
+    [1400, function() {
+      root.expect(root.told.join() === "gone" && hanging.at === hanging.up, "seen elsewhere, it goes up by itself: " + root.told)
+      hanging.big = false
+      hanging.tasks = [root.waits("f", "Comum")]
+    }],
+    [900, function() {
+      // A starred one rings with a plain one peeking, and is done from the tag.
+      var before = hanging.at
+      hanging.big = true
+      hanging.tasks = hanging.tasks.concat([root.waits("g", "Com estrela")])
+      root.expect(before === hanging.peeking + hanging.full - Style.space(76) && hanging.at === before, "it grows from where it is: " + before + " " + hanging.at)
+    }],
+    [1000, function() {
+      root.expect(hanging.at === hanging.down && root.tag().big, "and comes down")
+      root.told = []
+      root.tag().check(hanging.tasks[1])
+      hanging.big = false
+      root.expect(root.told.join() === "done g" && hanging.at === hanging.down && hanging.telling && root.tag().big, "done from the tag, it stays as it is for a moment: " + hanging.at)
+    }],
+    [1500, function() {
+      root.expect(!root.tag().big && hanging.at === hanging.peeking, "then the plain one goes on peeking: " + hanging.at)
+      hanging.tasks = []
+    }],
+    [900, function() {
+      root.expect(hanging.at === hanging.up, "till it goes too: " + hanging.at)
+      // With the animations off it is just there, and just gone.
+      Style.reduceMotion = true
+      root.told = []
+      hanging.tasks = [root.waits("e", "Sem animar")]
+    }],
+    [60, function() {
+      root.expect(hanging.at === hanging.peeking, "with the animations off it peeks at once: " + hanging.at)
+      hanging.pull()
+    }],
+    [60, function() {
+      root.expect(root.told.join() === "seen,gone" && hanging.at === hanging.up, "and leaves at once: " + root.told)
       console.log("motion-test: ok")
       Qt.quit()
     }]
@@ -279,6 +394,16 @@ ShellRoot {
 
     Bell { id: bell }
     Bell { id: quiet; x: 60 }
+    HangingBell {
+      id: hanging
+      width: 400
+      height: 440
+      onRang: root.told = root.told.concat(["rang"])
+      onHit: root.bellHits++
+      onGone: root.told = root.told.concat(["gone"])
+      onSeen: root.answered("seen", [])
+      onAnswered: item => root.answered("done " + item.id, hanging.tasks.filter(function(t) { return t.id !== item.id }))
+    }
     RollingText { id: number; x: 120; text: "9/12" }
 
     TaskColumn {

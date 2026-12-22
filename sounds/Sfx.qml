@@ -14,7 +14,7 @@ QtObject {
   property real volume: 1
   readonly property string dir: decodeURIComponent(Qt.resolvedUrl(".").toString().replace(/^file:\/\//, ""))
 
-  // The path of a sound by name: complete, wont-do, delete, reminder.
+  // The path of a sound by name: complete, wont-do, delete, reminder, important.
   function file(name) {
     return root.dir + name + ".wav"
   }

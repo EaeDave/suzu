@@ -40,7 +40,7 @@ Check a task on the phone and it leaves the desktop a moment later. Type one on 
 - **Repeats.** Daily, weekdays, chosen days of the week, monthly or yearly. Finish one and it moves to the next date.
 - **Habits.** Drink 8 glasses, read 20 pages: tap + and watch the bar fill.
 - **Reminders that ring.** Up to three per task, with a sound, even with the panel closed. Missed ones wait for you at the next login.
-- **A real bell.** The one by the date fills as the day gets done and rings when you check off the last task there. When a task's time comes, the bar's bell drops down on a thread, rings and goes back up; not over a fullscreen window, nor with Do Not Disturb. `omarchy toggle animations` turns all of it off.
+- **A real bell.** The one by the date fills as the day gets done and rings when you check off the last task there. When something is due, the bar's bell drops down on a thread, rings, and stays peeking out until you've seen it: point at it to read what rang and check it off right there, or click to send it back up. A starred task gets a bigger, deeper bell, and after two minutes with nobody at the computer it takes the whole screen. In a fullscreen window you only hear it, and Do Not Disturb keeps it away. `omarchy toggle animations` turns the motion off.
 - **Holidays where you live.** Pick your state and city in Brazil and the calendar marks national, state and city holidays and days off, each with the law behind it, plus dates like Mother's Day. Add your own when the city decrees a long weekend.
 - **A widget, not an app.** On Android the whole thing lives on your home screen: tick, add and edit without opening anything.
 - **Yours, offline first.** Everything works with no account and no internet. Sync is a small server you run yourself, if you want it.
@@ -69,7 +69,7 @@ For the sync server, the Android app and everything else, point your AI agent at
 
 ## Credits
 
-The sound `delete.wav` comes from the [freedesktop sound theme](https://gitlab.freedesktop.org/xdg/xdg-sound-theme): *trash-empty* by Dr. Richard Boulanger et al ([Berklee44v10](http://www.archive.org/details/Berklee44v10), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)). `complete.wav`, `wont-do.wav` and `reminder.wav` were made for Suzu.
+The sound `delete.wav` comes from the [freedesktop sound theme](https://gitlab.freedesktop.org/xdg/xdg-sound-theme): *trash-empty* by Dr. Richard Boulanger et al ([Berklee44v10](http://www.archive.org/details/Berklee44v10), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)). `complete.wav`, `wont-do.wav`, `reminder.wav` and `important.wav` were made for Suzu.
 
 Holiday data comes from [feriados-municipais-br](https://github.com/phsa7/feriados-municipais-br) (CC0) and [feriados-brasil](https://github.com/joaopbini/feriados-brasil) (MIT, [`holidays/LICENSE-feriados-brasil.txt`](holidays/LICENSE-feriados-brasil.txt)), turned into yearly rules by [`holidays/build/build.py`](holidays/build/build.py). Macaé's dates were read from the city's own laws and gazette.
 
