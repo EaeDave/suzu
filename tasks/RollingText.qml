@@ -26,6 +26,9 @@ Item {
   implicitHeight: label.implicitHeight
   baselineOffset: label.baselineOffset
 
+  // What a count starts with, "1,5/2" too.
+  function count(text) { return parseFloat(text.replace(",", ".")) }
+
   // Counted from the right, where a number keeps its place as it grows.
   function piece(text, index) {
     return root.whole ? text : text.charAt(text.length - 1 - index)
@@ -34,7 +37,7 @@ Item {
   onTextChanged: {
     if (root.rolls && root.last !== "" && Style.duration(1) > 0) {
       root.before = root.last
-      root.way = root.direction || (parseFloat(root.text) < parseFloat(root.last) ? -1 : 1)
+      root.way = root.direction || (root.count(root.text) < root.count(root.last) ? -1 : 1)
       roll.restart()
     } else roll.complete()
     root.last = root.text

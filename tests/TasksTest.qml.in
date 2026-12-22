@@ -229,7 +229,8 @@ ShellRoot {
 
     // How much of today is done (the panel's bell), on days no other check uses.
     var progress = function(day) { var p = TaskStore.todayProgress(db, day); return p.done + "/" + p.total }
-    var noon = function(day) { return day + "T12:00:00.000Z" }
+    // Local noon: the day a task is done on is the local one, anywhere.
+    var noon = function(day) { var d = day.split("-").map(Number); return new Date(d[0], d[1] - 1, d[2], 12).toISOString() }
     TaskStore.remove(db, TaskStore.listDay(db, "2020-01-09", "2020-01-09").open[0].id)
     TaskStore.remove(db, TaskStore.listDay(db, "2020-01-11", "2020-01-11").open[0].id)
     expect(progress("2020-02-10") === "0/0", "a day with nothing is 0 of 0: " + progress("2020-02-10"))

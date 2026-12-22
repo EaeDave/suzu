@@ -177,17 +177,18 @@ BarWidget {
   property real bellAway: bellDrop.item && bellDrop.item.falling ? 1 : 0
   Behavior on bellAway { NumberAnimation { duration: Style.duration(bellDrop.item ? 130 : 200); easing.type: Easing.OutCubic } }
 
+  // Nowhere to hang from, or something in its place: the panel opens right there.
+  readonly property bool bellBlocked: !root.bar || root.bar.position !== "top" || root.bar.barHidden === true
+    || root.bar.sessionLocked === true || root.underFullscreen || root.opened
+  onBellBlockedChanged: if (root.bellBlocked) bellDrop.active = false
+
   function dropBell() {
     var screen = root.QsWindow.window ? root.QsWindow.window.screen : null
     var focused = Hyprland.focusedMonitor
     if (!screen || (focused && Hyprland.monitorFor(screen) !== focused)) return
-    if (root.opened || root.underFullscreen || root.bar.position !== "top" || root.bar.barHidden || root.bar.sessionLocked) return
-    if (!pendingRow.visible || Style.duration(1) === 0) return
+    if (root.bellBlocked || !pendingRow.visible || Style.duration(1) === 0) return
     bellDrop.active = true
   }
-
-  // The panel opens where it hangs.
-  onOpenedChanged: if (root.opened) bellDrop.active = false
 
   LazyLoader {
     id: bellDrop

@@ -46,6 +46,8 @@ Item {
   FrameAnimation {
     id: frames
     onTriggered: {
+      // The animations were turned off with it swinging: it hangs straight.
+      if (Style.duration(1) === 0) Object.assign(root.motion, Swing.still())
       var hits = Swing.move(root.motion, frameTime, root.speed)
       root.angle = root.motion.bell / Swing.RAD
       root.clapperAngle = root.motion.clapper / Swing.RAD

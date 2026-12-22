@@ -222,9 +222,10 @@ Panel {
 
   // The weeks are one tape the view moves along. A month away, it rolls there
   // from wherever it is, so the week two months share stays the same row;
-  // farther it jumps. `tapeAt` is the week at the top.
+  // farther it jumps. `tapeAt` is the week at the top, set below and never
+  // bound: a binding would be at the new month before the roll starts.
   readonly property int viewWeek: Model.weekIndex(view.year, view.month, weekStart)
-  property real tapeAt: viewWeek
+  property real tapeAt
   property bool rolling: false
   property int rollDirection: 1
   onViewWeekChanged: if (!root.rolling) root.tapeAt = root.viewWeek

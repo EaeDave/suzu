@@ -121,6 +121,9 @@ ShellRoot {
       Style.reduceMotion = true
       quiet.ring(27)
       root.expect(!quiet.swinging, "with animations off it does not swing")
+    }],
+    [60, function() {
+      root.expect(!bell.swinging && bell.angle === 0, "and one caught swinging stops: " + bell.angle)
       Style.reduceMotion = false
       ;["Uma", "Duas", "Três", "Quatro"].forEach(function(title) { root.add(title) })
       root.revision++
@@ -193,11 +196,20 @@ ShellRoot {
       root.add("Da lista", root.today, "", list)
       root.check("Três")
       root.check("Quatro")
-      root.filter = null
+      root.filter = ListStore.create(root.db, "Casa")
+      root.add("Da casa", root.today, "", root.filter)
+      root.revision++
+    }],
+    [60, function() {
+      root.expect(root.row("Da lista") === null, "the filter hides the other list")
+      root.check("Da casa")
     }],
     [600, function() {
-      root.expect(root.cleared === 0, "one left in any list keeps the day open")
-      root.expect(root.row("Da lista") !== null, "and shows after the reload")
+      root.expect(root.done("Da casa") && root.cleared === 0, "one left in any list keeps the day open")
+      root.filter = null
+    }],
+    [60, function() {
+      root.expect(root.row("Da lista") !== null, "and shows without the filter")
       root.check("Da lista")
       root.expect(root.cleared === 0, "the day clears when the list closes up, not at the click")
     }],
@@ -250,6 +262,9 @@ ShellRoot {
       root.expect(number.rolling && number.way === 1, "a count that grew rolls up")
       number.text = "8/12"
       root.expect(number.way === -1, "one that fell rolls down")
+      number.text = "1,5/2"
+      number.text = "1/2"
+      root.expect(number.way === -1, "half a glass less too, with a decimal comma")
       number.rolls = false
       number.text = "3/4"
       root.expect(!number.rolling && number.text === "3/4", "and just shows when it should not roll")
