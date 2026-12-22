@@ -1,8 +1,52 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The mark and "Month D" title: a tinted mask that turns the accent while pressed (the panel's hero on hover), the way back to today. -->
-<ImageView xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- The mark and "Month D" title, tinted masks that turn the accent while pressed (the panel's hero on
+     hover): the way back to today. While something rang and nobody saw it, the mark gives its place to
+     the bell ringing, once each time the home screen shows; a ProgressBar is the one view here that
+     starts its drawing by itself. The bell's box is 100 of the mark's 108 and of the drawing's 160. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/title"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:scaleType="fitCenter"
-    android:tint="@color/widget_title" />
+    android:clipChildren="false"
+    android:gravity="center_horizontal"
+    android:orientation="horizontal">
+
+    <FrameLayout
+        android:layout_width="31.2dp"
+        android:layout_height="match_parent"
+        android:layout_marginEnd="10dp"
+        android:clipChildren="false"
+        android:duplicateParentState="true">
+
+        <ImageView
+            android:id="@+id/mark"
+            android:layout_width="31.2dp"
+            android:layout_height="31.2dp"
+            android:layout_marginTop="2.8dp"
+            android:duplicateParentState="true"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_mark"
+            android:tint="@color/widget_title" />
+
+        <ProgressBar
+            android:id="@+id/bell"
+            android:layout_width="46.2dp"
+            android:layout_height="38.1dp"
+            android:layout_marginStart="-7.5dp"
+            android:layout_marginTop="-2.1dp"
+            android:importantForAccessibility="no"
+            android:indeterminateDrawable="@drawable/bell_ring"
+            android:indeterminateOnly="true"
+            android:indeterminateTint="@color/widget_title"
+            android:visibility="gone" />
+    </FrameLayout>
+
+    <ImageView
+        android:id="@+id/text"
+        android:layout_width="wrap_content"
+        android:layout_height="match_parent"
+        android:adjustViewBounds="true"
+        android:duplicateParentState="true"
+        android:importantForAccessibility="no"
+        android:tint="@color/widget_title" />
+</LinearLayout>

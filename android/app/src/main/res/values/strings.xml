@@ -70,6 +70,13 @@
         <item quantity="other">%1$d missed reminders</item>
     </plurals>
     <string name="remind_done">Done</string>
+    <!-- The bell over the apps and the full screen of a starred task (i18n/en.json bell*). -->
+    <string name="starred_channel">Starred tasks</string>
+    <string name="bell_label">Suzu\'s bell: tap to put it away</string>
+    <string name="bell_discreet">Starred task</string>
+    <string name="bell_done">Done</string>
+    <string name="bell_close">Close</string>
+    <string name="bell_more">%1$d more</string>
 
     <string name="settings_title" translatable="false">Suzu</string>
     <string name="settings_tagline">Widget on the home screen, synced with your server</string>
@@ -98,7 +105,9 @@
     <string name="perm_notifications">Notifications</string>
     <string name="perm_alarms">Alarms at the exact minute</string>
     <string name="perm_battery">Battery: no restrictions</string>
+    <string name="perm_overlay">Bell over other apps</string>
     <string name="perm_autostart">Autostart (Xiaomi)</string>
+    <string name="perm_lock_screen">Lock screen and background windows (Xiaomi)</string>
     <string name="perm_lock">Lock Suzu in recent apps</string>
     <string name="perm_on">on</string>
     <string name="perm_open">Open</string>

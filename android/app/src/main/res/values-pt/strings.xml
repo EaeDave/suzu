@@ -70,6 +70,12 @@
         <item quantity="other">%1$d lembretes perdidos</item>
     </plurals>
     <string name="remind_done">Feito</string>
+    <string name="starred_channel">Tarefas com estrela</string>
+    <string name="bell_label">Sino do Suzu: toque para guardar</string>
+    <string name="bell_discreet">Tarefa com estrela</string>
+    <string name="bell_done">Concluir</string>
+    <string name="bell_close">Fechar</string>
+    <string name="bell_more">mais %1$d</string>
 
     <string name="settings_tagline">Widget na tela inicial, sincronizado com o seu servidor</string>
 
@@ -96,7 +102,9 @@
     <string name="perm_notifications">Notificações</string>
     <string name="perm_alarms">Alarmes no minuto exato</string>
     <string name="perm_battery">Bateria: sem restrições</string>
+    <string name="perm_overlay">Sino por cima dos apps</string>
     <string name="perm_autostart">Início automático (Xiaomi)</string>
+    <string name="perm_lock_screen">Tela de bloqueio e janelas em segundo plano (Xiaomi)</string>
     <string name="perm_lock">Travar o Suzu nos apps recentes</string>
     <string name="perm_on">ok</string>
     <string name="perm_open">Abrir</string>

@@ -3,11 +3,15 @@ package xyz.eaedave.suzu.widget
 import android.app.Activity
 import android.content.Context
 import android.graphics.drawable.Animatable
+import android.graphics.drawable.AnimatedVectorDrawable
+import android.view.View
 import android.widget.CheckBox
 import android.widget.FrameLayout
+import android.widget.ProgressBar
 import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.RemoteViews
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.MutablePreferences
@@ -21,6 +25,7 @@ import androidx.glance.testing.unit.MappedNode
 import androidx.glance.testing.unit.hasText
 import androidx.glance.text.EmittableText
 import androidx.glance.text.TextDecoration
+import androidx.glance.unit.ColorProvider
 import androidx.test.core.app.ApplicationProvider
 import java.time.LocalDate
 import org.junit.Assert.assertFalse
@@ -30,10 +35,12 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import xyz.eaedave.suzu.R
 import xyz.eaedave.suzu.data.HabitFields
 import xyz.eaedave.suzu.data.StoreTest
 import xyz.eaedave.suzu.data.Task
 import xyz.eaedave.suzu.ui.Sounds
+import xyz.eaedave.suzu.ui.SuzuColors
 
 /** The widget drawn from a real (in-memory) database, as the phone would show it. */
 @RunWith(RobolectricTestRunner::class)
@@ -79,6 +86,28 @@ class WidgetTest : StoreTest() {
     assertFalse("a widget redrawn with it done just shows it", drawing(done))
     done.isChecked = false
     assertFalse("unchecking just shows", drawing(done))
+  }
+
+  /** What rang and nobody saw: its row lights up and the bell rings in the mark's place. */
+  @Test
+  fun whatWaitsRingsAndLightsUp() {
+    val id = db.tasks.create("Revisar o contrato", today.toString(), time = "15:00", reminders = listOf(0))
+    db.tasks.create("Ligar para o banco", today.toString(), time = "16:00", reminders = listOf(0))
+    fun colored(text: String, color: Color) = GlanceNodeMatcher<MappedNode>("'$text' in $color") { node ->
+      val emittable = node.value.emittable
+      emittable is EmittableText && emittable.text == text && emittable.style?.color == ColorProvider(color)
+    }
+    render(load().copy(waiting = setOf(id))) {
+      onNode(colored("Revisar o contrato", SuzuColors.accent)).assertExists()
+      onNode(colored("15:00", SuzuColors.accent)).assertExists()
+      onNode(colored("Ligar para o banco", SuzuColors.foreground)).assertExists()
+    }
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    fun title(ringing: Boolean) = titleViews(context, 7, today, ringing).apply(context, FrameLayout(context))
+    fun View.shows(id: Int) = findViewById<View>(id).visibility == View.VISIBLE
+    expect(title(true).let { it.shows(R.id.bell) && !it.shows(R.id.mark) }, "the bell rings in the mark's place")
+    expect(title(false).let { !it.shows(R.id.bell) && it.shows(R.id.mark) }, "and once seen the mark is back")
+    expect(title(true).findViewById<ProgressBar>(R.id.bell).indeterminateDrawable is AnimatedVectorDrawable, "drawn by itself, as the launcher runs no code of ours")
   }
 
   @Test

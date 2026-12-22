@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A reminder's notice with the bell ringing in it, for a phone where it may not come down over the
+     apps. A ProgressBar is the one view here that starts its drawing by itself, each time it shows. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:orientation="horizontal">
+
+    <ProgressBar
+        android:layout_width="58dp"
+        android:layout_height="48dp"
+        android:layout_marginStart="-6dp"
+        android:layout_marginEnd="2dp"
+        android:importantForAccessibility="no"
+        android:indeterminateDrawable="@drawable/bell_ring"
+        android:indeterminateOnly="true"
+        android:indeterminateTint="@color/notice_bell" />
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/title"
+            style="@style/TextAppearance.Compat.Notification.Title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:singleLine="true" />
+
+        <TextView
+            android:id="@+id/text"
+            style="@style/TextAppearance.Compat.Notification"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:singleLine="true" />
+    </LinearLayout>
+</LinearLayout>

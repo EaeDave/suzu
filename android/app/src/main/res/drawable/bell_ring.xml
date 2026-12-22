@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The bell ringing once, in one color, for views of other apps (the notice, the widget): the mark's
+     parts (ic_mark.xml) hung by the ring, with the extremes of their swing from brand/Swing.js, and an
+     echo at each hit. 160x132, so the echoes fit; ui/BellView.kt is the live one. -->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+  <aapt:attr name="android:drawable">
+    <vector android:width="160dp" android:height="132dp" android:viewportWidth="160" android:viewportHeight="132">
+      <group android:translateX="30" android:translateY="21">
+        <group android:name="echo0" android:pivotX="50" android:pivotY="48">
+          <path android:name="echo0line" android:pathData="M50 11.49C31.42 11.49 22.62 25.18 21.64 42.79C20.66 61.37 16.75 70.17 7.95 80.93L92.05 80.93C83.25 70.17 79.34 61.37 78.36 42.79C77.38 25.18 68.58 11.49 50 11.49Z" android:strokeAlpha="0" android:strokeColor="#FFFFFFFF" android:strokeLineJoin="round" android:strokeWidth="2.8" />
+        </group>
+        <group android:name="echo1" android:pivotX="50" android:pivotY="48">
+          <path android:name="echo1line" android:pathData="M50 11.49C31.42 11.49 22.62 25.18 21.64 42.79C20.66 61.37 16.75 70.17 7.95 80.93L92.05 80.93C83.25 70.17 79.34 61.37 78.36 42.79C77.38 25.18 68.58 11.49 50 11.49Z" android:strokeAlpha="0" android:strokeColor="#FFFFFFFF" android:strokeLineJoin="round" android:strokeWidth="2.8" />
+        </group>
+        <group android:name="echo2" android:pivotX="50" android:pivotY="48">
+          <path android:name="echo2line" android:pathData="M50 11.49C31.42 11.49 22.62 25.18 21.64 42.79C20.66 61.37 16.75 70.17 7.95 80.93L92.05 80.93C83.25 70.17 79.34 61.37 78.36 42.79C77.38 25.18 68.58 11.49 50 11.49Z" android:strokeAlpha="0" android:strokeColor="#FFFFFFFF" android:strokeLineJoin="round" android:strokeWidth="2.8" />
+        </group>
+        <group android:name="bell" android:pivotX="50" android:pivotY="7.09">
+          <path android:fillColor="#FFFFFFFF" android:pathData="M42.91 7.09A7.09 7.09 0 1 0 57.09 7.09A7.09 7.09 0 1 0 42.91 7.09ZM47.31 7.09A2.69 2.69 0 1 1 52.69 7.09A2.69 2.69 0 1 1 47.31 7.09ZM50 11.49C31.42 11.49 22.62 25.18 21.64 42.79C20.66 61.37 16.75 70.17 7.95 80.93L57.82 80.93L81.07 61.14C79.61 56.09 78.75 50.22 78.36 42.79C77.38 25.18 68.58 11.49 50 11.49ZM33.18 27.14A4.11 4.11 0 1 1 41.39 27.14A4.11 4.11 0 1 1 33.18 27.14ZM45.89 27.14A4.11 4.11 0 1 1 54.11 27.14A4.11 4.11 0 1 1 45.89 27.14ZM58.61 27.14A4.11 4.11 0 1 1 66.82 27.14A4.11 4.11 0 1 1 58.61 27.14ZM33.18 39.36A4.11 4.11 0 1 1 41.39 39.36A4.11 4.11 0 1 1 33.18 39.36ZM45.89 39.36A4.11 4.11 0 1 1 54.11 39.36A4.11 4.11 0 1 1 45.89 39.36ZM58.61 39.36A4.11 4.11 0 1 1 66.82 39.36A4.11 4.11 0 1 1 58.61 39.36ZM33.18 51.59A4.11 4.11 0 1 1 41.39 51.59A4.11 4.11 0 1 1 33.18 51.59ZM45.89 51.59A4.11 4.11 0 1 1 54.11 51.59A4.11 4.11 0 1 1 45.89 51.59ZM58.61 51.59A4.11 4.11 0 1 1 66.82 51.59A4.11 4.11 0 1 1 58.61 51.59Z" />
+          <path android:fillAlpha="0.5" android:fillColor="#FFFFFFFF" android:pathData="M57.82 80.93L92.05 80.93C85.21 72.13 81.78 65.77 81.07 61.14Z" />
+        </group>
+        <group android:name="clapper" android:pivotX="50" android:pivotY="7.09">
+          <path android:fillColor="#FFFFFFFF" android:pathData="M42.67 92.67A7.33 7.33 0 1 0 57.33 92.67A7.33 7.33 0 1 0 42.67 92.67Z" />
+        </group>
+      </group>
+    </vector>
+  </aapt:attr>
+  <target android:name="bell">
+    <aapt:attr name="android:animation">
+      <objectAnimator android:duration="4019">
+        <propertyValuesHolder android:propertyName="rotation" android:valueType="floatType">
+          <keyframe android:fraction="0" android:value="0" />
+          <keyframe android:fraction="0.0535" android:value="21.8" android:interpolator="@android:interpolator/decelerate_quad" />
+          <keyframe android:fraction="0.1665" android:value="-16.1" android:interpolator="@android:interpolator/accelerate_decelerate" />
+          <keyframe android:fraction="0.2789" android:value="11.8" android:interpolator="@android:interpolator/accelerate_decelerate" />
+          <keyframe android:fraction="0.3909" android:value="-8.5" android:interpolator="@android:interpolator/accelerate_decelerate" />
+          <keyframe android:fraction="0.5029" android:value="5.9" android:interpolator="@android:interpolator/accelerate_decelerate" />
+          <keyframe android:fraction="0.6148" android:value="-4" android:interpolator="@android:interpolator/accelerate_decelerate" />
+          <keyframe android:fraction="0.7273" android:value="2.5" android:interpolator="@android:interpolator/accelerate_decelerate" />
+          <keyframe android:fraction="0.8393" android:value="-1.4" android:interpolator="@android:interpolator/accelerate_decelerate" />
+          <keyframe android:fraction="0.9512" android:value="0.5" android:interpolator="@android:interpolator/accelerate_decelerate" />
+          <keyframe android:fraction="1" android:value="0" android:interpolator="@android:interpolator/accelerate_decelerate" />
+        </propertyValuesHolder>
+      </objectAnimator>
+    </aapt:attr>
+  </target>
+  <target android:name="clapper">
+    <aapt:attr name="android:animation">
+      <objectAnimator android:duration="4019">
+        <propertyValuesHolder android:propertyName="rotation" android:valueType="floatType">
+          <keyframe android:fraction="0" android:value="0" />
+          <keyframe android:fraction="0.0535" android:value="10.8" android:interpolator="@android:interpolator/decelerate_quad" />
+          <keyframe android:fraction="0.1187" android:value="-5" android:interpolator="@android:interpolator/accelerate_decelerate" />
+          <keyframe android:fraction="0.1426" android:value="-1.6" android:interpolator="@android:interpolator/accelerate_decelerate" />
+          <keyframe android:fraction="0.1632" android:value="-5.3" android:interpolator="@android:interpolator/accelerate_decelerate" />
+          <keyframe android:fraction="0.2244" android:value="2.6" android:interpolator="@android:interpolator/accelerate_decelerate" />
+          <keyframe android:fraction="0.2618" android:value="-0.5" android:interpolator="@android:interpolator/accelerate_decelerate" />
+          <keyframe android:fraction="0.2899" android:value="2.3" android:interpolator="@android:interpolator/accelerate_decelerate" />
+          <keyframe android:fraction="0.3469" android:value="-1.2" android:interpolator="@android:interpolator/accelerate_decelerate" />
+          <keyframe android:fraction="0.4033" android:value="0.6" android:interpolator="@android:interpolator/accelerate_decelerate" />
+          <keyframe android:fraction="0.4603" android:value="-0.3" android:interpolator="@android:interpolator/accelerate_decelerate" />
+          <keyframe android:fraction="0.5175" android:value="0" android:interpolator="@android:interpolator/accelerate_decelerate" />
+          <keyframe android:fraction="1" android:value="0" android:interpolator="@android:interpolator/accelerate_decelerate" />
+        </propertyValuesHolder>
+      </objectAnimator>
+    </aapt:attr>
+  </target>
+  <target android:name="echo0">
+    <aapt:attr name="android:animation">
+      <set>
+        <objectAnimator android:duration="1320" android:interpolator="@android:interpolator/decelerate_cubic" android:propertyName="scaleX" android:startOffset="69" android:valueFrom="1.04" android:valueTo="1.94" />
+        <objectAnimator android:duration="1320" android:interpolator="@android:interpolator/decelerate_cubic" android:propertyName="scaleY" android:startOffset="69" android:valueFrom="1.04" android:valueTo="1.94" />
+      </set>
+    </aapt:attr>
+  </target>
+  <target android:name="echo0line">
+    <aapt:attr name="android:animation">
+      <set>
+        <objectAnimator android:duration="1320" android:interpolator="@android:interpolator/linear" android:propertyName="strokeAlpha" android:startOffset="69" android:valueFrom="0.95" android:valueTo="0" />
+        <objectAnimator android:duration="1320" android:interpolator="@android:interpolator/decelerate_cubic" android:propertyName="strokeWidth" android:startOffset="69" android:valueFrom="2.8" android:valueTo="1.44" />
+      </set>
+    </aapt:attr>
+  </target>
+  <target android:name="echo1">
+    <aapt:attr name="android:animation">
+      <set>
+        <objectAnimator android:duration="1320" android:interpolator="@android:interpolator/decelerate_cubic" android:propertyName="scaleX" android:startOffset="573" android:valueFrom="1.04" android:valueTo="1.86" />
+        <objectAnimator android:duration="1320" android:interpolator="@android:interpolator/decelerate_cubic" android:propertyName="scaleY" android:startOffset="573" android:valueFrom="1.04" android:valueTo="1.86" />
+      </set>
+    </aapt:attr>
+  </target>
+  <target android:name="echo1line">
+    <aapt:attr name="android:animation">
+      <set>
+        <objectAnimator android:duration="1320" android:interpolator="@android:interpolator/linear" android:propertyName="strokeAlpha" android:startOffset="573" android:valueFrom="0.86" android:valueTo="0" />
+        <objectAnimator android:duration="1320" android:interpolator="@android:interpolator/decelerate_cubic" android:propertyName="strokeWidth" android:startOffset="573" android:valueFrom="2.8" android:valueTo="1.51" />
+      </set>
+    </aapt:attr>
+  </target>
+  <target android:name="echo2">
+    <aapt:attr name="android:animation">
+      <set>
+        <objectAnimator android:duration="1320" android:interpolator="@android:interpolator/decelerate_cubic" android:propertyName="scaleX" android:startOffset="1052" android:valueFrom="1.04" android:valueTo="1.43" />
+        <objectAnimator android:duration="1320" android:interpolator="@android:interpolator/decelerate_cubic" android:propertyName="scaleY" android:startOffset="1052" android:valueFrom="1.04" android:valueTo="1.43" />
+      </set>
+    </aapt:attr>
+  </target>
+  <target android:name="echo2line">
+    <aapt:attr name="android:animation">
+      <set>
+        <objectAnimator android:duration="1320" android:interpolator="@android:interpolator/linear" android:propertyName="strokeAlpha" android:startOffset="1052" android:valueFrom="0.42" android:valueTo="0" />
+        <objectAnimator android:duration="1320" android:interpolator="@android:interpolator/decelerate_cubic" android:propertyName="strokeWidth" android:startOffset="1052" android:valueFrom="2.8" android:valueTo="1.96" />
+      </set>
+    </aapt:attr>
+  </target>
+</animated-vector>

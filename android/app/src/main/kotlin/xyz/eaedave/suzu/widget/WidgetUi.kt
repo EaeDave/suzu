@@ -1,6 +1,7 @@
 package xyz.eaedave.suzu.widget
 
 import android.content.Context
+import android.view.View
 import android.widget.RemoteViews
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
@@ -165,7 +166,7 @@ fun WidgetContent(data: WidgetData, big: Boolean) {
 private fun Calendar(data: WidgetData) {
   val context = LocalContext.current
   val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(LocalGlanceId.current)
-  AndroidRemoteViews(titleViews(context, appWidgetId, data.today), GlanceModifier.fillMaxWidth().height(44.dp).padding(vertical = 2.dp))
+  AndroidRemoteViews(titleViews(context, appWidgetId, data.today, data.waiting.isNotEmpty()), GlanceModifier.fillMaxWidth().height(44.dp).padding(vertical = 2.dp))
   val progress = (data.today.dayOfYear - 1f) / data.today.lengthOfYear()
   Row(GlanceModifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
     Text("${data.today.year}", style = style(SuzuColors.light, 11.sp))
@@ -221,11 +222,13 @@ private fun Calendar(data: WidgetData) {
 /**
  * The mark and "Month D" title, always today as the panel's hero. Tapping it goes
  * back to today; it turns the accent while pressed (res/color/widget_title.xml),
- * so the tap shows before the redraw does.
+ * so the tap shows before the redraw does. `ringing` puts the ringing bell in the mark's place.
  */
-internal fun titleViews(context: Context, appWidgetId: Int, today: LocalDate) = RemoteViews(context.packageName, R.layout.widget_title).apply {
+internal fun titleViews(context: Context, appWidgetId: Int, today: LocalDate, ringing: Boolean = false) = RemoteViews(context.packageName, R.layout.widget_title).apply {
   val title = TITLE.format(today)
-  setImageViewBitmap(R.id.title, Bitmaps.title(context, title, context.px(44.dp)))
+  setImageViewBitmap(R.id.text, Bitmaps.title(context, title, context.px(40.dp)))
+  setViewVisibility(R.id.mark, if (ringing) View.INVISIBLE else View.VISIBLE)
+  setViewVisibility(R.id.bell, if (ringing) View.VISIBLE else View.GONE)
   setContentDescription(R.id.title, title)
   setOnClickPendingIntent(R.id.title, DayReceiver.today(context, appWidgetId))
 }
@@ -485,7 +488,7 @@ private fun HabitRow(data: WidgetData, habit: Habit) {
     Text(
       habit.title,
       GlanceModifier.defaultWeight().clickable(actionStartActivity(EditContract.editHabit(context, habit.id, data.day))),
-      style = style(if (habit.done) Shade.doneTitle else SuzuColors.foreground, 13.sp),
+      style = style(if (habit.done) Shade.doneTitle else if (habit.id in data.waiting) SuzuColors.accent else SuzuColors.foreground, 13.sp),
       maxLines = 1,
     )
     if (habit.mode == "goal") {
@@ -546,7 +549,7 @@ private fun TaskRow(data: WidgetData, task: Task, overdue: Boolean = false) {
       Spacer(GlanceModifier.width(9.dp))
     }
     TaskTitle(data, task, faded)
-    Row(verticalAlignment = Alignment.CenterVertically) { TaskTrailing(task, overdue, faded) }
+    Row(verticalAlignment = Alignment.CenterVertically) { TaskTrailing(task, overdue, task.id in data.waiting, faded) }
   }
 }
 
@@ -570,7 +573,7 @@ private fun RowScope.TaskTitle(data: WidgetData, task: Task, faded: (Color) -> C
     Text(
       task.title,
       GlanceModifier.defaultWeight().clickable(actionStartActivity(EditContract.editTask(context, task.id))),
-      style = style(faded(if (task.done) Shade.doneTitle else SuzuColors.foreground), 13.sp, strike = task.done && !task.wontDo),
+      style = style(faded(if (task.done) Shade.doneTitle else if (task.id in data.waiting) SuzuColors.accent else SuzuColors.foreground), 13.sp, strike = task.done && !task.wontDo),
       maxLines = 1,
     )
     if (task.important) {
@@ -581,7 +584,7 @@ private fun RowScope.TaskTitle(data: WidgetData, task: Task, faded: (Color) -> C
 }
 
 @Composable
-private fun TaskTrailing(task: Task, overdue: Boolean, faded: (Color) -> Color) {
+private fun TaskTrailing(task: Task, overdue: Boolean, waits: Boolean, faded: (Color) -> Color) {
   val context = LocalContext.current
   val trailing = faded(Shade.dimmed)
   if (task.repeat != "") {
@@ -594,7 +597,7 @@ private fun TaskTrailing(task: Task, overdue: Boolean, faded: (Color) -> Color) 
   }
   if (task.time != "") {
     Spacer(GlanceModifier.width(6.dp))
-    Text(task.time, style = style(trailing, 12.sp))
+    Text(task.time, style = style(if (waits) SuzuColors.accent else trailing, 12.sp))
   }
   val note = when {
     overdue -> context.getString(R.string.widget_due_on, LocalDate.parse(task.day).format(SHORT_DATE)) to SuzuColors.red

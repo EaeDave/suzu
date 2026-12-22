@@ -68,14 +68,14 @@ Android 12 or newer. The app is only a home-screen widget plus a settings screen
 
 1. Download `suzu-<version>.apk` from the [releases](https://github.com/EaeDave/suzu/releases) and install it. Android asks to allow installs from the browser or file manager.
 2. Open **Suzu**, type the server address and token, then **Connect**. Check: the line under it reads *Synced*.
-3. Grant everything in the permissions list: notifications, alarms at the exact minute, battery without restrictions. Check: the list shows 3/3.
+3. Grant everything in the permissions list: notifications, alarms at the exact minute, battery without restrictions, bell over other apps (without this one the bell rings inside the notice). Check: the list shows 4/4.
 4. Tap **Add the widget to the home screen** and stretch it to a whole page.
 
 Updates: the server looks for a new release on GitHub every 10 minutes and the phone shows a notification, once per version; with part 4 it arrives right away, without it at the next sync. Opening the app also checks GitHub at once: the **Version** section at the top shows the installed version and the result, and a newer release opens with what changed and a button that downloads and installs it right there. The first time, Android asks to allow installs from Suzu; Google Play Protect may offer to scan each new version. If the install is blocked or fails, the same screen offers the APK in the browser. The data stays, since every release is signed with the same key.
 
 Without part 4, the phone sends its own changes at once and fetches the others when the widget is used, when the app opens, and every 15 minutes.
 
-**Phones that kill background apps** (Xiaomi HyperOS/MIUI, Samsung, OnePlus and others) delay updates and reminders. On Xiaomi the app lists two extra steps: allow **Autostart**, and lock Suzu in the recent apps (drag it down until the padlock shows). Other brands: [dontkillmyapp.com](https://dontkillmyapp.com).
+**Phones that kill background apps** (Xiaomi HyperOS/MIUI, Samsung, OnePlus and others) delay updates and reminders. On Xiaomi the app lists three extra steps: allow **Show on lock screen** and **Open new windows while running in the background** (or a starred task cannot light up the locked phone), allow **Autostart**, and lock Suzu in the recent apps (drag it down until the padlock shows). Other brands: [dontkillmyapp.com](https://dontkillmyapp.com).
 
 ## 4. Instant updates on the phone
 

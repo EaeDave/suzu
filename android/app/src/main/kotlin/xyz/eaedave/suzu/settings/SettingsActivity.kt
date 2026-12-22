@@ -260,7 +260,11 @@ private fun SettingsScreen(forceXiaomi: Boolean, updates: UpdateState) {
     }
     PermissionRow(R.string.perm_alarms, permissions.exactAlarms) { context.open(Permissions.exactAlarmsIntent(context)) }
     PermissionRow(R.string.perm_battery, permissions.battery) { context.open(Permissions.batteryIntent(context)) }
+    PermissionRow(R.string.perm_overlay, permissions.overlay) { context.open(Permissions.overlayIntent(context)) }
     if (permissions.xiaomi) {
+      PermissionRow(R.string.perm_lock_screen, permissions.lockScreen == true) {
+        context.open(*Permissions.lockScreenIntents(context).toTypedArray())
+      }
       PermissionRow(R.string.perm_autostart, permissions.autostart == true) {
         context.open(*Permissions.autostartIntents(context).toTypedArray())
       }
