@@ -38,6 +38,9 @@ Item {
   // The arguments of each notification, just before it is sent.
   signal sent(var args)
   signal chimed()
+  // A task's own time came just now: not a warning ahead of it, not a habit,
+  // not one found late (after a sleep) or gathered as missed.
+  signal struck()
   // A sound played for a step from a notice's button.
   signal stepSounded(string name)
 
@@ -187,6 +190,7 @@ Item {
     // on does not bring a pile of old ones, and nothing is shown or played.
     if (ListStore.pref(root.db, "reminders.on", true) === false) return
     if (due.length > 0 || habitNotices.length > 0) root.chime()
+    if (!missed && due.some(function(entry) { return entry.fireAt === entry.at && nowMs - entry.at < 60000 })) root.struck()
     habitNotices.forEach(function(entry) {
       var progress = root.habitProgress(entry.habit)
       var last = HabitStore.lastNotificationId(root.db, entry.habit.id, today, Reminders.SESSION)

@@ -38,6 +38,14 @@ ShellRoot {
     return root.sent.map(function(args) { return args.slice(-2) })
   }
 
+  // Ticks a clock and says how many times it struck the bell.
+  function strikes(clock, day, time) {
+    root.struck = 0
+    clock.now = function() { return root.at(day, time) }
+    clock.check()
+    return root.struck
+  }
+
   // Ticks for habits: the args of each habit notice (new ones carry -p).
   function habitTick(clock, day, time) {
     root.sent = []
@@ -254,6 +262,31 @@ ShellRoot {
     expect(swapped.length === 1 && JSON.stringify(swapped[0].slice(1, 5)) === JSON.stringify(["-p", "-r", "55", "--sticky"]), "the next reminder replaces the last notice and waits too: " + JSON.stringify(swapped))
     root.sent = []
 
+    // The bar's bell is struck at a task's own time only.
+    var bday = "2027-01-11"
+    var bmade = iso(bday, "08:00")
+    TaskStore.create(db, "Com aviso antes", bday, false, "", "10:00", [0, 10], null, null, bmade)
+    expect(strikes(clock, bday, "09:50") === 0, "a warning ahead does not strike")
+    expect(strikes(clock, bday, "10:00") === 1, "the task's own time strikes once")
+    expect(strikes(clock, bday, "10:00") === 0 && strikes(otherClock, bday, "10:00") === 0, "and never again, on any bar")
+    TaskStore.create(db, "Junto", bday, false, "", "11:00", [0], null, null, bmade)
+    TaskStore.create(db, "Também junto", bday, false, "", "11:00", [0], null, null, bmade)
+    expect(strikes(clock, bday, "11:00") === 1, "two at the same time strike once")
+    TaskStore.create(db, "Só antes", bday, false, "", "12:00", [30], null, null, bmade)
+    expect(strikes(clock, bday, "11:30") === 0 && strikes(clock, bday, "12:00") === 0, "a task that only warns ahead never strikes")
+    TaskStore.create(db, "Durante o sono", bday, false, "", "13:00", [0], null, null, bmade)
+    expect(strikes(clock, bday, "13:01") === 0, "one found a minute late does not strike")
+    HabitStore.create(db, { title: "Hábito na hora", mode: "once", days: everyDay, times: ["14:00"] }, bday, bmade)
+    expect(strikes(clock, bday, "14:00") === 0, "a habit does not strike")
+    TaskStore.create(db, "Avisos desligados", bday, false, "", "15:00", [0], null, null, bmade)
+    ListStore.setPref(db, "reminders.on", false)
+    expect(strikes(clock, bday, "15:00") === 0, "nor does anything with reminders off")
+    ListStore.setPref(db, "reminders.on", true)
+    TaskStore.create(db, "Perdida um", bday, false, "", "15:30", [0], null, null, bmade)
+    TaskStore.create(db, "Perdida dois", bday, false, "", "16:00", [0], null, null, bmade)
+    clock.started = false
+    expect(strikes(clock, bday, "16:00") === 0, "nor the ones gathered as missed when the shell starts")
+
     root.waterId = water
     root.stepperId = stepper
     root.habitDay = hday
@@ -280,6 +313,7 @@ ShellRoot {
 
   property int totalSent: 0
   property int chimes: 0
+  property int struck: 0
   property int totalChimes: 0
   property int totalStepSounds: 0
 
@@ -292,6 +326,7 @@ ShellRoot {
     onSent: function(args) { root.record(args); root.totalSent++ }
     onChimed: { root.chimes++; root.totalChimes++ }
     onStepSounded: root.totalStepSounds++
+    onStruck: root.struck++
   }
 
   ReminderClock {
@@ -303,5 +338,6 @@ ShellRoot {
     player: Quickshell.env("FAKE_OMARCHY") + "/bin/fake-player"
     onSent: function(args) { root.record(args); root.totalSent++ }
     onChimed: { root.chimes++; root.totalChimes++ }
+    onStruck: root.struck++
   }
 }

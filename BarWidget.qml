@@ -1,4 +1,7 @@
 import QtQuick
+import Quickshell
+import Quickshell.Hyprland
+import Quickshell.Io
 import qs.Commons
 import qs.Ui
 import "Model.js" as Model
@@ -154,7 +157,49 @@ BarWidget {
   onSettingsChanged: injectPanel()
 
   // Here and not in the panel, so reminders fire with the panel never opened.
-  ReminderClock { id: reminderClock }
+  ReminderClock {
+    id: reminderClock
+    onStruck: quiet.running = true
+  }
+
+  // At a task's own time the bar's bell comes down and rings, unless Do Not
+  // Disturb hides the notice. Every bar runs a clock and only the first to
+  // check strikes, so it asks them all: the one on the screen in use lets it down.
+  Process {
+    id: quiet
+    command: [reminderClock.omarchyPath + "/bin/omarchy-shell", "notifications", "isDnd"]
+    stdout: StdioCollector { onStreamFinished: if (text.trim() !== "on") root.broadcast("dropBell") }
+  }
+
+  // Asks the bar to say when a fullscreen window covers it (underFullscreen).
+  readonly property bool acceptsUnderFullscreen: true
+  // 1 while the bell is down, on its way to the bar's little one.
+  property real bellAway: bellDrop.item && bellDrop.item.falling ? 1 : 0
+  Behavior on bellAway { NumberAnimation { duration: Style.duration(bellDrop.item ? 130 : 200); easing.type: Easing.OutCubic } }
+
+  function dropBell() {
+    var screen = root.QsWindow.window ? root.QsWindow.window.screen : null
+    var focused = Hyprland.focusedMonitor
+    if (!screen || (focused && Hyprland.monitorFor(screen) !== focused)) return
+    if (root.opened || root.underFullscreen || root.bar.position !== "top" || root.bar.barHidden || root.bar.sessionLocked) return
+    if (!pendingRow.visible || Style.duration(1) === 0) return
+    bellDrop.active = true
+  }
+
+  // The panel opens where it hangs.
+  onOpenedChanged: if (root.opened) bellDrop.active = false
+
+  LazyLoader {
+    id: bellDrop
+
+    BellDrop {
+      screen: root.QsWindow.window.screen
+      middle: barMark.mapToItem(null, barMark.width / 2, 0).x
+      barSize: root.barSize
+      // Not while its own animation or timer is still running this.
+      onDone: Qt.callLater(function() { bellDrop.active = false })
+    }
+  }
 
   // The same for syncing with the server; rows it brings reload the panel.
   property alias sync: syncAgent
@@ -258,7 +303,11 @@ BarWidget {
         spacing: Math.round(timeMetrics.averageCharacterWidth / 2)
 
         SuzuMark {
+          id: barMark
           objectName: "barMark"
+          // Out of the bar's lower edge as the big one comes down there.
+          opacity: 1 - root.bellAway
+          transform: Translate { y: root.bellAway * Style.space(14) }
           // Stands on the figures' baseline, a little taller than them.
           size: root.barMarkSize
           y: Math.round(countLabel.baselineOffset - size + 1)

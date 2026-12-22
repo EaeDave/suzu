@@ -40,6 +40,7 @@ Check a task on the phone and it leaves the desktop a moment later. Type one on 
 - **Repeats.** Daily, weekdays, chosen days of the week, monthly or yearly. Finish one and it moves to the next date.
 - **Habits.** Drink 8 glasses, read 20 pages: tap + and watch the bar fill.
 - **Reminders that ring.** Up to three per task, with a sound, even with the panel closed. Missed ones wait for you at the next login.
+- **A real bell.** The one by the date fills as the day gets done and rings at the last task. When a task's time comes, the bar's bell drops down on a thread, rings and goes back up; not over a fullscreen window, nor with Do Not Disturb. `omarchy toggle animations` turns all of it off.
 - **Holidays where you live.** Pick your state and city in Brazil and the calendar marks national, state and city holidays and days off, each with the law behind it, plus dates like Mother's Day. Add your own when the city decrees a long weekend.
 - **A widget, not an app.** On Android the whole thing lives on your home screen: tick, add and edit without opening anything.
 - **Yours, offline first.** Everything works with no account and no internet. Sync is a small server you run yourself, if you want it.
