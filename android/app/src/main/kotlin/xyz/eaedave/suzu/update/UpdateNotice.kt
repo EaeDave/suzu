@@ -30,7 +30,7 @@ object UpdateNotice {
       PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
     val notice = NotificationCompat.Builder(context, CHANNEL)
-      .setSmallIcon(R.drawable.ic_notification)
+      .setSmallIcon(R.drawable.ic_mark)
       .setColor(SuzuColors.accent.toArgb())
       .setContentTitle(context.getString(R.string.update_notice, release.version))
       .setContentText(context.getString(R.string.update_notice_tap))

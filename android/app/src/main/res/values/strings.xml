@@ -71,7 +71,7 @@
     </plurals>
     <string name="remind_done">Done</string>
 
-    <string name="settings_title" translatable="false">鈴 Suzu</string>
+    <string name="settings_title" translatable="false">Suzu</string>
     <string name="settings_tagline">Widget on the home screen, synced with your server</string>
 
     <string name="section_server">SERVER</string>

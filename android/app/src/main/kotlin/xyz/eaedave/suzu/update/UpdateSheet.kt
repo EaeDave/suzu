@@ -48,6 +48,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import xyz.eaedave.suzu.R
+import xyz.eaedave.suzu.ui.Mark
 import xyz.eaedave.suzu.ui.SuzuColors
 import xyz.eaedave.suzu.ui.SuzuText
 
@@ -156,7 +157,7 @@ fun UpdateSheet(release: Release, installed: String, update: () -> Unit, skip: (
         Box(Modifier.width(48.dp).height(4.dp).background(SuzuColors.muted, RoundedCornerShape(2.dp)))
       }
       Row(verticalAlignment = Alignment.CenterVertically) {
-        BasicText("鈴", style = SuzuText.title)
+        Mark(30.dp)
         Spacer(Modifier.width(14.dp))
         Column {
           BasicText(stringResource(R.string.update_title), style = SuzuText.body.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold))

@@ -219,12 +219,12 @@ private fun Calendar(data: WidgetData) {
 }
 
 /**
- * The "鈴 Month D" title, always today as the panel's hero. Tapping it goes
+ * The mark and "Month D" title, always today as the panel's hero. Tapping it goes
  * back to today; it turns the accent while pressed (res/color/widget_title.xml),
  * so the tap shows before the redraw does.
  */
 internal fun titleViews(context: Context, appWidgetId: Int, today: LocalDate) = RemoteViews(context.packageName, R.layout.widget_title).apply {
-  val title = "鈴 ${TITLE.format(today)}"
+  val title = TITLE.format(today)
   setImageViewBitmap(R.id.title, Bitmaps.title(context, title, context.px(44.dp)))
   setContentDescription(R.id.title, title)
   setOnClickPendingIntent(R.id.title, DayReceiver.today(context, appWidgetId))

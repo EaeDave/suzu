@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The "鈴 Month D" title: a tinted mask that turns the accent while pressed (the panel's hero on hover), the way back to today. -->
+<!-- The mark and "Month D" title: a tinted mask that turns the accent while pressed (the panel's hero on hover), the way back to today. -->
 <ImageView xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/title"
     android:layout_width="match_parent"

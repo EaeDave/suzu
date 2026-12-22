@@ -185,7 +185,7 @@ class WidgetTest : StoreTest() {
     expect(DayReceiver.picked(tap(false)) == null, "the day the group lets go of is not")
     // The title is today, as the panel's hero, and its tap goes back to today (a null day).
     val title = titleViews(context, 7, today).apply(context, FrameLayout(context))
-    expect(title.contentDescription == "鈴 December 19", "the title names today: ${title.contentDescription}")
+    expect(title.contentDescription == "December 19", "the title names today: ${title.contentDescription}")
     expect(DayReceiver.picked(shadowOf(DayReceiver.today(context, 7)).savedIntent) == (7 to null), "the title asks for today")
     val p = mutablePreferencesOf()
     WidgetState.selectDay(p, LocalDate.parse("2026-12-20"), today)
