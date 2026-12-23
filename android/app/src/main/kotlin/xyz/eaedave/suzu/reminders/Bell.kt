@@ -170,6 +170,8 @@ internal object BellOverlay {
       hide()
       Bell.seen(app)
     }
+    // Clickable is focusable too, and Android draws a gray box over what has the focus.
+    hand.isFocusable = false
     follow(hand, view)
 
     fun place(what: View, width: Float, top: Float, height: Float, flag: Int, opacity: Float) = windows.addView(
