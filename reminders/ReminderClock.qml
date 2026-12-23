@@ -11,11 +11,12 @@ import "Reminders.js" as Reminders
 import "../sounds"
 
 // Sends each task reminder as an Omarchy notification when it falls due, with
-// the panel open or closed. Checks every 30 seconds; after a suspend the timer
-// fires on wake, so a reminder that came due while asleep arrives then. The
-// first check after the shell starts gathers what came due while it was off
-// into one notice. A bar per monitor each runs one: checks run one at a time
-// on the shell's thread and mark what they send, so the next finds it handled.
+// the panel open or closed. Checks as each minute turns, when every reminder
+// falls, and on the half minute: one that came due while the computer slept
+// arrives then. The first check after the shell starts gathers what came due
+// while it was off into one notice. A bar per monitor each runs one: checks run
+// one at a time on the shell's thread and mark what they send, so the next finds
+// it handled.
 //
 // Habits warn at their times while the day's goal is not met: the notice shows
 // the progress and a button that adds a step on that day (through the clock's
@@ -217,11 +218,21 @@ Item {
     }).join("\n"))
   }
 
+  // Arms the next check by the clock, and again after a wake or a clock change
+  // (BarWidget.resync): a timer armed before one rings late.
+  function resync() {
+    tick.interval = 30000 - root.now() % 30000
+    tick.restart()
+  }
+
+  // Armed before the check: one that fails (a locked database) is not the last.
   Timer {
+    id: tick
     running: root.running
-    repeat: true
-    triggeredOnStart: true
-    interval: 30000
-    onTriggered: root.check()
+    interval: 1
+    onTriggered: {
+      root.resync()
+      root.check()
+    }
   }
 }

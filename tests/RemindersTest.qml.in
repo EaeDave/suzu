@@ -306,10 +306,29 @@ ShellRoot {
     TaskStore.create(db, "Sem barra", bday, true, "", "20:00", [0], null, null, bmade)
     expect(heard("20:00") === "0 struck, 0 starred, 1 chimed", "with no bar the clock chimes")
 
+    // Left to run, it looks as each minute turns (idCheck reads how late each
+    // rang). Between them the computer sleeps: till just before 21:20, and then
+    // through 21:40.
+    TaskStore.create(db, "Na virada", bday, false, "", "21:00", [0], null, null, bmade)
+    TaskStore.create(db, "Logo ao acordar", bday, false, "", "21:20", [0], null, null, bmade)
+    TaskStore.create(db, "Dormindo", bday, false, "", "21:40", [0], null, null, bmade)
+    root.wakes = [at(bday, "21:20"), at(bday, "21:40") + 30000]
+    root.moveClockTo(at(bday, "21:00"))
+    onItsOwn.running = true
+
     root.waterId = water
     root.stepperId = stepper
     root.habitDay = hday
     idCheck.start()
+  }
+
+  property var wakes: []
+  property var late: []
+
+  // onItsOwn's clock goes on from 200 ms before `ms`.
+  function moveClockTo(ms) {
+    var from = Date.now()
+    onItsOwn.now = function() { return ms - 200 + Date.now() - from }
   }
 
   property string waterId: ""
@@ -325,6 +344,8 @@ ShellRoot {
     onTriggered: {
       root.expect(HabitStore.lastNotificationId(root.db, root.waterId, root.habitDay, Reminders.SESSION) > 100, "the notice's id is kept for replacing it: " + HabitStore.lastNotificationId(root.db, root.waterId, root.habitDay, Reminders.SESSION))
       root.expect(HabitStore.lastNotificationId(root.db, root.stepperId, root.habitDay, Reminders.SESSION) > 100, "an update keeps the id it got: " + HabitStore.lastNotificationId(root.db, root.stepperId, root.habitDay, Reminders.SESSION))
+      root.expect(root.late.length === 3 && root.late[0] < 500 && root.late[1] < 500 && root.late[2] < 30500,
+        "each rings as its minute turns, right after a sleep too, and one slept through on the next half minute: " + JSON.stringify(root.late))
       console.log("reminders-test: ok sent=" + root.totalSent + " chimes=" + root.totalChimes + " steps=" + root.totalStepSounds)
       Qt.quit()
     }
@@ -347,6 +368,26 @@ ShellRoot {
     onChimed: { root.chimes++; root.totalChimes++ }
     onStepSounded: root.totalStepSounds++
     onStruck: function(important) { root.struck++; if (important) root.starred++ }
+  }
+
+  // The one that runs. After each notice the computer sleeps, with the next look
+  // armed for 30 s later.
+  ReminderClock {
+    id: onItsOwn
+    db: root.db
+    running: false
+    barChimes: true
+    omarchyPath: Quickshell.env("FAKE_OMARCHY")
+    onSent: function(args) {
+      root.record(args)
+      root.totalSent++
+      root.late = root.late.concat([now() - root.at("2027-01-11", args[args.length - 1].slice(0, 5))])
+      var wake = root.wakes.shift()
+      if (wake) Qt.callLater(function() {
+        root.moveClockTo(wake)
+        onItsOwn.resync()
+      })
+    }
   }
 
   ReminderClock {

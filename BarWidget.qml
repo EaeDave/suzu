@@ -75,6 +75,7 @@ BarWidget {
   // calendar where it is.
   function resync() {
     clock.resync()
+    reminderClock.resync()
     if (panelLoader.item && panelLoader.item.resync) panelLoader.item.resync()
   }
 
