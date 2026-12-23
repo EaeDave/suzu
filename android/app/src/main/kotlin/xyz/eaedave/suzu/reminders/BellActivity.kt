@@ -129,12 +129,13 @@ class BellActivity : ComponentActivity() {
           Bell.seen(context)
           return@launch leave()
         }
-        launch(Dispatchers.IO) {
+        val write = launch(Dispatchers.IO) {
           ReminderAlarm.done(context, done.id)
           SuzuWidget.refresh(context)
         }
         bell.fillUp()
         delay(250)
+        write.join()
         load()
         if (tasks!!.isEmpty()) return@launch leave()
         bell.empty()

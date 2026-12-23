@@ -16,6 +16,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowManager
+import java.time.Instant
 import kotlin.concurrent.thread
 import kotlin.math.min
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -31,6 +32,7 @@ import xyz.eaedave.suzu.R
 import xyz.eaedave.suzu.data.Db
 import xyz.eaedave.suzu.data.Habit
 import xyz.eaedave.suzu.data.Task
+import xyz.eaedave.suzu.data.isoOf
 import xyz.eaedave.suzu.sync.TAG
 import xyz.eaedave.suzu.ui.BellView
 import xyz.eaedave.suzu.widget.SuzuWidget
@@ -67,12 +69,12 @@ object Bell {
       .any { runCatching { Settings.Secure.getInt(context.contentResolver, it, 1) }.getOrDefault(1) == 0 }
 
   /**
-   * Everything that rang is seen: the bell goes up here and, by syncing, on the
+   * Everything that rang until `now` is seen: the bell goes up here and, by syncing, on the
    * other devices. Blocking; false when nothing waited, or the database failed:
    * its callers have no catch around them.
    */
-  fun see(db: Db): Boolean = runCatching {
-    waiting(db).ids.isNotEmpty().also { if (it) db.tasks.see() }
+  fun see(db: Db, now: Long = System.currentTimeMillis()): Boolean = runCatching {
+    waiting(db, now).ids.isNotEmpty().also { if (it) db.tasks.see(isoOf(Instant.ofEpochMilli(now))) }
   }.onFailure { Log.w(TAG, "bell not marked as seen", it) }.getOrDefault(false)
 
   /** [see] from a screen, off its thread, and the widget stops ringing. */

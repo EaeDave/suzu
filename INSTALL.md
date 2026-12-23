@@ -68,7 +68,7 @@ Android 12 or newer. The app is only a home-screen widget plus a settings screen
 
 1. Download `suzu-<version>.apk` from the [releases](https://github.com/EaeDave/suzu/releases) and install it. Android asks to allow installs from the browser or file manager.
 2. Open **Suzu**, type the server address and token, then **Connect**. Check: the line under it reads *Synced*.
-3. Grant everything in the permissions list: notifications, alarms at the exact minute, battery without restrictions, bell over other apps (without this one the bell rings inside the notice). Check: the list shows 4/4.
+3. Grant everything in the permissions list: notifications, alarms at the exact minute, battery without restrictions, bell over other apps (without this one the bell rings inside the notice). Check: the list shows 4/4 (7/7 on Xiaomi, with the steps below).
 4. Tap **Add the widget to the home screen** and stretch it to a whole page.
 
 Updates: the server looks for a new release on GitHub every 10 minutes and the phone shows a notification, once per version; with part 4 it arrives right away, without it at the next sync. Opening the app also checks GitHub at once: the **Version** section at the top shows the installed version and the result, and a newer release opens with what changed and a button that downloads and installs it right there. The first time, Android asks to allow installs from Suzu; Google Play Protect may offer to scan each new version. If the install is blocked or fails, the same screen offers the APK in the browser. The data stays, since every release is signed with the same key.
