@@ -1,7 +1,9 @@
 package xyz.eaedave.suzu.data
 
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneId
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -196,6 +198,46 @@ class TaskStoreTest : StoreTest() {
     t.create("Atrasada", "2020-01-09")
     expect(left("2020-01-10") == "1 late", "a late task counts and makes it late")
     expect(left("2020-01-11") == "2 late", "on the next day today's task and the late one count")
+  }
+
+  /** tests/TasksTest.qml.in's bell, ported. */
+  @Test
+  fun whatTheBellWaitsWith() {
+    val t = db.tasks
+    val day = "2020-03-10"
+    fun at(d: String, time: String) = LocalDate.parse(d).atTime(LocalTime.parse(time)).atZone(ZoneId.systemDefault()).toInstant()
+    fun iso(time: String, d: String = day) = isoOf(at(d, time))
+    fun rang(title: String, time: String, reminders: List<Int>, warned: String?, star: Boolean = false, made: String? = null): String {
+      val id = t.create(title, day, star, time = time, reminders = reminders, now = if (made == null) iso("08:00", "2020-03-09") else iso(made))
+      if (warned != null) t.markNotified(id, iso(warned))
+      return id
+    }
+    fun waits(time: String, d: String = day) = titles(t.waiting(at(d, time).toEpochMilli()))
+    rang("Três da tarde", "15:00", listOf(0, 10), "15:00")
+    val four = rang("Quatro", "16:00", listOf(0), "16:00", star = true)
+    rang("Só avisa antes", "15:30", listOf(30), "15:00")
+    rang("Só avisa antes e avisou tarde", "15:35", listOf(30), "15:36")
+    rang("Dormia na hora", "15:45", listOf(0, 10), "15:35")
+    rang("Ainda não avisou", "15:40", listOf(0), null)
+    rang("Criada depois da hora", "15:20", listOf(0), "15:45", made = "15:45")
+    expect(waits("14:59") == "", "nothing waits before its time: " + waits("14:59"))
+    expect(waits("15:00") == "Três da tarde", "it waits from its time on: " + waits("15:00"))
+    expect(waits("16:05") == "Três da tarde|Quatro", "oldest first; one that only warns ahead, did not ring at its time yet or was made after it does not wait: " + waits("16:05"))
+    expect(t.waiting(at(day, "16:05").toEpochMilli())[1].important, "and says which is starred")
+    t.update(rang("Mudou para uma hora que passou", "18:00", listOf(0), null, star = true), time = "15:50", now = iso("16:02"))
+    val late = t.create("Todo dia, feita tarde", "2020-03-09", true, "daily", "10:00", listOf(0), now = iso("08:00", "2020-03-08"))
+    t.markNotified(late, iso("10:00", "2020-03-09"))
+    t.setDone(late, true, iso("16:03"))
+    expect(t.find(late).day == day && waits("16:05") == "Três da tarde|Quatro", "nor one that got a time already gone, by an edit or a repeat done late: " + waits("16:05"))
+    t.see(iso("15:30"))
+    expect(waits("16:05") == "Quatro", "what rang until it was seen is seen, what rings later is not: " + waits("16:05"))
+    expect(waits("15:59", "2020-03-11") == "Quatro" && waits("16:00", "2020-03-11") == "", "it waits overnight, a day at most")
+    db.write { it.exec("UPDATE bell_seen SET at = 'ontem'") }
+    expect(waits("16:05") == "Três da tarde|Quatro", "a malformed synced stamp counts as never seen")
+    t.setDone(four, true, iso("16:10"))
+    expect(waits("16:15") == "Três da tarde", "a done one waits no more")
+    db.write { it.exec("UPDATE tasks SET time = '15h' WHERE title = 'Três da tarde'") }
+    expect(waits("16:15") == "", "nor does one with a malformed synced time")
   }
 
   @Test

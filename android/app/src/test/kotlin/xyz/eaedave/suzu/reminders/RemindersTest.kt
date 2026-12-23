@@ -1,5 +1,6 @@
 package xyz.eaedave.suzu.reminders
 
+import android.app.KeyguardManager
 import android.app.NotificationManager
 import androidx.test.core.app.ApplicationProvider
 import java.time.Instant
@@ -13,6 +14,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowSettings
 import xyz.eaedave.suzu.data.Db
 import xyz.eaedave.suzu.data.HabitFields
 import xyz.eaedave.suzu.data.StoreTest
@@ -177,6 +179,51 @@ class RemindersTest : StoreTest() {
     expect(amount() == 2.0 && shown() == null, "at the goal the notice goes")
     ReminderAlarm.step(context, id, today)
     expect(amount() == 2.0, "a click after the goal adds nothing")
+  }
+
+  /** What each notice brings with it: its channel, the whole screen, the bell inside, and "seen". */
+  @Test
+  fun whatComesWithANotice() = runBlocking(Dispatchers.IO) {
+    val context = ApplicationProvider.getApplicationContext<android.app.Application>()
+    val shared = Db.get(context)
+    val notices = shadowOf(context.getSystemService(NotificationManager::class.java))
+    val keyguard = shadowOf(context.getSystemService(KeyguardManager::class.java))
+    val now = System.currentTimeMillis()
+    val at = java.time.LocalDateTime.now()
+    fun rings(title: String, star: Boolean, ahead: Boolean = false): android.app.Notification {
+      val moment = at.plusMinutes(if (ahead) 5 else 0)
+      val id = shared.tasks.create(
+        title, moment.toLocalDate().toString(), star, time = "%02d:%02d".format(moment.hour, moment.minute),
+        reminders = listOf(0, 5), now = isoOf(Instant.ofEpochMilli(now - 3_600_000)),
+      )
+      if (!ahead) shared.tasks.markNotified(id, isoOf(Instant.ofEpochMilli(now - 300_000)))
+      ReminderAlarm.update(context)
+      return notices.activeNotifications.first { it.tag == "task:$id" }.notification
+    }
+
+    keyguard.setKeyguardLocked(true)
+    ShadowSettings.setCanDrawOverlays(true)
+    val usual = rings("Comum", star = false)
+    expect(usual.channelId == "reminders-sound" && usual.fullScreenIntent == null, "a usual task on a locked phone is a notice only: ${usual.channelId}")
+    expect(usual.contentView != null, "with the bell in it, as none comes down over a locked phone")
+    ShadowSettings.setCanDrawOverlays(false)
+    val ahead = rings("Avisa antes", star = true, ahead = true)
+    expect(ahead.channelId == "reminders-sound" && ahead.fullScreenIntent == null, "so is a starred one's warning ahead: ${ahead.channelId}")
+    val starred = rings("Com estrela", star = true)
+    expect(starred.channelId == "reminders-starred" && shadowOf(starred.fullScreenIntent).savedIntent.component?.className == BellActivity::class.java.name, "a starred one's own time lights the screen: ${starred.channelId}")
+    keyguard.setKeyguardLocked(false)
+    val inUse = rings("Com estrela, em uso", star = true)
+    expect(inUse.channelId == "reminders-starred" && inUse.fullScreenIntent == null, "but not of a phone in use")
+    expect(inUse.contentView != null, "where the bell may not come down, it is in the notice")
+    ShadowSettings.setCanDrawOverlays(true)
+    expect(rings("Com permissão", star = false).contentView == null, "where it may, the notice is as the others")
+
+    val waiting = Bell.waiting(shared).tasks.map { it.title }
+    expect(waiting == listOf("Comum", "Com estrela", "Com estrela, em uso", "Com permissão"), "what rang at its own time waits: $waiting")
+    expect(shadowOf(inUse.deleteIntent).savedIntent.action == ReminderReceiver.SEEN, "swiping a notice away is seeing it")
+    expect(Bell.see(shared) && Bell.waiting(shared).ids.isEmpty(), "seen, nothing waits")
+    val stamp = shared.read { it.first("SELECT updated_at FROM bell_seen") }
+    expect(!Bell.see(shared) && shared.read { it.first("SELECT updated_at FROM bell_seen") } == stamp, "and seeing again writes nothing to sync")
   }
 
   /** Android 16 mutes an app's notices from the second on, unless they are a group of its own with a summary. */

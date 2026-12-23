@@ -19,6 +19,7 @@ import xyz.eaedave.suzu.data.HolidayData
 import xyz.eaedave.suzu.data.HolidayEntry
 import xyz.eaedave.suzu.data.Holidays
 import xyz.eaedave.suzu.data.TaskList
+import xyz.eaedave.suzu.reminders.Bell
 
 /**
  * Each widget's own state (Glance state). An absent day or month follows
@@ -100,6 +101,8 @@ data class WidgetData(
   val holidayMarks: Map<String, String> = emptyMap(),
   /** The selected day's holidays and dates, strongest first. */
   val holidays: List<HolidayEntry> = emptyList(),
+  /** The tasks and habits that rang and nobody saw: the bell rings and their rows light up. */
+  val waiting: Set<String> = emptySet(),
 ) {
   val isToday get() = day == today
   /** Won't Do tasks count on neither side (TaskColumn.qml). */
@@ -146,6 +149,7 @@ data class WidgetData(
         habitsOpen = p[WidgetKeys.HABITS_CLOSED] != true,
         holidayMarks = holidayMarks,
         holidays = Holidays.entriesOn(rules, day.toString(), options),
+        waiting = Bell.waiting(db).ids,
       )
     }
   }

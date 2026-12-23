@@ -8,10 +8,12 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.os.Build
 import android.os.Bundle
 import android.media.AudioAttributes
 import android.util.Log
+import android.widget.RemoteViews
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.app.NotificationCompat
 import androidx.core.graphics.drawable.IconCompat
@@ -48,6 +50,7 @@ import xyz.eaedave.suzu.widget.SuzuWidget
 object ReminderAlarm {
   // Android keeps a channel's sound once made: the chime came with a new channel, the old one goes.
   private const val CHANNEL = "reminders-sound"
+  private const val STARRED_CHANNEL = "reminders-starred"
   private const val OLD_CHANNEL = "reminders"
   private const val ID = 1
   private const val TASK = "task:"
@@ -56,7 +59,7 @@ object ReminderAlarm {
   private const val GROUP = "reminders"
   private const val EXTRA_ID = "xyz.eaedave.suzu.reminders.ID"
   private const val EXTRA_DAY = "xyz.eaedave.suzu.reminders.DAY"
-  private val WATCHED = arrayOf("tasks", "habits", "habit_times", "habit_logs")
+  private val WATCHED = arrayOf("tasks", "habits", "habit_times", "habit_logs", "bell_seen")
   private val DATE get() = Locale.getDefault().let { DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(it, "EEEMMMd"), it) }
   private val lock = Any()
   // Room tells of writes on its own thread; the check writes too, so it runs on this one.
@@ -80,13 +83,16 @@ object ReminderAlarm {
     val now = System.currentTimeMillis()
     val check = Reminders.check(db, now)
     val notices = app.getSystemService(NotificationManager::class.java)
-    notices.createNotificationChannel(channel(app))
+    notices.createNotificationChannels(listOf(channel(app), starredChannel(app)))
     notices.deleteNotificationChannel(OLD_CHANNEL)
+    val rings = check.tasks.isNotEmpty() || check.habits.isNotEmpty()
     // The group's summary before what goes in it.
-    group(app, notices, sweep(db, notices) || check.tasks.isNotEmpty() || check.habits.isNotEmpty())
+    group(app, notices, sweep(db, notices) || rings)
     if (check.missed) notices.notify(MISSED, ID, missed(app, check))
     else check.tasks.forEach { notices.notify(TASK + it.task.id, ID, task(app, db, it, now)) }
     check.habits.forEach { notices.notify(HABIT + it.habit.id, ID, habit(app, it.habit, check.day, it.latest + progress(app, it.habit, " · "), true)) }
+    val starred = !check.missed && check.tasks.any { it.starred }
+    if (rings) Bell.ring(app, if (starred) STARRED_CHANNEL else CHANNEL, starred) else Bell.settle(db)
     schedule(app, Reminders.next(db, now))
   }
 
@@ -105,6 +111,9 @@ object ReminderAlarm {
         .setGroup(GROUP).setGroupSummary(true).setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN).build(),
     )
   }
+
+  /** A starred task's own time: its own sound, and the whole screen of a locked phone. */
+  private val DueTask.starred get() = task.important && fireAt == at
 
   /** The Done button: the task closes and its notice goes. */
   fun done(context: Context, id: String) {
@@ -178,16 +187,27 @@ object ReminderAlarm {
 
   /** The panel's chime (sounds/reminder.wav); Do Not Disturb and the phone's notification volume apply. */
   private fun channel(context: Context) =
-    NotificationChannel(CHANNEL, context.getString(R.string.reminders_channel), NotificationManager.IMPORTANCE_HIGH).apply {
-      setSound(
-        // By name: a channel keeps its sound for good, and resource numbers change between builds.
-        "android.resource://${context.packageName}/raw/reminder".toUri(),
-        AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build(),
-      )
+    NotificationChannel(CHANNEL, context.getString(R.string.reminders_channel), NotificationManager.IMPORTANCE_HIGH).apply { sound(context, "reminder") }
+
+  /** A starred task's bigger bell (sounds/important.wav), the phone shaking with each of its strikes. */
+  private fun starredChannel(context: Context) =
+    NotificationChannel(STARRED_CHANNEL, context.getString(R.string.starred_channel), NotificationManager.IMPORTANCE_HIGH).apply {
+      sound(context, "important")
+      vibrationPattern = longArrayOf(0, 90, 593, 80, 572, 60)
     }
 
-  /** A notice led by the task's or habit's icon, as the panel's are; the bell when it has none. */
-  private fun base(context: Context, title: String, icon: String = "") = NotificationCompat.Builder(context, CHANNEL)
+  private fun NotificationChannel.sound(context: Context, name: String) = setSound(
+    // By name: a channel keeps its sound for good, and resource numbers change between builds.
+    "android.resource://${context.packageName}/raw/$name".toUri(),
+    AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build(),
+  )
+
+  /**
+   * A notice led by the task's or habit's icon, as the panel's are; the bell
+   * when it has none. One that rings on a locked phone, or where the bell may
+   * not come down over the apps, has it swinging inside (layout/notice_bell.xml).
+   */
+  private fun base(context: Context, title: String, text: String, icon: String = "", rings: Boolean = true) = NotificationCompat.Builder(context, CHANNEL)
     .apply {
       if (Icons.has(icon)) {
         val glyph = Icons.glyph(icon)
@@ -200,7 +220,19 @@ object ReminderAlarm {
     }
     .setColor(SuzuColors.accent.toArgb())
     .setContentTitle(title)
+    .setContentText(text)
+    .apply {
+      if (!rings || (Bell.canComeDown(context) && !Bell.locked(context))) return@apply
+      val views = RemoteViews(context.packageName, R.layout.notice_bell).apply {
+        setTextViewText(R.id.title, title)
+        setTextViewText(R.id.text, text)
+      }
+      setLargeIcon(null as Bitmap?)
+      setStyle(NotificationCompat.DecoratedCustomViewStyle()).setCustomContentView(views).setCustomBigContentView(views)
+    }
     .setGroup(if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) GROUP else null)
+    // Swiped away is seen; a tap opens the task, which is too.
+    .setDeleteIntent(broadcast(context, ReminderReceiver.SEEN, "suzu://seen", ""))
     .setCategory(NotificationCompat.CATEGORY_REMINDER)
     .setPriority(NotificationCompat.PRIORITY_HIGH)
 
@@ -232,12 +264,17 @@ object ReminderAlarm {
       context, 0, EditContract.editTask(context, task.id).setData("suzu://task/${task.id}".toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
       PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
-    return base(context, task.title, task.icon)
-      .setContentText(listOfNotNull("$dayWord ${task.time}", soon, list).joinToString(" · "))
+    return base(context, task.title, listOfNotNull("$dayWord ${task.time}", soon, list).joinToString(" · "), task.icon)
       .setContentIntent(open)
       .setAutoCancel(true)
       .addExtras(Bundle().apply { putString(EXTRA_DAY, task.day) })
       .addAction(0, context.getString(R.string.remind_done), broadcast(context, ReminderReceiver.DONE, "suzu://task/${task.id}", task.id))
+      .apply {
+        if (!due.starred) return@apply
+        setChannelId(STARRED_CHANNEL)
+        // Only then: in use, a notice with a full screen would not leave the top by itself.
+        if (Bell.locked(context)) setFullScreenIntent(BellActivity.open(context), true)
+      }
       .build()
   }
 
@@ -246,8 +283,7 @@ object ReminderAlarm {
     val lines = check.tasks.map { "${it.task.time}  ${it.task.title}" }
     val style = NotificationCompat.InboxStyle()
     lines.forEach { style.addLine(it) }
-    return base(context, context.resources.getQuantityString(R.plurals.remind_missed, check.tasks.size, check.tasks.size))
-      .setContentText(lines.joinToString(", "))
+    return base(context, context.resources.getQuantityString(R.plurals.remind_missed, check.tasks.size, check.tasks.size), lines.joinToString(", "), rings = false)
       .setStyle(style)
       .setAutoCancel(true)
       .build()
@@ -270,8 +306,7 @@ object ReminderAlarm {
   private fun habit(context: Context, habit: Habit, day: String, body: String, reminder: Boolean): Notification {
     val label = if (habit.mode == "once") context.getString(R.string.remind_done)
     else "+" + amount(habit.step) + (if (habit.unit != "") " ${habit.unit}" else "")
-    return base(context, habit.title, habit.icon)
-      .setContentText(body)
+    return base(context, habit.title, body, habit.icon, reminder)
       .setOngoing(reminder)
       .setSilent(!reminder)
       .addExtras(Bundle().apply { putString(EXTRA_DAY, day) })
@@ -295,6 +330,7 @@ class ReminderReceiver : BroadcastReceiver() {
     const val FIRE = "xyz.eaedave.suzu.reminders.FIRE"
     const val DONE = "xyz.eaedave.suzu.reminders.DONE"
     const val STEP = "xyz.eaedave.suzu.reminders.STEP"
+    const val SEEN = "xyz.eaedave.suzu.reminders.SEEN"
   }
 
   override fun onReceive(context: Context, intent: Intent) {
@@ -306,9 +342,11 @@ class ReminderReceiver : BroadcastReceiver() {
         when (intent.action) {
           DONE -> if (id != null) ReminderAlarm.done(context, id)
           STEP -> if (id != null && day != null) ReminderAlarm.step(context, id, day)
+          SEEN -> Bell.see(Db.get(context))
         }
         ReminderAlarm.update(context)
-        if (intent.action == DONE || intent.action == STEP) SuzuWidget.refresh(context)
+        // It rings with what just rang.
+        SuzuWidget.refresh(context)
       } finally {
         pending.finish()
       }

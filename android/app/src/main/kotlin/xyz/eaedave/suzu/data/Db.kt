@@ -14,6 +14,9 @@ import androidx.sqlite.db.SimpleSQLiteQuery
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteQuery
 import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
@@ -140,6 +143,13 @@ private val ISO = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'").wi
 fun isoOf(instant: Instant): String = ISO.format(instant)
 
 fun nowIso(now: String? = null): String = now ?: isoOf(Instant.now())
+
+// Synced rows are outside input: a stamp, a day or a time that does not parse is null.
+internal fun millisOf(stamp: String?): Long? = runCatching { Instant.parse(stamp).toEpochMilli() }.getOrNull()
+
+/** A local day and time (HH:MM) in ms. */
+internal fun millisOf(day: String?, time: String?): Long? =
+  runCatching { LocalDate.parse(day).atTime(LocalTime.parse(time)).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() }.getOrNull()
 
 internal fun Any?.str(): String? = this as String?
 internal fun Any?.long(): Long = (this as Number).toLong()

@@ -9,6 +9,10 @@
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- The bell: over the open app (granted in the settings), and the screen a starred task lights on a locked phone. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.VIBRATE" />
     <!-- The app updates itself from its GitHub releases; with the second, Android need not ask at each one. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
@@ -43,6 +47,18 @@
             android:taskAffinity=""
             android:theme="@style/Theme.Suzu.Sheet"
             android:windowSoftInputMode="adjustResize" />
+
+        <!-- A starred task's time on a locked phone; opened only by its notice. A lock screen stands upright. -->
+        <activity
+            android:name=".reminders.BellActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleInstance"
+            android:screenOrientation="portrait"
+            android:showWhenLocked="true"
+            android:taskAffinity="xyz.eaedave.suzu.bell"
+            android:turnScreenOn="true"
+            tools:ignore="DiscouragedApi,LockedOrientationActivity" />
 
         <!-- A task's box in the widget's list: writes and closes, never shown (Glance's list opens only activities). -->
         <activity

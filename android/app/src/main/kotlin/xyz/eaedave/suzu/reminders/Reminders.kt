@@ -9,6 +9,7 @@ import xyz.eaedave.suzu.data.Habit
 import xyz.eaedave.suzu.data.HabitReminders
 import xyz.eaedave.suzu.data.TaskReminder
 import xyz.eaedave.suzu.data.isoOf
+import xyz.eaedave.suzu.data.millisOf
 
 data class DueTask(val task: TaskReminder, val at: Long, val fireAt: Long)
 
@@ -51,9 +52,6 @@ object Reminders {
     if (offset % 1440 == 0) taskAt(task.day, task.time, offset / 1440L, zone) else at - offset * MINUTE
 
   fun dayOf(ms: Long, zone: ZoneId = ZoneId.systemDefault()): String = Instant.ofEpochMilli(ms).atZone(zone).toLocalDate().toString()
-
-  // Synced rows are outside input: a stamp that does not parse never fires, as Date.parse's NaN on the desktop.
-  private fun millisOf(stamp: String): Long? = runCatching { Instant.parse(stamp).toEpochMilli() }.getOrNull()
 
   /** One entry per task with a reminder due by `now`: the latest, so several passed meanwhile warn once. */
   fun due(tasks: List<TaskReminder>, now: Long, zone: ZoneId = ZoneId.systemDefault()): List<DueTask> = tasks.mapNotNull { task ->

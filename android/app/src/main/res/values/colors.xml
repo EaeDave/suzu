@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="background">#0c0b0c</color>
+    <!-- The bell inside a notice, on the phone's own light or dark shade. -->
+    <color name="notice_bell">#1d1a1c</color>
 </resources>

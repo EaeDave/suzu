@@ -31,7 +31,16 @@ data class Pending(val count: Int, val late: Boolean)
 /** The dots under a calendar day: open tasks, late or not, and each one's list (null for none). */
 data class DayMark(val count: Int, val overdue: Boolean, val lists: List<String?>, val doneLists: List<String?>)
 
-data class TaskReminder(val id: String, val title: String, val day: String, val time: String, val reminders: List<Int>, val icon: String, val since: String)
+data class TaskReminder(
+  val id: String,
+  val title: String,
+  val day: String,
+  val time: String,
+  val reminders: List<Int>,
+  val icon: String,
+  val since: String,
+  val important: Boolean = false,
+)
 
 /**
  * Tasks, ported from tasks/TaskStore.js with the same rules and errors. Store
@@ -45,6 +54,8 @@ class TaskStore internal constructor(private val db: Db) {
     const val MAX_REMINDERS = 3
     /** The list filter for tasks in no list; null shows every task, an id that list's. */
     const val NO_LIST = "none"
+    /** How long a task waits to be seen; past it, being late says enough. */
+    private const val WAIT_MS = 24 * 60 * 60_000L
 
     private val SPACES = Regex("[\\s\\p{Zs}\\u2028\\u2029\\uFEFF]+") // JS \s; Android ICU rejects (?U)
     private val DAY_PATTERN = Regex("^\\d{4}-\\d{2}-\\d{2}$")
@@ -349,11 +360,11 @@ class TaskStore internal constructor(private val db: Db) {
 
   /** Open tasks with a time and reminders; `since` is the moment up to which they are handled. */
   fun pendingReminders(): List<TaskReminder> = db.read { tx ->
-    tx.rows("SELECT id, title, day, time, reminders, icon, notified_at, created_at FROM tasks WHERE done_at IS NULL AND deleted_at IS NULL AND time IS NOT NULL AND reminders IS NOT NULL")
+    tx.rows("SELECT id, title, day, time, important, reminders, icon, notified_at, created_at FROM tasks WHERE done_at IS NULL AND deleted_at IS NULL AND time IS NOT NULL AND reminders IS NOT NULL")
       .map {
         TaskReminder(
           it["id"].str()!!, it["title"].str()!!, it["day"].str()!!, it["time"].str()!!, remindersOf(it["reminders"].str()),
-          it["icon"].str().takeIf { k -> Icons.has(k) } ?: "", it["notified_at"].str() ?: it["created_at"].str()!!,
+          it["icon"].str().takeIf { k -> Icons.has(k) } ?: "", it["notified_at"].str() ?: it["created_at"].str()!!, it["important"].long() == 1L,
         )
       }
   }
@@ -362,6 +373,43 @@ class TaskStore internal constructor(private val db: Db) {
   fun markNotified(id: String, firedAt: String) {
     val key = Ids.check(id, "task")
     db.write { tx -> tx.exec("UPDATE tasks SET notified_at = ? WHERE id = ?", firedAt, key) }
+  }
+
+  /** The moment what rang until then is seen or too old to wait. */
+  fun waitsSince(now: Long): Long {
+    val seen = db.read { it.first("SELECT at FROM bell_seen WHERE id = 'bell' AND deleted_at IS NULL") }?.get("at").str()
+    return maxOf(now - WAIT_MS, millisOf(seen) ?: 0)
+  }
+
+  /**
+   * The open tasks whose own time came and was warned here, and that were not
+   * seen yet: what the bell waits with, oldest first. That warning leaves the
+   * very time in notified_at ([markNotified]). An edit, a sync or a repeat leaves
+   * when it came: a task that got a time already gone never rang here.
+   */
+  fun waiting(now: Long): List<Task> {
+    val since = waitsSince(now)
+    val today = doneOnOf(isoOf(Instant.ofEpochMilli(now)))
+    return db.read { tx ->
+      tx.rows(
+        "SELECT * FROM tasks WHERE done_at IS NULL AND deleted_at IS NULL AND time IS NOT NULL AND notified_at IS NOT NULL AND day BETWEEN ? AND ? ORDER BY day, time, rowid",
+        Repeat.addDays(today, -1), today,
+      )
+    }.filter { row ->
+      val at = millisOf(row["day"].str(), row["time"].str())
+      at != null && at in since + 1..now && millisOf(row["notified_at"].str()) == at
+    }.map(::taskOf)
+  }
+
+  /** Everything that rang until now is seen. */
+  fun see(now: String? = null) {
+    val stamp = nowIso(now)
+    db.write {
+      it.exec(
+        "INSERT INTO bell_seen (id, at, updated_at) VALUES ('bell', ?, ?) ON CONFLICT (id) DO UPDATE SET at = excluded.at, updated_at = excluded.updated_at, deleted_at = NULL",
+        stamp, stamp,
+      )
+    }
   }
 
   /** Deleting marks the task, so the deletion can sync. */

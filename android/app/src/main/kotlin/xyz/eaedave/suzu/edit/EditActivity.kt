@@ -86,6 +86,7 @@ import xyz.eaedave.suzu.data.StoreError
 import xyz.eaedave.suzu.data.Task
 import xyz.eaedave.suzu.data.TaskList
 import xyz.eaedave.suzu.data.TaskStore
+import xyz.eaedave.suzu.reminders.Bell
 import xyz.eaedave.suzu.ui.Glyphs
 import xyz.eaedave.suzu.ui.Sounds
 import xyz.eaedave.suzu.ui.SuzuColors
@@ -109,6 +110,8 @@ class EditActivity : ComponentActivity() {
       completeOverdue = intent.getBooleanExtra(EditContract.EXTRA_COMPLETE_OVERDUE, false),
       habitId = intent.getStringExtra(EditContract.EXTRA_HABIT_ID),
     )
+    // Whoever opens it, from a notice or the widget, saw what rang.
+    Bell.seen(this)
     setContent { Sheet(request, close = ::finish) }
   }
 }

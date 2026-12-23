@@ -323,6 +323,23 @@ class HabitStore internal constructor(private val db: Db) {
   }
 
   /**
+   * The habits that warned on `day` after `since` and got no step, nor other
+   * times, from then on: what the bell waits with, besides the tasks
+   * (TaskStore.waiting).
+   */
+  fun waiting(day: String, since: Long, now: Long): List<Habit> {
+    val open = forDay(day).filter { !it.done }
+    return db.read { tx ->
+      open.filter { habit ->
+        val time = tx.first("SELECT MAX(time) AS time FROM habit_notified WHERE habit_id = ? AND day = ? AND time <> ''", habit.id, day)!!["time"].str() ?: return@filter false
+        val at = millisOf(day, time) ?: return@filter false
+        val stepped = millisOf(tx.first("SELECT updated_at FROM habit_logs WHERE id = ?", "${habit.id}:$day")?.get("updated_at").str())
+        at in since + 1..now && (stepped == null || stepped < at) && (millisOf(habit.timesSince) ?: 0) < at
+      }
+    }
+  }
+
+  /**
    * The last 7 days up to `today` and the streak of every active habit, by id.
    * The streak counts days in a row with the goal met, back from yesterday,
    * skipping off days; today adds one once met and, still open, takes none away.

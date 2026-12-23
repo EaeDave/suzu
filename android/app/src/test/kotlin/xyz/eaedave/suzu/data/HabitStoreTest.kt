@@ -1,5 +1,6 @@
 package xyz.eaedave.suzu.data
 
+import java.time.Instant
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -173,6 +174,31 @@ class HabitStoreTest : StoreTest() {
     h.remove(cycled)
     h.update(cycled, water(title = "Ciclo", times = listOf("07:00")), today, "2026-12-15T13:00:00.000Z")
     expect(count("SELECT COUNT(*) AS n FROM habit_times WHERE habit_id = ? AND deleted_at IS NULL", cycled) == 0L, "editing a deleted habit brings back no reminder time")
+
+    // What the bell waits with: a habit that warned and got no step since.
+    val bellDay = "2026-12-22"
+    fun bellAt(time: String) = Instant.ofEpochMilli(millisOf(bellDay, time)!!)
+    var thirst = h.create(water(title = "Sede", times = listOf("09:00", "12:00", "15:00")), bellDay, isoOf(bellAt("08:00")))
+    fun waits(time: String, seen: String? = null) =
+      h.waiting(bellDay, seen?.let { bellAt(it).toEpochMilli() } ?: 0, bellAt(time).toEpochMilli()).any { it.id == thirst }
+    expect(!waits("09:30"), "one that did not warn does not wait")
+    h.markNotified(thirst, bellDay, listOf("09:00", "12:00"))
+    expect(waits("12:30") && waits("12:30", "11:00") && !waits("12:30", "12:10"), "it waits until seen after its latest reminder")
+    h.setAmount(thirst, bellDay, 1.0, isoOf(bellAt("12:20")))
+    expect(!waits("12:30"), "or gets a step")
+    h.markNotified(thirst, bellDay, listOf("15:00"))
+    expect(waits("15:05"), "the next reminder waits again")
+    h.setAmount(thirst, bellDay, 999.0, isoOf(bellAt("14:00")))
+    expect(!waits("15:05"), "with the goal met nothing waits")
+    h.remove(thirst)
+    thirst = h.create(water(title = "Outra", times = listOf("09:00")), bellDay, isoOf(bellAt("08:00")))
+    h.markNotified(thirst, bellDay, listOf("09:00"))
+    expect(waits("09:30"), "one with no step yet waits")
+    h.update(thirst, water(title = "Outra", times = listOf("12:00")), bellDay, isoOf(bellAt("09:20")))
+    expect(!waits("09:30"), "until its times change")
+    h.markNotified(thirst, bellDay, listOf("12:00"))
+    expect(waits("12:30"), "and at the new one it waits again")
+    h.remove(thirst)
 
     // The last 7 days and the streak.
     val streakId = h.create(HabitFields("Sequência", "goal", listOf(1, 2, 3, 4, 5, 6), goal = 2.0, unit = "", step = 1.0), "2026-12-08")

@@ -25,10 +25,11 @@ import androidx.compose.ui.graphics.vector.VectorPath
 import androidx.compose.ui.graphics.vector.toPath
 import androidx.compose.ui.res.vectorResource
 import xyz.eaedave.suzu.R
+import xyz.eaedave.suzu.ui.BELL_OUTLINE
 import xyz.eaedave.suzu.ui.SuzuColors
 
 /** The mold: the mark's body and corner as one, its ring and its clapper, in the mark's 100x100 box. */
-private const val MOLD = "M50 11.49C31.42 11.49 22.62 25.18 21.64 42.79C20.66 61.37 16.75 70.17 7.95 80.93L92.05 80.93C83.25 70.17 79.34 61.37 78.36 42.79C77.38 25.18 68.58 11.49 50 11.49Z" +
+private const val MOLD = BELL_OUTLINE +
   "M42.91 7.09A7.09 7.09 0 1 0 57.09 7.09A7.09 7.09 0 1 0 42.91 7.09ZM42.67 92.67A7.33 7.33 0 1 0 57.33 92.67A7.33 7.33 0 1 0 42.67 92.67Z"
 
 /** How far under the surface the metal is still hot, and how far over it the glow reaches, in that box. */
@@ -65,7 +66,8 @@ internal fun CastingBell(fraction: Float?, whole: Boolean, modifier: Modifier = 
     modifier.drawWithCache {
       val unit = size.minDimension / 100
       val scale = Matrix().apply { scale(unit, unit) }
-      val (bell, corner) = (mark.root.first() as VectorGroup).map { (it as VectorPath).pathData.toPath().apply { transform(scale) } }
+      val (bell, corner, clapper) = (mark.root.first() as VectorGroup).map { (it as VectorPath).pathData.toPath().apply { transform(scale) } }
+      bell.addPath(clapper)
       val mold = PathParser().parsePathString(MOLD).toPath().apply { transform(scale) }
       val line = Stroke(0.9f * unit)
       onDrawBehind {

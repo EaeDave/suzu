@@ -15,6 +15,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import xyz.eaedave.suzu.data.Db
 import xyz.eaedave.suzu.data.StoreError
+import xyz.eaedave.suzu.reminders.Bell
 import xyz.eaedave.suzu.ui.Sounds
 import xyz.eaedave.suzu.sync.SyncWork
 
@@ -80,7 +81,8 @@ class StateAction : ActionCallback {
           HABITS -> WidgetState.toggle(p, WidgetKeys.HABITS_CLOSED)
         }
       }
-      SuzuWidget.redraw(context, glanceId)
+      // Whoever uses the widget saw what rang.
+      if (withContext(Dispatchers.IO) { Bell.see(Db.get(context)) }) SuzuWidget.refresh(context) else SuzuWidget.redraw(context, glanceId)
       withContext(Dispatchers.IO) { SyncWork.pull(context) }
     }
   }
