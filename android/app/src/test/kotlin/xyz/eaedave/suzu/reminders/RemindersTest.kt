@@ -1,6 +1,7 @@
 package xyz.eaedave.suzu.reminders
 
 import android.app.KeyguardManager
+import android.app.Notification
 import android.app.NotificationManager
 import androidx.test.core.app.ApplicationProvider
 import java.time.Instant
@@ -14,6 +15,9 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import org.robolectric.shadows.ShadowNotificationManager
 import org.robolectric.shadows.ShadowSettings
 import xyz.eaedave.suzu.data.Db
 import xyz.eaedave.suzu.data.HabitFields
@@ -22,6 +26,20 @@ import xyz.eaedave.suzu.data.TaskReminder
 import xyz.eaedave.suzu.data.TaskStore
 import xyz.eaedave.suzu.data.isoOf
 import xyz.eaedave.suzu.data.wipe
+
+/** Android lights the whole screen up for a notice that comes, not for one that changes: this keeps the tags of the latter. */
+@Implements(NotificationManager::class)
+class ShadowArrivals : ShadowNotificationManager() {
+  companion object {
+    val changed = mutableListOf<String?>()
+  }
+
+  @Implementation
+  override fun notify(tag: String?, id: Int, notification: Notification) {
+    if (activeNotifications.any { it.tag == tag }) changed += tag
+    super.notify(tag, id, notification)
+  }
+}
 
 /** tests/RemindersTest.qml.in, ported: the same clock ticks against the phone's stores. */
 @RunWith(RobolectricTestRunner::class)
@@ -224,6 +242,29 @@ class RemindersTest : StoreTest() {
     expect(Bell.see(shared) && Bell.waiting(shared).ids.isEmpty(), "seen, nothing waits")
     val stamp = shared.read { it.first("SELECT updated_at FROM bell_seen") }
     expect(!Bell.see(shared) && shared.read { it.first("SELECT updated_at FROM bell_seen") } == stamp, "and seeing again writes nothing to sync")
+  }
+
+  /** With an earlier notice of a starred task still in the list, its time lights the screen up all the same. */
+  @Test
+  @Config(shadows = [ShadowArrivals::class])
+  fun aStarredTaskThatRingsAgain() = runBlocking(Dispatchers.IO) {
+    val context = ApplicationProvider.getApplicationContext<android.app.Application>()
+    val shared = Db.get(context)
+    val notices = shadowOf(context.getSystemService(NotificationManager::class.java))
+    val at = java.time.LocalDateTime.now()
+    val time = "%02d:%02d".format(at.hour, at.minute)
+    val before = isoOf(Instant.now().minusSeconds(3600))
+    val id = shared.tasks.create("Entregar o contrato", at.toLocalDate().toString(), true, time = time, reminders = listOf(0), now = before)
+    fun shown() = notices.activeNotifications.count { it.tag == "task:$id" }
+    ReminderAlarm.update(context)
+    expect(shown() == 1, "it rang once, and nobody took the notice away")
+    ShadowArrivals.changed.clear()
+    shared.tasks.markNotified(id, before)
+    ReminderAlarm.update(context)
+    expect(shown() == 1 && ShadowArrivals.changed.isEmpty(), "ringing again it comes as a new notice: ${ShadowArrivals.changed}")
+    shared.tasks.update(id, time = if (time == "12:00") "12:01" else "12:00")
+    ReminderAlarm.update(context)
+    expect(shown() == 0, "and given another time, the notice of the old one goes")
   }
 
   /** Android 16 mutes an app's notices from the second on, unless they are a group of its own with a summary. */

@@ -59,6 +59,7 @@ object ReminderAlarm {
   private const val GROUP = "reminders"
   private const val EXTRA_ID = "xyz.eaedave.suzu.reminders.ID"
   private const val EXTRA_DAY = "xyz.eaedave.suzu.reminders.DAY"
+  private const val EXTRA_TIME = "xyz.eaedave.suzu.reminders.TIME"
   private val WATCHED = arrayOf("tasks", "habits", "habit_times", "habit_logs", "bell_seen")
   private val DATE get() = Locale.getDefault().let { DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(it, "EEEMMMd"), it) }
   private val lock = Any()
@@ -89,7 +90,11 @@ object ReminderAlarm {
     // The group's summary before what goes in it.
     group(app, notices, sweep(db, notices) || rings)
     if (check.missed) notices.notify(MISSED, ID, missed(app, check))
-    else check.tasks.forEach { notices.notify(TASK + it.task.id, ID, task(app, db, it, now)) }
+    else check.tasks.forEach {
+      // Android lights the whole screen up for a notice that comes, not for one that changes: the task's earlier one goes first.
+      if (it.starred) notices.cancel(TASK + it.task.id, ID)
+      notices.notify(TASK + it.task.id, ID, task(app, db, it, now))
+    }
     check.habits.forEach { notices.notify(HABIT + it.habit.id, ID, habit(app, it.habit, check.day, it.latest + progress(app, it.habit, " · "), true)) }
     val starred = !check.missed && check.tasks.any { it.starred }
     if (rings) Bell.ring(app, if (starred) STARRED_CHANNEL else CHANNEL, starred) else Bell.settle(db)
@@ -144,7 +149,7 @@ object ReminderAlarm {
   }
 
   // A task done, deleted or moved to another day (a repeating one checked
-  // elsewhere), or a habit met: on this phone or through a sync. True when one is left.
+  // elsewhere) or time, or a habit met: on this phone or through a sync. True when one is left.
   private fun sweep(db: Db, notices: NotificationManager): Boolean {
     var left = false
     for (shown in notices.activeNotifications) {
@@ -152,7 +157,9 @@ object ReminderAlarm {
       val day = shown.notification.extras.getString(EXTRA_DAY)
       val settled = when {
         tag.startsWith(TASK) -> try {
-          db.tasks.find(tag.removePrefix(TASK)).let { it.done || it.day != day }
+          val time = shown.notification.extras.getString(EXTRA_TIME)
+          // A notice from before 0.1.12 does not say its time.
+          db.tasks.find(tag.removePrefix(TASK)).let { it.done || it.day != day || (time != null && it.time != time) }
         } catch (_: StoreError) {
           true
         }
@@ -267,7 +274,10 @@ object ReminderAlarm {
     return base(context, task.title, listOfNotNull("$dayWord ${task.time}", soon, list).joinToString(" · "), task.icon)
       .setContentIntent(open)
       .setAutoCancel(true)
-      .addExtras(Bundle().apply { putString(EXTRA_DAY, task.day) })
+      .addExtras(Bundle().apply {
+        putString(EXTRA_DAY, task.day)
+        putString(EXTRA_TIME, task.time)
+      })
       .addAction(0, context.getString(R.string.remind_done), broadcast(context, ReminderReceiver.DONE, "suzu://task/${task.id}", task.id))
       .apply {
         if (!due.starred) return@apply
